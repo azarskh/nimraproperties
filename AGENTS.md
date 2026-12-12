@@ -1,10 +1,8 @@
-<!-- LOVABLE:BEGIN -->
-> [!IMPORTANT]
-> This project is connected to [Lovable](https://lovable.dev). Avoid rewriting
-> published git history — force pushing, or rebasing/amending/squashing commits
-> that are already pushed — as it rewrites history on Lovable's side and the
-> user will likely lose their project history.
->
-> Commits you push to the connected branch sync back to Lovable and show up in
-> the editor, so keep the branch in a working state.
-<!-- LOVABLE:END -->
+# Nimra Properties working notes
+
+- Keep Supabase as the application backend. Preserve existing tables and functionality; schema changes must be additive unless the owner explicitly approves otherwise.
+- Never expose the Supabase service-role key in client code or a `VITE_` variable.
+- Enforce seller ownership, listing limits, and administrator access in Supabase policies or trusted server/database functions, not only in the UI.
+- Run the `nimra-ui-ux-code-review` skill after substantial route, workflow, authentication, permission, data, or layout changes.
+- Do not push to GitHub or deploy to a hosting provider unless the owner requests it.
+

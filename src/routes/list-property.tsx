@@ -1,8 +1,8 @@
-import { createFileRoute } from "@tanstack/react-router";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { Mail, Phone } from "lucide-react";
+import { ImagePlus, Mail, Phone, X } from "lucide-react";
 import villa from "@/assets/hero-villa.jpg";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { ValuePillars } from "@/components/public/ValuePillars";
@@ -18,11 +18,13 @@ export const Route = createFileRoute("/list-property")({
   head: () => ({
     meta: [
       { title: "List Your Property in Pune | Nimra Properties" },
-      { name: "description", content: "List your property with Nimra Properties and get professional support, photography and wider exposure." },
+      {
+        name: "description",
+        content:
+          "Submit your property to Nimra Properties for review and track its progress from your seller account.",
+      },
       { property: "og:title", content: "List Your Property | Nimra Properties" },
       { property: "og:description", content: "Get the right exposure for your property in Pune." },
-      { property: "og:type", content: "website" },
-      { name: "twitter:card", content: "summary_large_image" },
     ],
   }),
   component: ListProperty,
@@ -32,74 +34,511 @@ const schema = z.object({
   title: z.string().trim().min(3, "Add a property title").max(120),
   category: z.enum(["residential", "commercial", "plot"]),
   purpose: z.enum(["sell", "rent", "lease"]),
-  property_type: z.string().min(1),
+  property_type: z.string().min(1).max(60),
   locality: z.string().trim().min(2, "Add the locality").max(100),
   expected_price: z.coerce.number().min(0).optional(),
-  description: z.string().trim().max(1000).optional(),
+  carpet_area: z.coerce.number().min(0).optional(),
+  bhk: z.string().max(20).optional(),
+  address: z.string().trim().max(300).optional(),
+  description: z.string().trim().max(2000).optional(),
   owner_name: z.string().trim().min(2, "Add your name").max(100),
-  owner_phone: z.string().trim().regex(/^[0-9+\s-]{10,16}$/, "Enter a valid mobile number"),
+  owner_phone: z
+    .string()
+    .trim()
+    .regex(/^[0-9+\s()-]{10,18}$/, "Enter a valid phone number"),
   owner_email: z.string().trim().email("Enter a valid email").max(255).optional().or(z.literal("")),
 });
 
-function ListProperty() {
-  const [f, setF] = useState({ title: "", category: "residential", purpose: "sell", property_type: "Apartment", locality: "", expected_price: "", description: "", owner_name: "", owner_phone: "", owner_email: "" });
-  const [busy, setBusy] = useState(false);
-  const [done, setDone] = useState(false);
-  const set = (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) => setF((s) => ({ ...s, [k]: e.target.value }));
+type FormState = {
+  title: string;
+  category: "residential" | "commercial" | "plot";
+  purpose: "sell" | "rent" | "lease";
+  property_type: string;
+  locality: string;
+  expected_price: string;
+  carpet_area: string;
+  bhk: string;
+  address: string;
+  description: string;
+  owner_name: string;
+  owner_phone: string;
+  owner_email: string;
+};
 
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const p = schema.safeParse(f);
-    if (!p.success) { toast.error(p.error.issues[0]?.message ?? "Please check the form"); return; }
-    setBusy(true);
-    const { description, ...rest } = p.data;
-    const { error } = await supabase.from("seller_applications").insert({ ...rest, owner_email: rest.owner_email || null, expected_price: rest.expected_price ?? null, details: { description: description ?? "" } });
-    setBusy(false);
-    if (error) { toast.error("Could not submit. Please try again or call us."); return; }
-    setDone(true);
+function ListProperty() {
+  const navigate = useNavigate();
+  const [f, setF] = useState<FormState>({
+    title: "",
+    category: "residential",
+    purpose: "sell",
+    property_type: "Apartment",
+    locality: "",
+    expected_price: "",
+    carpet_area: "",
+    bhk: "",
+    address: "",
+    description: "",
+    owner_name: "",
+    owner_phone: "",
+    owner_email: "",
+  });
+  const [files, setFiles] = useState<File[]>([]);
+  const [accountStep, setAccountStep] = useState(false);
+  const [accountMode, setAccountMode] = useState<"signup" | "signin">("signup");
+  const [accountEmail, setAccountEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [confirmationMessage, setConfirmationMessage] = useState("");
+  const set =
+    (k: keyof FormState) =>
+    (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
+      setF((s) => ({ ...s, [k]: e.target.value }));
+
+  function chooseFiles(e: React.ChangeEvent<HTMLInputElement>) {
+    const selected = Array.from(e.target.files ?? []);
+    const next = [...files, ...selected];
+    if (next.length > 8) {
+      toast.error("You can add up to 8 photos.");
+      e.target.value = "";
+      return;
+    }
+    if (selected.some((file) => !file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)) {
+      toast.error("Use image files up to 10 MB each.");
+      e.target.value = "";
+      return;
+    }
+    setFiles(next);
+    e.target.value = "";
   }
 
-  const sel = "h-9 w-full rounded-md border bg-card px-3 text-sm";
+  async function submitProperty(userId: string) {
+    const parsed = schema.safeParse(f);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
+      return;
+    }
+    setBusy(true);
+    const uploaded: string[] = [];
+    try {
+      for (const file of files) {
+        const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
+        const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
+        const { error } = await supabase.storage
+          .from("property-photos")
+          .upload(path, file, { upsert: false, contentType: file.type });
+        if (error) throw error;
+        uploaded.push(path);
+      }
+      const p = parsed.data;
+      const details = {
+        description: p.description ?? "",
+        address: p.address ?? "",
+        carpet_area: p.carpet_area ?? null,
+        bhk: p.bhk ?? "",
+        submitted_from: "seller_portal",
+      };
+      const { error } = await supabase.rpc("submit_seller_application", {
+        _data: {
+          title: p.title,
+          category: p.category,
+          purpose: p.purpose,
+          property_type: p.property_type,
+          locality: p.locality,
+          city: "Pune",
+          expected_price: p.expected_price ?? null,
+          details,
+          photo_paths: uploaded,
+          owner_name: p.owner_name,
+          owner_phone: p.owner_phone,
+          owner_email: accountEmail || p.owner_email || null,
+        },
+      });
+      if (error) throw error;
+      toast.success("Your property is with our team for review.");
+      await navigate({ to: "/seller/dashboard" });
+    } catch (error) {
+      if (uploaded.length) await supabase.storage.from("property-photos").remove(uploaded);
+      const message = error instanceof Error ? error.message : "Could not submit your property.";
+      toast.error(
+        message.includes("seller_listing_limit_reached")
+          ? "You already have two active properties. Contact Nimra Properties if you need help."
+          : message,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function createAccountAndSubmit(e: React.FormEvent) {
+    e.preventDefault();
+    if (!schema.safeParse(f).success) {
+      toast.error(schema.safeParse(f).error?.issues[0]?.message ?? "Check your property details.");
+      return;
+    }
+    if (!accountEmail.trim()) {
+      toast.error("Enter an email for your seller account.");
+      return;
+    }
+    setBusy(true);
+    setConfirmationMessage("");
+    try {
+      if (accountMode === "signup") {
+        if (accountEmail.trim().toLowerCase() === CONTACT.email.toLowerCase())
+          throw new Error("That email is reserved for the administrator.");
+        const { data, error } = await supabase.auth.signUp({
+          email: accountEmail.trim().toLowerCase(),
+          password,
+          options: { data: { full_name: f.owner_name, phone: f.owner_phone } },
+        });
+        if (error) throw error;
+        if (!data.session || !data.user) {
+          setConfirmationMessage(
+            "Supabase requires email confirmation for new accounts. No email provider is configured, so the account cannot continue yet. Ask the administrator to check the Supabase email-confirmation setting before retrying.",
+          );
+          return;
+        }
+        await submitProperty(data.user.id);
+      } else {
+        const { data, error } = await supabase.auth.signInWithPassword({
+          email: accountEmail.trim(),
+          password,
+        });
+        if (error) throw error;
+        if (!data.user) throw new Error("Could not start your seller session.");
+        await submitProperty(data.user.id);
+      }
+    } catch (error) {
+      toast.error(error instanceof Error ? error.message : "Could not create your account.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const sel = "h-10 w-full rounded-md border bg-card px-3 text-sm";
+  const formFields = (
+    <>
+      <h2 className="text-section-title md:col-span-2">Property Details</h2>
+      <div className="space-y-1.5 md:col-span-2">
+        <Label htmlFor="property-title">Property title *</Label>
+        <Input
+          id="property-title"
+          required
+          minLength={3}
+          maxLength={120}
+          value={f.title}
+          onChange={set("title")}
+          placeholder="e.g. 2 BHK apartment in Dhanori"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="property-category">Category *</Label>
+        <select
+          id="property-category"
+          className={sel}
+          value={f.category}
+          onChange={set("category")}
+        >
+          <option value="residential">Residential</option>
+          <option value="commercial">Commercial</option>
+          <option value="plot">Plot / Land</option>
+        </select>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="listing-purpose">Listing purpose *</Label>
+        <select id="listing-purpose" className={sel} value={f.purpose} onChange={set("purpose")}>
+          <option value="sell">Sell</option>
+          <option value="rent">Rent</option>
+          <option value="lease">Lease</option>
+        </select>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="property-type">Property type *</Label>
+        <select
+          id="property-type"
+          className={sel}
+          value={f.property_type}
+          onChange={set("property_type")}
+        >
+          {PROPERTY_TYPES.map((t) => (
+            <option key={t}>{t}</option>
+          ))}
+        </select>
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="property-locality">Locality *</Label>
+        <Input
+          id="property-locality"
+          required
+          minLength={2}
+          value={f.locality}
+          onChange={set("locality")}
+          placeholder="e.g. Kharadi"
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="expected-price">Expected price (₹)</Label>
+        <Input
+          id="expected-price"
+          type="number"
+          min={0}
+          value={f.expected_price}
+          onChange={set("expected_price")}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="area">Carpet area (sq ft)</Label>
+        <Input
+          id="area"
+          type="number"
+          min={0}
+          value={f.carpet_area}
+          onChange={set("carpet_area")}
+        />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="bedrooms">Configuration</Label>
+        <Input id="bedrooms" value={f.bhk} onChange={set("bhk")} placeholder="e.g. 2 BHK" />
+      </div>
+      <div className="space-y-1.5 md:col-span-2">
+        <Label htmlFor="address">Property address (shared with Nimra team)</Label>
+        <Input id="address" value={f.address} onChange={set("address")} />
+      </div>
+      <div className="space-y-1.5 md:col-span-2">
+        <Label htmlFor="property-description">Description</Label>
+        <Textarea
+          id="property-description"
+          rows={4}
+          maxLength={2000}
+          value={f.description}
+          onChange={set("description")}
+          placeholder="Tell buyers about the property, condition and nearby facilities."
+        />
+      </div>
+      <div className="space-y-2 md:col-span-2">
+        <Label htmlFor="property-photos">Property photos (up to 8, 10 MB each)</Label>
+        <label
+          htmlFor="property-photos"
+          className="flex min-h-24 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed bg-background px-4 py-5 text-sm text-muted-foreground hover:border-primary hover:text-primary"
+        >
+          <ImagePlus className="h-5 w-5" /> Choose photos
+        </label>
+        <input
+          id="property-photos"
+          className="sr-only"
+          type="file"
+          accept="image/*"
+          multiple
+          onChange={chooseFiles}
+        />
+        {files.length > 0 && (
+          <ul className="grid gap-2 sm:grid-cols-2">
+            {files.map((file, i) => (
+              <li
+                key={`${file.name}-${i}`}
+                className="flex min-w-0 items-center justify-between rounded-md bg-secondary px-3 py-2 text-xs"
+              >
+                <span className="truncate">{file.name}</span>
+                <button
+                  type="button"
+                  aria-label={`Remove ${file.name}`}
+                  className="ml-2 p-1"
+                  onClick={() => setFiles(files.filter((_, index) => index !== i))}
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <h2 className="text-section-title md:col-span-2">Your contact details</h2>
+      <div className="space-y-1.5">
+        <Label htmlFor="owner-name">Name *</Label>
+        <Input id="owner-name" required value={f.owner_name} onChange={set("owner_name")} />
+      </div>
+      <div className="space-y-1.5">
+        <Label htmlFor="owner-mobile">Mobile *</Label>
+        <Input
+          id="owner-mobile"
+          required
+          inputMode="tel"
+          value={f.owner_phone}
+          onChange={set("owner_phone")}
+        />
+      </div>
+      <div className="space-y-1.5 md:col-span-2">
+        <Label htmlFor="owner-email">Email for your account</Label>
+        <Input
+          id="owner-email"
+          type="email"
+          value={f.owner_email}
+          onChange={set("owner_email")}
+          placeholder="We’ll prefill this for account setup"
+        />
+      </div>
+    </>
+  );
+
   return (
     <PublicLayout>
       <section className="relative mx-auto max-w-7xl overflow-hidden md:mt-4 md:rounded-2xl">
-        <img src={villa} alt="" width={1600} height={912} className="absolute inset-0 h-full w-full object-cover" />
+        <img
+          src={villa}
+          alt=""
+          width={1600}
+          height={912}
+          className="absolute inset-0 h-full w-full object-cover"
+        />
         <div className="absolute inset-0 bg-gradient-to-r from-cream via-cream/90 to-transparent" />
         <div className="relative px-5 py-10 md:px-12 md:py-16">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold">List your property</p>
-          <h1 className="mt-2 max-w-lg text-3xl font-semibold text-primary md:text-5xl">Get the right exposure for <span className="text-gold">your property</span></h1>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+            List your property
+          </p>
+          <h1 className="mt-2 max-w-lg text-3xl font-semibold text-primary md:text-5xl">
+            Get the right exposure for <span className="text-gold">your property</span>
+          </h1>
+          <p className="mt-3 max-w-lg text-sm text-foreground/75 md:text-base">
+            Your details will be reviewed by our team. A listing only goes public after approval.
+          </p>
         </div>
       </section>
-      <div className="mx-auto mt-6 max-w-7xl px-4"><div className="rounded-xl border bg-card p-5"><ValuePillars variant="row" /></div></div>
-      <div className="mx-auto mt-6 grid max-w-7xl gap-6 px-4 lg:grid-cols-[1fr_340px]">
+      <div className="mx-auto mt-6 max-w-7xl px-4">
+        <div className="rounded-xl border bg-card p-5">
+          <ValuePillars variant="row" />
+        </div>
+      </div>
+      <div className="mx-auto mt-6 grid max-w-7xl gap-6 px-4 pb-12 lg:grid-cols-[1fr_340px]">
         <div className="rounded-xl border bg-card p-5 md:p-8">
-          {done ? (
-            <div className="py-10 text-center"><h2 className="text-section-title">Thank you!</h2><p className="mt-2 text-sm text-muted-foreground">Your property has been submitted. Our team will review it and contact you.</p></div>
-          ) : (
-            <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
-              <h2 className="text-section-title md:col-span-2">Property Details</h2>
-              <div className="space-y-1.5 md:col-span-2"><Label>Property Title *</Label><Input value={f.title} onChange={set("title")} placeholder="e.g. 2 BHK Apartment in Dhanori" /></div>
-              <div className="space-y-1.5"><Label>Category *</Label><select className={sel} value={f.category} onChange={set("category")}><option value="residential">Residential</option><option value="commercial">Commercial</option><option value="plot">Plot / Land</option></select></div>
-              <div className="space-y-1.5"><Label>Listing Purpose *</Label><select className={sel} value={f.purpose} onChange={set("purpose")}><option value="sell">Sell</option><option value="rent">Rent</option><option value="lease">Lease</option></select></div>
-              <div className="space-y-1.5"><Label>Property Type *</Label><select className={sel} value={f.property_type} onChange={set("property_type")}>{PROPERTY_TYPES.map((t) => <option key={t}>{t}</option>)}</select></div>
-              <div className="space-y-1.5"><Label>Locality *</Label><Input value={f.locality} onChange={set("locality")} placeholder="e.g. Kharadi" /></div>
-              <div className="space-y-1.5"><Label>Expected Price (₹)</Label><Input type="number" min={0} value={f.expected_price} onChange={set("expected_price")} /></div>
-              <div className="space-y-1.5 md:col-span-2"><Label>Description</Label><Textarea rows={3} maxLength={1000} value={f.description} onChange={set("description")} /></div>
-              <h2 className="text-section-title md:col-span-2">Owner Details</h2>
-              <div className="space-y-1.5"><Label>Name *</Label><Input value={f.owner_name} onChange={set("owner_name")} /></div>
-              <div className="space-y-1.5"><Label>Mobile *</Label><Input value={f.owner_phone} onChange={set("owner_phone")} inputMode="tel" /></div>
-              <div className="space-y-1.5 md:col-span-2"><Label>Email</Label><Input type="email" value={f.owner_email} onChange={set("owner_email")} /></div>
-              <Button type="submit" disabled={busy} className="md:col-span-2">{busy ? "Submitting..." : "Submit Property"}</Button>
-            </form>
-          )}
+          <form
+            onSubmit={
+              accountStep
+                ? createAccountAndSubmit
+                : (e) => {
+                    e.preventDefault();
+                    const result = schema.safeParse(f);
+                    if (!result.success) {
+                      toast.error(result.error.issues[0]?.message ?? "Check your details.");
+                      return;
+                    }
+                    setAccountEmail(f.owner_email);
+                    setAccountStep(true);
+                  }
+            }
+            className="grid gap-4 md:grid-cols-2"
+          >
+            {!accountStep ? (
+              <>
+                {formFields}
+                <Button type="submit" className="md:col-span-2">
+                  Continue to account setup
+                </Button>
+                <p className="text-center text-xs text-muted-foreground md:col-span-2">
+                  Your property details are saved in this form until you finish account setup.
+                </p>
+              </>
+            ) : (
+              <>
+                <div className="rounded-lg bg-secondary/60 p-4 text-sm md:col-span-2">
+                  <p className="font-medium text-primary">Your property details are ready</p>
+                  <p className="mt-1 text-muted-foreground">
+                    Create your seller account to send the listing for review. You will be signed in
+                    and taken to your dashboard afterward.
+                  </p>
+                </div>
+                <div className="space-y-1.5 md:col-span-2">
+                  <Label htmlFor="account-email">Seller account email</Label>
+                  <Input
+                    id="account-email"
+                    type="email"
+                    required
+                    autoComplete="email"
+                    value={accountEmail}
+                    onChange={(e) => setAccountEmail(e.target.value)}
+                  />
+                </div>
+                <div className="space-y-1.5 md:col-span-2">
+                  <Label htmlFor="account-password">
+                    {accountMode === "signup" ? "Create password" : "Password"}
+                  </Label>
+                  <Input
+                    id="account-password"
+                    type="password"
+                    required
+                    minLength={8}
+                    autoComplete={accountMode === "signup" ? "new-password" : "current-password"}
+                    value={password}
+                    onChange={(e) => setPassword(e.target.value)}
+                  />
+                </div>
+                {confirmationMessage && (
+                  <p role="alert" className="rounded-lg bg-gold-soft/60 p-3 text-sm md:col-span-2">
+                    {confirmationMessage}
+                  </p>
+                )}
+                <Button type="submit" className="md:col-span-2" disabled={busy}>
+                  {busy
+                    ? "Creating account and submitting…"
+                    : accountMode === "signup"
+                      ? "Create account and send for review"
+                      : "Sign in and send for review"}
+                </Button>
+                <button
+                  type="button"
+                  className="text-sm text-primary underline underline-offset-4 md:col-span-2"
+                  onClick={() => setAccountMode(accountMode === "signup" ? "signin" : "signup")}
+                >
+                  {accountMode === "signup"
+                    ? "Already have a seller account? Sign in"
+                    : "Need a new seller account? Create one"}
+                </button>
+                <button
+                  type="button"
+                  className="text-sm text-muted-foreground underline underline-offset-4 md:col-span-2"
+                  onClick={() => setAccountStep(false)}
+                >
+                  Back to property details
+                </button>
+              </>
+            )}
+          </form>
         </div>
         <aside className="h-fit space-y-3 rounded-xl border bg-card p-5 text-sm">
-          <h2 className="text-section-title">Need help listing your property?</h2>
-          <a href={telHref(CONTACT.callPhone)} className="flex items-center gap-2"><Phone className="h-4 w-4 text-primary" />Call us {CONTACT.callPhone}</a>
-          <a href={waHref(CONTACT.whatsappPhone)} target="_blank" rel="noreferrer" className="flex items-center gap-2"><WhatsAppIcon className="h-4 w-4 text-whatsapp" />WhatsApp {CONTACT.whatsappPhone}</a>
-          <a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 break-all"><Mail className="h-4 w-4 text-primary" />{CONTACT.email}</a>
+          <h2 className="text-section-title">Need help listing?</h2>
+          <a href={telHref(CONTACT.callPhone)} className="flex items-center gap-2">
+            <Phone className="h-4 w-4 text-primary" />
+            Call us {CONTACT.callPhone}
+          </a>
+          <a
+            href={waHref(CONTACT.whatsappPhone)}
+            target="_blank"
+            rel="noreferrer"
+            className="flex items-center gap-2"
+          >
+            <WhatsAppIcon className="h-4 w-4 text-whatsapp" />
+            WhatsApp {CONTACT.whatsappPhone}
+          </a>
+          <a href={`mailto:${CONTACT.email}`} className="flex items-center gap-2 break-all">
+            <Mail className="h-4 w-4 text-primary" />
+            {CONTACT.email}
+          </a>
+          <div className="border-t pt-4">
+            <h3 className="font-semibold text-primary">What happens next?</h3>
+            <ol className="mt-2 list-inside list-decimal space-y-1.5 text-muted-foreground">
+              <li>Create your seller account</li>
+              <li>Send your details for review</li>
+              <li>Our team checks the listing</li>
+              <li>Approved listings are published</li>
+            </ol>
+          </div>
+          <Link
+            to="/seller/login"
+            className="block border-t pt-4 font-medium text-primary underline underline-offset-4"
+          >
+            Already have a seller account? Sign in
+          </Link>
         </aside>
       </div>
     </PublicLayout>
   );
 }
+

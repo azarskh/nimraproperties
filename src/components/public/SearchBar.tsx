@@ -2,12 +2,26 @@ import { useState } from "react";
 import { useNavigate } from "@tanstack/react-router";
 import { Home, IndianRupee, MapPin, Search, Tags } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { BUDGET_PRESETS, PROPERTY_TYPES } from "@/lib/constants";
 
-function Cell({ icon: Icon, label, children }: { icon: typeof Home; label: string; children: React.ReactNode }) {
+function Cell({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: typeof Home;
+  label: string;
+  children: React.ReactNode;
+}) {
   return (
-    <div className="flex flex-1 items-center gap-3 border-b px-4 py-3 last:border-b-0 md:border-b-0 md:border-r md:last:border-r-0">
+    <div className="flex flex-1 items-center gap-3 border-b px-4 py-3 last:border-b-0 sm:odd:border-r lg:border-b-0 lg:border-r lg:odd:border-r-0 lg:last:border-r-0">
       <Icon className="h-5 w-5 shrink-0 text-primary" />
       <div className="min-w-0 flex-1">
         <div className="text-xs font-medium text-foreground">{label}</div>
@@ -17,7 +31,8 @@ function Cell({ icon: Icon, label, children }: { icon: typeof Home; label: strin
   );
 }
 
-const triggerCls = "h-6 border-0 bg-transparent p-0 text-sm text-muted-foreground shadow-none focus:ring-0";
+const triggerCls =
+  "h-6 border-0 bg-transparent p-0 text-sm text-muted-foreground shadow-none focus:ring-0";
 
 export function SearchBar() {
   const navigate = useNavigate();
@@ -42,8 +57,11 @@ export function SearchBar() {
   }
 
   return (
-    <form onSubmit={go} className="flex flex-col gap-3 md:flex-row md:items-center md:gap-0 md:rounded-xl md:bg-card md:p-2 md:shadow-card">
-      <div className="flex flex-1 flex-col rounded-xl bg-card shadow-card md:flex-row md:shadow-none">
+    <form
+      onSubmit={go}
+      className="flex flex-col gap-3 rounded-xl md:bg-card md:p-2 md:shadow-card lg:flex-row lg:items-center lg:gap-0"
+    >
+      <div className="grid flex-1 grid-cols-1 overflow-hidden rounded-xl bg-card shadow-card sm:grid-cols-2 lg:grid-cols-4 lg:shadow-none">
         <Cell icon={MapPin} label="Location">
           <input
             value={q}
@@ -55,7 +73,9 @@ export function SearchBar() {
         </Cell>
         <Cell icon={Tags} label="Buy / Rent / Lease">
           <Select value={purpose} onValueChange={setPurpose}>
-            <SelectTrigger className={triggerCls}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={triggerCls}>
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any</SelectItem>
               <SelectItem value="sell">Buy</SelectItem>
@@ -66,25 +86,38 @@ export function SearchBar() {
         </Cell>
         <Cell icon={Home} label="Property Type">
           <Select value={type} onValueChange={setType}>
-            <SelectTrigger className={triggerCls}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={triggerCls}>
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any</SelectItem>
-              {PROPERTY_TYPES.map((t) => <SelectItem key={t} value={t}>{t}</SelectItem>)}
+              {PROPERTY_TYPES.map((t) => (
+                <SelectItem key={t} value={t}>
+                  {t}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </Cell>
         <Cell icon={IndianRupee} label="Budget">
           <Select value={budget} onValueChange={setBudget}>
-            <SelectTrigger className={triggerCls}><SelectValue /></SelectTrigger>
+            <SelectTrigger className={triggerCls}>
+              <SelectValue />
+            </SelectTrigger>
             <SelectContent>
-              {BUDGET_PRESETS.map((b, i) => <SelectItem key={b.label} value={String(i)}>{b.label}</SelectItem>)}
+              {BUDGET_PRESETS.map((b, i) => (
+                <SelectItem key={b.label} value={String(i)}>
+                  {b.label}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
         </Cell>
       </div>
-      <Button type="submit" size="lg" className="h-12 px-8 md:ml-2">
+      <Button type="submit" size="lg" className="h-12 w-full px-8 lg:ml-2 lg:w-auto">
         <Search className="h-5 w-5" /> Search
       </Button>
     </form>
   );
 }
+

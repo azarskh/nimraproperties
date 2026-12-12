@@ -1,52 +1,74 @@
-# Nimraproperties
+# Nimra Properties
 
-Create the Nimra Properties full-stack real estate web application following the Technical Architecture & Database Specification and visual reference guide.
+Nimra Properties is a property discovery and seller-listing portal for Pune.
 
-Include both access experiences:
-1. Public Portal:
-- Homepage with search bar (Location, Buy/Rent/Lease, Property Type, Budget), "Want to list your property?" highlight banner with 4 value pillars, featured "Properties in Pune" grid with category tabs, quick interest badge, and direct WhatsApp / phone contact.
-- Properties Discovery & Search (/properties) with left sidebar filters (Location search, Buy/Rent/Lease toggle, Property Category checkboxes, Property Type checkboxes, BHK, Budget min/max slider/inputs, Area sq.ft.), view switchers (Grid / Map), sorting, and property cards showing price in Lakhs/Cr, configuration, carpet area, locality, and interest count.
-- Property Detail View (/properties/:slug) matching the screenshot: multi-photo gallery with thumbnail grid and counter, "I'm Interested" lead capture card, "Ask an Enquiry" and "Schedule a Visit" modal actions, property key features, specifications table, description, and nearby landmarks.
-- "List Your Property" Seller Submission Flow (/list-property): multi-step wizard (1. Property Details, 2. Location & Area with interactive pin-on-map / manual address, 3. Pricing, 4. Photos upload, 5. Owner Details, 6. Packages selection, 7. Review & Submit), side support cards with contact information and "How it works" steps.
-- About and Contact pages with branding, phone (+91 9763344377, +91 9881666837), WhatsApp, and email (nimra.properties09@gmail.com).
+## Architecture
 
-2. Admin Application:
-- Admin Login (/admin/login) matching the attached login design with branded left hero panel, email/password form, "Keep me signed in", and private area badge.
-- Admin Dashboard (/admin/dashboard) with top metric cards (Total Properties, Published, Draft/Pending, Seller Applications, Enquiries, Buyer Interests, Site Visit Requests, Photo Shoot Requests), date range filter, Recent Seller Applications table, Recent Enquiries table, Property Overview donut breakdown, Leads Overview chart, Top Property Types, and Upcoming Site Visits with direct action buttons (Confirm, Reschedule, Mark Completed, Cancel).
-- Properties Management (/admin/properties) with full table view, status filters (Draft, Published, Sold, Rented, Archived), Excel export, and the multi-step "Add New Property" wizard (/admin/properties/new) exactly as designed (Basic Details, Location & Area, Pricing, Photos & Media, Amenities & Features, Additional Details, Review & Publish) with automatic source_type = 'manual_entry'.
-- Seller Applications (/admin/applications) with conversion workflow into published properties, package snapshots, and review status management.
-- Enquiries & Interests (/admin/enquiries) tracking general enquiries and buyer interests with status updates and notes.
-- Site Visits (/admin/site-visits) with separated requested vs confirmed dates/times.
-- Photo Shoot Requests (/admin/photo-shoots) with configurable charges and payment statuses.
-- Payments Tracking (/admin/payments) for manual external payment verification and logging.
-- Listing Packages (/admin/packages) for configuring package tiers and pricing.
-- Activity Logs (/admin/activity-logs) and Business Settings (/admin/settings).
+- **Frontend and server rendering:** React 19, TanStack Start, Vite, Tailwind CSS.
+- **Backend:** The existing independently managed Supabase project (Auth, Postgres, Storage, and row-level security).
+- **Hosting target:** Vercel through TanStack Start and Nitro.
+- **Source control:** GitHub when the repository is connected and the changes are ready to publish.
 
-Design & Brand Specs:
-- Font: IBM Plex Sans with clean typography.
-- Brand Colors: Deep forest green (#0D3B2E / #083326), warm cream/sand background accents (#FBF8F3 / #F5F1E9), gold/champagne badge accents (#D4AF37 / #C5A059).
-- Use the official Nimra Properties logo provided in uploads/eabf7595-e9d1-4c70-95e2-dd1af28c5542 in both the public navigation header and admin sidebar/login.
-- Full responsive design matching desktop and mobile viewports from the attached reference screenshots.
+The application does not require Lovable Cloud or a second backend.
 
-This project was built with [Lovable](https://lovable.dev).
+## Current routes
 
-**Live app**: https://nimraproperties.lovable.app
+### Public
 
-## Build with Lovable
+- `/` — home
+- `/properties` and `/properties/$slug` — public search and property details
+- `/list-property` — property submission followed by seller account setup
+- `/seller/login` — seller sign-in and sign-up
+- `/seller/dashboard` — a seller’s own submissions, statuses, and basic interest counts
+- `/about` and `/contact`
 
-Continue developing this project in the [Lovable editor](https://lovable.dev/projects/c557cee9-b875-46a5-8501-0e74a96f8cf5).
+### Admin
 
-- **Ship faster**: describe what you want to build and Lovable handles the code.
-- **Stay in sync**: every change made in Lovable is committed straight to this repository.
-- **Full ownership**: this code is yours. Push to `main` on GitHub and your changes sync back into Lovable, ready for your next prompt.
+- `/admin/login` — administrator sign-in
+- `/admin/dashboard` — overview and recent applications
+- `/admin/applications` — review, approve, request changes, reject, and create a draft listing
+- `/admin/sellers` — seller accounts, linked submissions, and temporary-password support
+- `/admin/properties` and `/admin/properties/new` — publish listings and create Nimra-managed drafts
 
-## Development
+Only published properties appear on the public portal. Seller submissions and account records are protected by Supabase RLS.
 
-Prefer working locally? You need Node.js and npm — [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating).
+## Local development
+
+Install dependencies with the repository’s package manager, then run:
 
 ```sh
-git clone <this-repository-url>
-cd <repository-name>
-npm i
 npm run dev
 ```
+
+The local Vite server uses port `8080`.
+
+## Environment variables
+
+See `.env.example`. Configure these in local development and in the hosting provider:
+
+- `VITE_SUPABASE_URL` — public Supabase project URL
+- `VITE_SUPABASE_PUBLISHABLE_KEY` — public publishable key
+- `SUPABASE_URL` and `SUPABASE_PUBLISHABLE_KEY` — server-side Supabase client
+- `SUPABASE_SERVICE_ROLE_KEY` — server-only key for admin-assisted temporary password changes; never prefix with `VITE_`
+- `SUPABASE_DB_URL` — database connection used only for migrations and Drizzle
+
+The local `.env.local` currently has no `SUPABASE_SERVICE_ROLE_KEY`, so the temporary-password admin action will need that server secret before it can run.
+
+Seller self-sign-up without email delivery requires email confirmation to be disabled in the Supabase Auth settings. Password-reset emails still need SMTP; the initial recovery path is an admin-issued temporary password. The app does not store passwords in its seller profile table.
+
+## Database
+
+The existing schema is kept in place. `drizzle/migrations/0001_seller_accounts.sql` adds seller profiles, links users to applications and properties, protects seller-owned reads/uploads, and enforces the two-active-listing limit in a database function. It was applied additively to the current Supabase project.
+
+The first admin account does not exist yet. Create the owner user in Supabase Auth, then run `supabase/bootstrap_admin.sql` in the Supabase SQL Editor to assign the existing admin role. That script does not create an account or set a password.
+
+## Build and review
+
+```sh
+npm run build
+npm run lint
+npx tsc --noEmit
+```
+
+Do not publish to GitHub or deploy to Vercel until the changes have been reviewed and the initial Supabase admin account is configured.
+
