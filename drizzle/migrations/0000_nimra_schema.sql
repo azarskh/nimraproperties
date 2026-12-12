@@ -412,7 +412,13 @@ create trigger log_ps after insert or update or delete on public.photo_shoots fo
 create trigger log_pay after insert or update or delete on public.payments for each row execute function public.log_activity();
 create trigger log_pk after insert or update or delete on public.listing_packages for each row execute function public.log_activity();
 
--- Storage policies (buckets created separately)
+-- Storage buckets
+insert into storage.buckets(id, name, public) values
+  ('property-photos','property-photos',true),
+  ('application-uploads','application-uploads',false)
+on conflict (id) do nothing;
+
+-- Storage policies
 create policy "property photos public read" on storage.objects for select to anon, authenticated using (bucket_id = 'property-photos');
 create policy "property photos admin write" on storage.objects for insert to authenticated with check (bucket_id = 'property-photos' and public.is_admin());
 create policy "property photos admin update" on storage.objects for update to authenticated using (bucket_id = 'property-photos' and public.is_admin());
