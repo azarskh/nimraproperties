@@ -1,18 +1,59 @@
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { LogOut } from "lucide-react";
+import {
+  Building2,
+  ClipboardCheck,
+  LayoutDashboard,
+  LogOut,
+  Menu,
+  Plus,
+  Users,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 
 const NAV = [
-  ["Overview", "/admin/dashboard"],
-  ["Applications", "/admin/applications"],
-  ["Sellers", "/admin/sellers"],
-  ["Properties", "/admin/properties"],
-  ["Add property", "/admin/properties/new"],
+  { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
+  { label: "Applications", to: "/admin/applications", icon: ClipboardCheck },
+  { label: "Sellers", to: "/admin/sellers", icon: Users },
+  { label: "Properties", to: "/admin/properties", icon: Building2 },
+  { label: "Add property", to: "/admin/properties/new", icon: Plus },
 ] as const;
+
+function NavigationLinks({ mobile = false }: { mobile?: boolean }) {
+  return (
+    <nav aria-label="Admin navigation" className="space-y-1">
+      {NAV.map(({ label, to, icon: Icon }) => {
+        const link = (
+          <Link
+            to={to}
+            activeOptions={{ exact: true }}
+            activeProps={{
+              className:
+                "flex min-h-10 items-center gap-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary",
+              "aria-current": "page",
+            }}
+            className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+          >
+            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+            {label}
+          </Link>
+        );
+        return <div key={to}>{mobile ? <SheetClose asChild>{link}</SheetClose> : link}</div>;
+      })}
+    </nav>
+  );
+}
 
 export function AdminShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
@@ -53,36 +94,56 @@ export function AdminShell({ children }: { children: ReactNode }) {
         Verifying administrator access…
       </main>
     );
+
   return (
-    <div className="min-h-screen bg-background">
-      <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-7xl flex-col gap-3 px-4 py-4 sm:flex-row sm:items-center sm:justify-between">
-          <Link to="/admin/dashboard" className="font-semibold text-primary">
-            Nimra Properties{" "}
-            <span className="ml-1 text-xs font-normal text-muted-foreground">Admin</span>
+    <div className="min-h-screen bg-background md:pl-64">
+      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-card md:flex">
+        <div className="border-b px-5 py-6">
+          <Link to="/admin/dashboard" className="text-lg font-semibold text-primary">
+            Nimra Properties
           </Link>
-          <Button variant="outline" size="sm" onClick={signOut} className="self-start sm:self-auto">
-            <LogOut className="mr-2 h-4 w-4" />
+          <p className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+            Admin workspace
+          </p>
+        </div>
+        <div className="flex-1 px-3 py-5">
+          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+            Manage
+          </p>
+          <NavigationLinks />
+        </div>
+        <div className="border-t p-3">
+          <Button variant="ghost" className="w-full justify-start" onClick={signOut}>
+            <LogOut className="mr-3 h-4 w-4" />
             Sign out
           </Button>
         </div>
-        <nav
-          aria-label="Admin navigation"
-          className="mx-auto flex max-w-7xl gap-2 overflow-x-auto px-4 pb-3"
-        >
-          {NAV.map(([label, to]) => (
-            <Link
-              key={to}
-              to={to}
-              activeProps={{ className: "bg-primary text-primary-foreground" }}
-              className="whitespace-nowrap rounded-full border px-3 py-1.5 text-sm text-foreground hover:bg-secondary"
-            >
-              {label}
-            </Link>
-          ))}
-        </nav>
+      </aside>
+
+      <header className="sticky top-0 z-20 flex items-center justify-between border-b bg-card/95 px-4 py-3 backdrop-blur md:hidden">
+        <Link to="/admin/dashboard" className="font-semibold text-primary">
+          Nimra Properties <span className="text-xs font-normal text-muted-foreground">Admin</span>
+        </Link>
+        <Sheet>
+          <SheetTrigger asChild>
+            <Button variant="outline" size="icon" aria-label="Open admin navigation">
+              <Menu className="h-4 w-4" />
+            </Button>
+          </SheetTrigger>
+          <SheetContent side="left" className="flex flex-col">
+            <SheetHeader className="mb-5 text-left">
+              <SheetTitle className="text-primary">Admin workspace</SheetTitle>
+            </SheetHeader>
+            <NavigationLinks mobile />
+            <Button variant="outline" className="mt-auto justify-start" onClick={signOut}>
+              <LogOut className="mr-3 h-4 w-4" />
+              Sign out
+            </Button>
+          </SheetContent>
+        </Sheet>
       </header>
-      <div className="mx-auto max-w-7xl px-4 py-7">{children}</div>
+
+      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   );
 }

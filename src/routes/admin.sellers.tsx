@@ -3,6 +3,16 @@ import { useEffect, useState } from "react";
 import { Copy, KeyRound, LoaderCircle, Users } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { setSellerTemporaryPassword } from "@/lib/seller.functions";
@@ -56,6 +66,7 @@ function Sellers() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
   const [issued, setIssued] = useState<Record<string, string>>({});
+  const [resetTarget, setResetTarget] = useState<Seller | null>(null);
 
   async function load() {
     const [s, a, p] = await Promise.all([
@@ -163,52 +174,69 @@ function Sellers() {
                         Account created {new Date(seller.created_at).toLocaleDateString()}
                       </p>
                     </div>
-                    <div className="rounded-lg border bg-background p-4">
-                      <h2 className="flex items-center gap-2 text-sm font-semibold text-primary">
-                        <KeyRound className="h-4 w-4" />
-                        Account recovery
-                      </h2>
-                      <p className="mt-1 text-xs text-muted-foreground">
-                        Generate a one-time password to share by phone or WhatsApp. The seller will
-                        need to change it after signing in.
-                      </p>
-                      <Button
-                        size="sm"
-                        className="mt-3"
-                        disabled={busy === seller.user_id}
-                        onClick={() => void resetPassword(seller)}
-                      >
-                        {busy === seller.user_id ? (
-                          <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-                        ) : (
-                          <KeyRound className="mr-2 h-4 w-4" />
-                        )}
-                        Set temporary password
-                      </Button>
-                      {issued[seller.user_id] && (
-                        <div className="mt-3 rounded-md bg-secondary p-3">
-                          <p className="text-xs font-medium">Share privately with seller</p>
-                          <div className="mt-1 flex items-center gap-2">
-                            <code className="min-w-0 flex-1 break-all text-xs">
-                              {issued[seller.user_id]}
-                            </code>
-                            <Button
-                              variant="outline"
-                              size="icon"
-                              aria-label="Copy temporary password"
-                              onClick={() => void copy(issued[seller.user_id]!)}
-                            >
-                              <Copy className="h-4 w-4" />
-                            </Button>
-                          </div>
-                        </div>
-                      )}
-                      {seller.must_change_password && (
-                        <p className="mt-2 text-xs text-gold">
-                          Password change required at next sign in.
+                    <details className="group/recovery h-fit rounded-lg border bg-background">
+                      <summary className="flex cursor-pointer list-none items-center gap-3 p-4 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring">
+                        <span className="grid h-9 w-9 shrink-0 place-items-center rounded-full bg-secondary text-primary">
+                          <KeyRound className="h-4 w-4" aria-hidden="true" />
+                        </span>
+                        <span className="min-w-0 flex-1">
+                          <span className="block text-sm font-semibold text-primary">
+                            Account recovery
+                          </span>
+                          <span className="mt-0.5 block text-xs text-muted-foreground">
+                            Reveal password reset options
+                          </span>
+                        </span>
+                        <span
+                          aria-hidden="true"
+                          className="text-muted-foreground transition-transform group-open/recovery:rotate-180"
+                        >
+                          ▾
+                        </span>
+                      </summary>
+                      <div className="space-y-3 border-t p-4">
+                        <p className="text-sm text-muted-foreground">
+                          Create a temporary password only if this seller asks for help signing in.
+                          They will be asked to change it after their next sign in.
                         </p>
-                      )}
-                    </div>
+                        <Button
+                          size="sm"
+                          className="w-full sm:w-auto"
+                          disabled={busy === seller.user_id}
+                          onClick={() => setResetTarget(seller)}
+                        >
+                          {busy === seller.user_id ? (
+                            <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
+                          ) : (
+                            <KeyRound className="mr-2 h-4 w-4" />
+                          )}
+                          Generate temporary password
+                        </Button>
+                        {issued[seller.user_id] && (
+                          <div className="rounded-md bg-secondary p-3">
+                            <p className="text-xs font-medium">Share privately with seller</p>
+                            <div className="mt-1 flex items-center gap-2">
+                              <code className="min-w-0 flex-1 break-all text-xs">
+                                {issued[seller.user_id]}
+                              </code>
+                              <Button
+                                variant="outline"
+                                size="icon"
+                                aria-label="Copy temporary password"
+                                onClick={() => void copy(issued[seller.user_id]!)}
+                              >
+                                <Copy className="h-4 w-4" />
+                              </Button>
+                            </div>
+                          </div>
+                        )}
+                        {seller.must_change_password && (
+                          <p className="text-xs font-medium text-gold">
+                            Password change required at next sign in.
+                          </p>
+                        )}
+                      </div>
+                    </details>
                   </div>
                   <div className="mt-5">
                     <h2 className="text-sm font-semibold text-primary">
@@ -260,6 +288,34 @@ function Sellers() {
           })}
         </div>
       )}
+      <AlertDialog
+        open={!!resetTarget}
+        onOpenChange={(open) => {
+          if (!open) setResetTarget(null);
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Generate a temporary password?</AlertDialogTitle>
+            <AlertDialogDescription>
+              This immediately replaces the current password for {resetTarget?.email}. Only do this
+              after the seller has requested account help. You will need to share the new password
+              with them privately.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Cancel</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                if (resetTarget) void resetPassword(resetTarget);
+                setResetTarget(null);
+              }}
+            >
+              Generate password
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </AdminShell>
   );
 }

@@ -30,6 +30,7 @@ function Applications() {
   const [notes, setNotes] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [busyId, setBusyId] = useState<string | null>(null);
+  const [statusFilter, setStatusFilter] = useState("all");
 
   async function load() {
     const { data, error } = await supabase
@@ -62,6 +63,12 @@ function Applications() {
   useEffect(() => {
     void load();
   }, []);
+
+  const visibleApps =
+    statusFilter === "all" ? apps : apps.filter((app) => app.status === statusFilter);
+  const pendingCount = apps.filter((app) =>
+    ["pending_review", "under_verification", "changes_requested"].includes(app.status),
+  ).length;
 
   async function setStatus(app: App, status: string) {
     setBusyId(app.id);
@@ -152,15 +159,46 @@ function Applications() {
           step.
         </p>
       </div>
+      <section className="mt-6 rounded-xl border bg-card p-4 sm:p-5" aria-label="Application list">
+        <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+          <div>
+            <h2 className="text-lg font-semibold text-primary">All applications</h2>
+            <p className="mt-1 text-sm text-muted-foreground">
+              {apps.length} {apps.length === 1 ? "submission" : "submissions"} · {pendingCount}{" "}
+              awaiting review
+            </p>
+          </div>
+          <label className="flex items-center gap-2 text-sm">
+            <span className="text-muted-foreground">Show</span>
+            <select
+              value={statusFilter}
+              onChange={(event) => setStatusFilter(event.target.value)}
+              className="h-10 min-w-40 rounded-md border bg-background px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <option value="all">All applications</option>
+              <option value="pending_review">Pending review</option>
+              <option value="under_verification">Under verification</option>
+              <option value="changes_requested">Changes requested</option>
+              <option value="ready_to_publish">Approved</option>
+              <option value="converted">Draft created</option>
+              <option value="rejected">Rejected</option>
+            </select>
+          </label>
+        </div>
+      </section>
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Loading applications…</p>
       ) : apps.length === 0 ? (
         <div className="mt-7 rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
           No applications yet. New seller submissions will appear here.
         </div>
+      ) : visibleApps.length === 0 ? (
+        <div className="mt-4 rounded-xl border border-dashed bg-card p-8 text-center text-sm text-muted-foreground">
+          No applications match this status.
+        </div>
       ) : (
-        <div className="mt-6 grid gap-4">
-          {apps.map((app) => {
+        <div className="mt-4 grid gap-4">
+          {visibleApps.map((app) => {
             const detail = (app.details ?? {}) as Detail;
             const working = busyId === app.id;
             return (
