@@ -5,6 +5,13 @@ import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -17,6 +24,7 @@ function AdminProperties() {
   const [properties, setProperties] = useState<Tables<"properties">[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState<string | null>(null);
+  const [selected, setSelected] = useState<Tables<"properties"> | null>(null);
   async function load() {
     const { data, error } = await supabase
       .from("properties")
@@ -101,6 +109,9 @@ function AdminProperties() {
                   {p.ref_code}
                 </p>
                 <div className="mt-4 flex flex-wrap gap-2">
+                  <Button size="sm" variant="outline" onClick={() => setSelected(p)}>
+                    View details
+                  </Button>
                   {p.status === "draft" ? (
                     <Button
                       size="sm"
@@ -132,7 +143,66 @@ function AdminProperties() {
           ))}
         </div>
       )}
+      <Dialog
+        open={!!selected}
+        onOpenChange={(open) => {
+          if (!open) setSelected(null);
+        }}
+      >
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          {selected && (
+            <>
+              <DialogHeader>
+                <DialogTitle>{selected.title}</DialogTitle>
+                <DialogDescription>
+                  {selected.ref_code} · {selected.locality}, {selected.city}
+                </DialogDescription>
+              </DialogHeader>
+              <div className="space-y-4">
+                {selected.photos?.length ? (
+                  <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                    {selected.photos.map((path) => (
+                      <img
+                        key={path}
+                        src={
+                          supabase.storage.from("property-photos").getPublicUrl(path).data.publicUrl
+                        }
+                        alt={`Photo of ${selected.title}`}
+                        className="aspect-[4/3] w-full rounded-lg object-cover"
+                        loading="lazy"
+                      />
+                    ))}
+                  </div>
+                ) : (
+                  <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
+                    No photos for this listing.
+                  </p>
+                )}
+                <dl className="grid gap-3 sm:grid-cols-2">
+                  {[
+                    ["Category", selected.category],
+                    ["Purpose", selected.purpose],
+                    ["Property type", selected.property_type],
+                    ["Price", `₹${Number(selected.price).toLocaleString("en-IN")}`],
+                    [
+                      "Carpet area",
+                      selected.carpet_area ? `${selected.carpet_area} sq ft` : "Not provided",
+                    ],
+                    ["Bedrooms / configuration", selected.bhk || "Not provided"],
+                    ["Address", selected.address || "Not provided"],
+                    ["Description", selected.description || "Not provided"],
+                  ].map(([label, value]) => (
+                    <div key={label} className="rounded-lg bg-secondary/60 p-3">
+                      <dt className="text-xs text-muted-foreground">{label}</dt>
+                      <dd className="mt-1 break-words text-sm">{value}</dd>
+                    </div>
+                  ))}
+                </dl>
+              </div>
+            </>
+          )}
+        </DialogContent>
+      </Dialog>
     </AdminShell>
   );
 }
-
