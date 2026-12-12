@@ -1,0 +1,312 @@
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
+import { useCallback, useEffect, useState } from "react";
+import { ArrowLeft, Check, Eye, LoaderCircle, X } from "lucide-react";
+import { toast } from "sonner";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { supabase } from "@/integrations/supabase/client";
+import type { Json, Tables } from "@/integrations/supabase/types";
+import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+
+export const Route = createFileRoute("/admin/applications/$applicationId")({
+  head: () => ({ meta: [{ title: "Application details | Nimra Properties" }] }),
+  component: ApplicationDetail,
+});
+
+type Application = Tables<"seller_applications">;
+type Detail = {
+  description?: string;
+  address?: string;
+  carpet_area?: number | string | null;
+  bhk?: string;
+  [key: string]: Json | undefined;
+};
+
+function ApplicationDetail() {
+  const { applicationId } = Route.useParams();
+  const navigate = useNavigate();
+  const [application, setApplication] = useState<Application | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [note, setNote] = useState("");
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+
+  const load = useCallback(async () => {
+    const { data, error } = await supabase
+      .from("seller_applications")
+      .select("*")
+      .eq("id", applicationId)
+      .maybeSingle();
+    if (error) toast.error("Could not load this application.");
+    setApplication(data);
+    setNote(data?.admin_notes ?? "");
+    if (data?.photo_paths?.length) {
+      const { data: signed, error: photoError } = await supabase.storage
+        .from("property-photos")
+        .createSignedUrls(data.photo_paths, 3600);
+      if (photoError) toast.error("Could not load application photos.");
+      setPhotoUrls(
+        (signed ?? []).map((item) => item.signedUrl).filter((url): url is string => Boolean(url)),
+      );
+    } else setPhotoUrls([]);
+    setLoading(false);
+  }, [applicationId]);
+  useEffect(() => {
+    void load();
+  }, [load]);
+
+  async function updateStatus(status: string) {
+    if (!application) return;
+    setBusy(true);
+    const { error } = await supabase
+      .from("seller_applications")
+      .update({ status, admin_notes: note })
+      .eq("id", application.id);
+    setBusy(false);
+    if (error) {
+      toast.error("Could not update the application.");
+      return;
+    }
+    toast.success(
+      status === "ready_to_publish"
+        ? "Application approved."
+        : `Application marked ${status.replaceAll("_", " ")}.`,
+    );
+    await load();
+  }
+
+  async function createDraft() {
+    if (!application) return;
+    if (application.property_id) {
+      toast.error("This application already has a property record.");
+      return;
+    }
+    setBusy(true);
+    const details = (application.details ?? {}) as Detail;
+    const slugBase =
+      application.title
+        .toLowerCase()
+        .normalize("NFKD")
+        .replace(/[^a-z0-9]+/g, "-")
+        .replace(/^-|-$/g, "")
+        .slice(0, 80) || "property";
+    const { data: property, error } = await supabase
+      .from("properties")
+      .insert({
+        title: application.title,
+        slug: `${slugBase}-${application.id.slice(0, 8)}`,
+        category: application.category as "residential" | "commercial" | "plot",
+        purpose: application.purpose as "sell" | "rent" | "lease",
+        property_type: application.property_type,
+        description: details.description ?? null,
+        city: application.city || "Pune",
+        locality: application.locality ?? "",
+        address: details.address ?? null,
+        carpet_area:
+          details.carpet_area == null || details.carpet_area === ""
+            ? null
+            : Number(details.carpet_area),
+        bhk: details.bhk ?? null,
+        price: application.expected_price ?? 0,
+        photos: application.photo_paths ?? [],
+        owner_name: application.owner_name,
+        owner_phone: application.owner_phone,
+        owner_email: application.owner_email,
+        seller_user_id: application.owner_user_id,
+        application_id: application.id,
+        status: "draft",
+      })
+      .select("id")
+      .single();
+    if (error || !property) {
+      setBusy(false);
+      toast.error(error?.message ?? "Could not create the property draft.");
+      return;
+    }
+    const { error: linkError } = await supabase
+      .from("seller_applications")
+      .update({ status: "converted", property_id: property.id })
+      .eq("id", application.id);
+    setBusy(false);
+    if (linkError) {
+      toast.error("Draft created, but the application link could not be updated.");
+      await load();
+      return;
+    }
+    toast.success("Property draft created. Publish it from Properties when ready.");
+    await navigate({ to: "/admin/properties/$propertyId", params: { propertyId: property.id } });
+  }
+
+  if (loading)
+    return (
+      <AdminShell>
+        <p className="text-sm text-muted-foreground">Loading application…</p>
+      </AdminShell>
+    );
+  if (!application)
+    return (
+      <AdminShell>
+        <Link to="/admin/applications" className="inline-flex items-center text-sm text-primary">
+          <ArrowLeft className="mr-2 h-4 w-4" />
+          Back to applications
+        </Link>
+        <p className="mt-6">Application not found.</p>
+      </AdminShell>
+    );
+
+  const details = (application.details ?? {}) as Detail;
+  const fields: [string, string][] = [
+    ["Category", application.category],
+    ["Purpose", application.purpose],
+    ["Property type", application.property_type],
+    ["Locality", [application.locality, application.city].filter(Boolean).join(", ")],
+    [
+      "Expected price",
+      application.expected_price == null
+        ? "Not provided"
+        : `₹${Number(application.expected_price).toLocaleString("en-IN")}`,
+    ],
+    ["Area", details.carpet_area ? `${details.carpet_area} sq ft` : "Not provided"],
+    [propertyDetailFieldCopy(application.category).label, details.bhk || "Not provided"],
+    ["Address", details.address || "Not provided"],
+    ["Description", details.description || "Not provided"],
+  ];
+
+  return (
+    <AdminShell>
+      <Link
+        to="/admin/applications"
+        className="inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline"
+      >
+        <ArrowLeft className="mr-2 h-4 w-4" />
+        All applications
+      </Link>
+      <header className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+            {application.ref_code || "Seller submission"}
+          </p>
+          <h1 className="mt-1 text-3xl font-semibold text-primary">{application.title}</h1>
+          <p className="mt-2 text-sm text-muted-foreground">
+            Submitted {new Date(application.created_at).toLocaleDateString()} ·{" "}
+            {application.owner_name}
+          </p>
+        </div>
+        <Badge variant={application.status === "rejected" ? "destructive" : "secondary"}>
+          {application.status.replaceAll("_", " ")}
+        </Badge>
+      </header>
+      <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_340px]">
+        <section className="space-y-6">
+          <div className="rounded-xl border bg-card p-5">
+            <h2 className="text-lg font-semibold text-primary">Property submission</h2>
+            <dl className="mt-4 grid gap-3 sm:grid-cols-2">
+              {fields.map(([label, value]) => (
+                <div key={label} className="rounded-lg bg-secondary/50 p-3">
+                  <dt className="text-xs text-muted-foreground">{label}</dt>
+                  <dd className="mt-1 whitespace-pre-wrap break-words text-sm">
+                    {value || "Not provided"}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          </div>
+          <div className="rounded-xl border bg-card p-5">
+            <h2 className="text-lg font-semibold text-primary">Uploaded photos</h2>
+            {photoUrls.length ? (
+              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
+                {photoUrls.map((url, i) => (
+                  <a key={url} href={url} target="_blank" rel="noreferrer">
+                    <img
+                      src={url}
+                      alt={`Submission photo ${i + 1} for ${application.title}`}
+                      className="aspect-[4/3] w-full rounded-lg object-cover"
+                    />
+                  </a>
+                ))}
+              </div>
+            ) : (
+              <p className="mt-3 text-sm text-muted-foreground">No photos were included.</p>
+            )}
+          </div>
+          <div className="rounded-xl border bg-card p-5">
+            <h2 className="text-lg font-semibold text-primary">Seller contact</h2>
+            <div className="mt-3 space-y-2 text-sm">
+              <p>{application.owner_name}</p>
+              <a className="block text-primary underline" href={`tel:${application.owner_phone}`}>
+                {application.owner_phone}
+              </a>
+              <a
+                className="block break-all text-primary underline"
+                href={`mailto:${application.owner_email}`}
+              >
+                {application.owner_email || "No email provided"}
+              </a>
+            </div>
+          </div>
+        </section>
+        <aside className="h-fit rounded-xl border bg-card p-5">
+          <h2 className="text-lg font-semibold text-primary">Review decision</h2>
+          <label htmlFor="admin-note" className="mt-4 block text-sm font-medium">
+            Note for this application
+          </label>
+          <Textarea
+            id="admin-note"
+            className="mt-2"
+            rows={4}
+            value={note}
+            onChange={(event) => setNote(event.target.value)}
+            placeholder="Add guidance before requesting changes or rejecting."
+          />
+          <div className="mt-4 grid gap-2">
+            {["pending_review", "under_verification", "changes_requested"].includes(
+              application.status,
+            ) && (
+              <>
+                <Button disabled={busy} onClick={() => void updateStatus("ready_to_publish")}>
+                  <Check className="mr-2 h-4 w-4" />
+                  Approve application
+                </Button>
+                <Button
+                  variant="outline"
+                  disabled={busy}
+                  onClick={() => void updateStatus("changes_requested")}
+                >
+                  <Eye className="mr-2 h-4 w-4" />
+                  Request changes
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => void updateStatus("rejected")}
+                >
+                  <X className="mr-2 h-4 w-4" />
+                  Reject application
+                </Button>
+              </>
+            )}
+            {application.status === "ready_to_publish" && (
+              <Button disabled={busy} onClick={() => void createDraft()}>
+                {busy && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Create property
+                draft
+              </Button>
+            )}
+            {application.status === "converted" && application.property_id && (
+              <Button asChild variant="outline">
+                <Link
+                  to="/admin/properties/$propertyId"
+                  params={{ propertyId: application.property_id }}
+                >
+                  Open linked property
+                </Link>
+              </Button>
+            )}
+          </div>
+        </aside>
+      </div>
+    </AdminShell>
+  );
+}
+

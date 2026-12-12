@@ -11,14 +11,6 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { Button } from "@/components/ui/button";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 
 export const Route = createFileRoute("/admin/dashboard")({
   head: () => ({ meta: [{ title: "Admin dashboard | Nimra Properties" }] }),
@@ -37,7 +29,6 @@ function AdminDashboard() {
   const [counts, setCounts] = useState<Counts | null>(null);
   const [recent, setRecent] = useState<Tables<"seller_applications">[]>([]);
   const [error, setError] = useState(false);
-  const [selected, setSelected] = useState<Tables<"seller_applications"> | null>(null);
   useEffect(() => {
     let active = true;
     void (async () => {
@@ -126,8 +117,14 @@ function AdminDashboard() {
                   key={a.id}
                   className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
                 >
-                  <div>
-                    <p className="font-medium text-primary">{a.title}</p>
+                  <div className="min-w-0">
+                    <Link
+                      to="/admin/applications/$applicationId"
+                      params={{ applicationId: a.id }}
+                      className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    >
+                      {a.title}
+                    </Link>
                     <p className="text-xs text-muted-foreground">
                       {a.owner_name} · {a.locality ?? "Pune"} · {a.ref_code ?? "Submission"}
                     </p>
@@ -135,9 +132,6 @@ function AdminDashboard() {
                   <span className="w-fit rounded-full bg-secondary px-2.5 py-1 text-xs">
                     {a.status.replaceAll("_", " ")}
                   </span>
-                  <Button type="button" size="sm" variant="outline" onClick={() => setSelected(a)}>
-                    View details
-                  </Button>
                 </div>
               ))}
             </div>
@@ -166,93 +160,7 @@ function AdminDashboard() {
           </div>
         </section>
       </div>
-      <Dialog
-        open={!!selected}
-        onOpenChange={(open) => {
-          if (!open) setSelected(null);
-        }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          {selected && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{selected.title}</DialogTitle>
-                <DialogDescription>
-                  {selected.ref_code ?? "Property submission"} · {selected.owner_name} ·{" "}
-                  {selected.status.replaceAll("_", " ")}
-                </DialogDescription>
-              </DialogHeader>
-              <AdminApplicationDetails application={selected} />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </AdminShell>
-  );
-}
-
-function AdminApplicationDetails({ application }: { application: Tables<"seller_applications"> }) {
-  const details =
-    application.details && typeof application.details === "object"
-      ? (application.details as Record<string, unknown>)
-      : {};
-  const photos = Array.isArray(application.photo_paths)
-    ? application.photo_paths.filter((path): path is string => typeof path === "string")
-    : [];
-  const fields: [string, unknown][] = [
-    ["Seller email", application.owner_email],
-    ["Seller phone", application.owner_phone],
-    ["Category", application.category],
-    ["Purpose", application.purpose],
-    ["Property type", application.property_type],
-    ["Locality", `${application.locality ?? ""}${application.city ? `, ${application.city}` : ""}`],
-    [
-      "Expected price",
-      application.expected_price == null
-        ? null
-        : `₹${Number(application.expected_price).toLocaleString("en-IN")}`,
-    ],
-    ["Carpet area", details["carpet_area"] ? `${details["carpet_area"]} sq ft` : null],
-    ["Bedrooms / configuration", details["bhk"]],
-    ["Property address", details["address"]],
-    ["Description", details["description"]],
-  ];
-  return (
-    <div className="space-y-4">
-      {photos.length ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {photos.map((path) => (
-            <img
-              key={path}
-              src={supabase.storage.from("property-photos").getPublicUrl(path).data.publicUrl}
-              alt={`Uploaded property photo for ${application.title}`}
-              className="aspect-[4/3] w-full rounded-lg object-cover"
-              loading="lazy"
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
-          No photos were included with this submission.
-        </p>
-      )}
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <div key={label} className="rounded-lg bg-secondary/60 p-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 break-words text-sm">
-              {value == null || value === "" ? "Not provided" : String(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {application.admin_notes && (
-        <div className="rounded-lg border border-gold/40 bg-gold-soft/40 p-3 text-sm">
-          <p className="font-medium">Admin review note</p>
-          <p className="mt-1">{application.admin_notes}</p>
-        </div>
-      )}
-    </div>
   );
 }
 

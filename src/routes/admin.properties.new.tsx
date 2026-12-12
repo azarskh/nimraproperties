@@ -52,30 +52,35 @@ function NewProperty() {
           .replace(/[^a-z0-9]+/g, "-")
           .replace(/^-|-$/g, "")
           .slice(0, 80) || "property";
-      const { error: insertError } = await supabase.from("properties").insert({
-        title,
-        slug: `${slugBase}-${crypto.randomUUID().slice(0, 8)}`,
-        category: String(form.get("category") ?? "residential") as
-          "residential" | "commercial" | "plot",
-        purpose: String(form.get("purpose") ?? "sell") as "sell" | "rent" | "lease",
-        property_type: String(form.get("property_type") ?? "Apartment"),
-        locality,
-        city: "Pune",
-        price,
-        description: String(form.get("description") ?? "").trim() || null,
-        bhk: String(form.get("bhk") ?? "").trim() || null,
-        carpet_area: form.get("carpet_area") ? Number(form.get("carpet_area")) : null,
-        address: String(form.get("address") ?? "").trim() || null,
-        photos,
-        owner_name: String(form.get("owner_name") ?? "").trim() || "Nimra Properties",
-        owner_phone: String(form.get("owner_phone") ?? "").trim() || null,
-        owner_email: String(form.get("owner_email") ?? "").trim() || null,
-        status: "draft",
-        source_type: "manual_entry",
-      });
+      const { data: property, error: insertError } = await supabase
+        .from("properties")
+        .insert({
+          title,
+          slug: `${slugBase}-${crypto.randomUUID().slice(0, 8)}`,
+          category: String(form.get("category") ?? "residential") as
+            "residential" | "commercial" | "plot",
+          purpose: String(form.get("purpose") ?? "sell") as "sell" | "rent" | "lease",
+          property_type: String(form.get("property_type") ?? "Apartment"),
+          locality,
+          city: "Pune",
+          price,
+          description: String(form.get("description") ?? "").trim() || null,
+          bhk: String(form.get("bhk") ?? "").trim() || null,
+          carpet_area: form.get("carpet_area") ? Number(form.get("carpet_area")) : null,
+          address: String(form.get("address") ?? "").trim() || null,
+          photos,
+          owner_name: String(form.get("owner_name") ?? "").trim() || "Nimra Properties",
+          owner_phone: String(form.get("owner_phone") ?? "").trim() || null,
+          owner_email: String(form.get("owner_email") ?? "").trim() || null,
+          status: "draft",
+          source_type: "manual_entry",
+        })
+        .select("id")
+        .single();
       if (insertError) throw insertError;
-      toast.success("Property saved as a draft. Publish it when you are ready.");
-      await navigate({ to: "/admin/properties" });
+      if (!property) throw new Error("Property was saved, but its record could not be opened.");
+      toast.success("Property saved as a draft.");
+      await navigate({ to: "/admin/properties/$propertyId", params: { propertyId: property.id } });
     } catch (e) {
       if (photos.length) await supabase.storage.from("property-photos").remove(photos);
       const message = e instanceof Error ? e.message : "Could not save property.";
