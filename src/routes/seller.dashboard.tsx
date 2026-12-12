@@ -586,10 +586,10 @@ function SellerApplicationDetails({ application }: { application: Application })
         ? null
         : `₹${Number(application.expected_price).toLocaleString("en-IN")}`,
     ],
-    ["Carpet area", details.carpet_area ? `${details.carpet_area} sq ft` : null],
-    ["Bedrooms / configuration", details.bhk],
-    ["Property address", details.address],
-    ["Description", details.description],
+    ["Carpet area", details["carpet_area"] ? `${details["carpet_area"]} sq ft` : null],
+    ["Bedrooms / configuration", details["bhk"]],
+    ["Property address", details["address"]],
+    ["Description", details["description"]],
   ];
   return (
     <div className="space-y-4">
@@ -629,3 +629,4 @@ function SellerApplicationDetails({ application }: { application: Application })
     </div>
   );
 }
+
