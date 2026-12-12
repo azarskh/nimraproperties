@@ -1,11 +1,13 @@
 import { Link } from "@tanstack/react-router";
-import { BedDouble, Heart, ImageOff, MapPin, Ruler } from "lucide-react";
+import { BedDouble, Building2, Heart, ImageOff, MapPin, Ruler } from "lucide-react";
 import type { PublicProperty } from "@/lib/public.functions";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
 export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: boolean }) {
   const img = p.photo_urls[0];
+  const CategoryDetailIcon =
+    p.category === "plot" ? Ruler : p.category === "commercial" ? Building2 : BedDouble;
   return (
     <Link
       to="/properties/$slug"
@@ -15,9 +17,19 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
         compact ? "flex-row" : "flex-col",
       )}
     >
-      <div className={cn("relative shrink-0 overflow-hidden bg-secondary", compact ? "w-36" : "aspect-[16/10] w-full")}>
+      <div
+        className={cn(
+          "relative shrink-0 overflow-hidden bg-secondary",
+          compact ? "w-36" : "aspect-[16/10] w-full",
+        )}
+      >
         {img ? (
-          <img src={img} alt={p.title} loading="lazy" className="h-full w-full object-cover transition group-hover:scale-105" />
+          <img
+            src={img}
+            alt={p.title}
+            loading="lazy"
+            className="h-full w-full object-cover transition group-hover:scale-105"
+          />
         ) : (
           <div className="flex h-full w-full items-center justify-center text-muted-foreground">
             <ImageOff className="h-8 w-8" />
@@ -36,14 +48,22 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
           {p.property_type}
         </div>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">
-          <MapPin className="h-3.5 w-3.5" /> {p.locality}{p.locality ? ", " : ""}{p.city}
+          <MapPin className="h-3.5 w-3.5" /> {p.locality}
+          {p.locality ? ", " : ""}
+          {p.city}
         </div>
         <div className="mt-1 flex items-center gap-4 text-xs text-muted-foreground">
           {p.bhk && p.bhk !== "Not applicable" && (
-            <span className="flex items-center gap-1"><BedDouble className="h-3.5 w-3.5" />{p.bhk}</span>
+            <span className="flex items-center gap-1">
+              <CategoryDetailIcon className="h-3.5 w-3.5" />
+              {p.bhk}
+            </span>
           )}
           {p.carpet_area ? (
-            <span className="flex items-center gap-1"><Ruler className="h-3.5 w-3.5" />{Number(p.carpet_area).toLocaleString("en-IN")} sq.ft.</span>
+            <span className="flex items-center gap-1">
+              <Ruler className="h-3.5 w-3.5" />
+              {Number(p.carpet_area).toLocaleString("en-IN")} sq.ft.
+            </span>
           ) : null}
         </div>
         <div className="mt-2 flex items-center gap-1.5 text-xs text-foreground">
@@ -66,3 +86,4 @@ export function PropertyCardSkeleton() {
     </div>
   );
 }
+

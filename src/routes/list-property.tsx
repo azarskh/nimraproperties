@@ -13,6 +13,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { CONTACT, PROPERTY_TYPES, telHref, waHref } from "@/lib/constants";
+import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
 
 export const Route = createFileRoute("/list-property")({
   head: () => ({
@@ -38,7 +39,7 @@ const schema = z.object({
   locality: z.string().trim().min(2, "Add the locality").max(100),
   expected_price: z.coerce.number().min(0).optional(),
   carpet_area: z.coerce.number().min(0).optional(),
-  bhk: z.string().max(20).optional(),
+  bhk: z.string().max(60).optional(),
   address: z.string().trim().max(300).optional(),
   description: z.string().trim().max(2000).optional(),
   owner_name: z.string().trim().min(2, "Add your name").max(100),
@@ -88,6 +89,7 @@ function ListProperty() {
   const [accountEmail, setAccountEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+  const detailField = propertyDetailFieldCopy(f.category);
   const [confirmationMessage, setConfirmationMessage] = useState("");
   const set =
     (k: keyof FormState) =>
@@ -296,8 +298,13 @@ function ListProperty() {
         />
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="bedrooms">Configuration</Label>
-        <Input id="bedrooms" value={f.bhk} onChange={set("bhk")} placeholder="e.g. 2 BHK" />
+        <Label htmlFor="bedrooms">{detailField.label}</Label>
+        <Input
+          id="bedrooms"
+          value={f.bhk}
+          onChange={set("bhk")}
+          placeholder={detailField.placeholder}
+        />
       </div>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="address">Property address (shared with Nimra team)</Label>

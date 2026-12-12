@@ -8,6 +8,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables, Json } from "@/integrations/supabase/types";
+import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
 
 export const Route = createFileRoute("/admin/applications")({
   head: () => ({ meta: [{ title: "Seller applications | Nimra Properties" }] }),
@@ -212,7 +213,12 @@ function Applications() {
                     )}
                     {detail.carpet_area && (
                       <p className="text-muted-foreground">
-                        Carpet area: {detail.carpet_area} sq ft {detail.bhk && `· ${detail.bhk}`}
+                        Carpet area: {detail.carpet_area} sq ft
+                      </p>
+                    )}
+                    {detail.bhk && (
+                      <p className="text-muted-foreground">
+                        {propertyDetailFieldCopy(app.category).label}: {detail.bhk}
                       </p>
                     )}
                   </div>

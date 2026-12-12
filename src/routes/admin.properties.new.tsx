@@ -8,6 +8,7 @@ import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { PROPERTY_TYPES } from "@/lib/constants";
+import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
 
 export const Route = createFileRoute("/admin/properties/new")({
   head: () => ({ meta: [{ title: "Add property | Nimra Properties" }] }),
@@ -19,6 +20,8 @@ function NewProperty() {
   const [files, setFiles] = useState<File[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [category, setCategory] = useState("residential");
+  const detailField = propertyDetailFieldCopy(category);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -105,6 +108,8 @@ function NewProperty() {
             id="category"
             name="category"
             className="h-10 rounded-md border bg-card px-3 text-sm"
+            value={category}
+            onChange={(event) => setCategory(event.target.value)}
           >
             <option value="residential">Residential</option>
             <option value="commercial">Commercial</option>
@@ -144,8 +149,8 @@ function NewProperty() {
           <Input id="price" name="price" type="number" required min="0" />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="bhk">Configuration</Label>
-          <Input id="bhk" name="bhk" placeholder="e.g. 2 BHK" />
+          <Label htmlFor="bhk">{detailField.label}</Label>
+          <Input id="bhk" name="bhk" placeholder={detailField.placeholder} />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="carpet_area">Carpet area (sq ft)</Label>
