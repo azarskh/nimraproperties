@@ -461,7 +461,7 @@ export type Database = {
           slug?: string;
           source_type?: string;
           seller_user_id?: string | null;
-          seller_contact_id: string;
+          seller_contact_id?: string;
           status?: string;
           title?: string;
           total_floors?: number | null;
