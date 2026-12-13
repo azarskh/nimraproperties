@@ -115,6 +115,7 @@ function ApplicationDetail() {
         owner_phone: application.owner_phone,
         owner_email: application.owner_email,
         seller_user_id: application.owner_user_id,
+        seller_contact_id: application.seller_contact_id,
         application_id: application.id,
         status: "draft",
       })
@@ -244,6 +245,15 @@ function ApplicationDetail() {
               >
                 {application.owner_email || "No email provided"}
               </a>
+              {application.seller_contact_id && (
+                <Link
+                  to="/admin/sellers/$sellerId"
+                  params={{ sellerId: application.seller_contact_id }}
+                  className="inline-block pt-2 font-medium text-primary underline-offset-4 hover:underline"
+                >
+                  Open seller contact
+                </Link>
+              )}
             </div>
           </div>
         </section>
@@ -309,4 +319,3 @@ function ApplicationDetail() {
     </AdminShell>
   );
 }
-

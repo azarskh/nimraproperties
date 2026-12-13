@@ -367,6 +367,7 @@ export type Database = {
           slug: string;
           source_type: string;
           seller_user_id: string | null;
+          seller_contact_id: string;
           status: string;
           title: string;
           total_floors: number | null;
@@ -413,6 +414,7 @@ export type Database = {
           slug: string;
           source_type?: string;
           seller_user_id?: string | null;
+          seller_contact_id?: string;
           status?: string;
           title: string;
           total_floors?: number | null;
@@ -459,6 +461,7 @@ export type Database = {
           slug?: string;
           source_type?: string;
           seller_user_id?: string | null;
+          seller_contact_id: string;
           status?: string;
           title?: string;
           total_floors?: number | null;
@@ -471,6 +474,13 @@ export type Database = {
             columns: ["application_id"];
             isOneToOne: true;
             referencedRelation: "seller_applications";
+            referencedColumns: ["id"];
+          },
+          {
+            foreignKeyName: "properties_seller_contact_id_fkey";
+            columns: ["seller_contact_id"];
+            isOneToOne: false;
+            referencedRelation: "seller_contacts";
             referencedColumns: ["id"];
           },
         ];
@@ -505,6 +515,7 @@ export type Database = {
           owner_phone: string;
           owner_whatsapp: string | null;
           owner_user_id: string | null;
+          seller_contact_id: string;
           package_id: string | null;
           package_snapshot: Json | null;
           photo_paths: string[];
@@ -531,6 +542,7 @@ export type Database = {
           owner_phone: string;
           owner_whatsapp?: string | null;
           owner_user_id?: string | null;
+          seller_contact_id: string;
           package_id?: string | null;
           package_snapshot?: Json | null;
           photo_paths?: string[];
@@ -557,6 +569,7 @@ export type Database = {
           owner_phone?: string;
           owner_whatsapp?: string | null;
           owner_user_id?: string | null;
+          seller_contact_id?: string;
           package_id?: string | null;
           package_snapshot?: Json | null;
           photo_paths?: string[];
@@ -570,6 +583,13 @@ export type Database = {
           updated_at?: string;
         };
         Relationships: [
+          {
+            foreignKeyName: "seller_applications_seller_contact_id_fkey";
+            columns: ["seller_contact_id"];
+            isOneToOne: false;
+            referencedRelation: "seller_contacts";
+            referencedColumns: ["id"];
+          },
           {
             foreignKeyName: "app_property_fk";
             columns: ["property_id"];
@@ -619,6 +639,45 @@ export type Database = {
           phone?: string;
           updated_at?: string;
           user_id?: string;
+        };
+        Relationships: [];
+      };
+      seller_contacts: {
+        Row: {
+          address: string | null;
+          alternate_phone: string | null;
+          auth_user_id: string | null;
+          created_at: string;
+          email: string | null;
+          full_name: string;
+          id: string;
+          phone: string | null;
+          updated_at: string;
+          whatsapp: string | null;
+        };
+        Insert: {
+          address?: string | null;
+          alternate_phone?: string | null;
+          auth_user_id?: string | null;
+          created_at?: string;
+          email?: string | null;
+          full_name: string;
+          id?: string;
+          phone?: string | null;
+          updated_at?: string;
+          whatsapp?: string | null;
+        };
+        Update: {
+          address?: string | null;
+          alternate_phone?: string | null;
+          auth_user_id?: string | null;
+          created_at?: string;
+          email?: string | null;
+          full_name?: string;
+          id?: string;
+          phone?: string | null;
+          updated_at?: string;
+          whatsapp?: string | null;
         };
         Relationships: [];
       };
@@ -735,6 +794,21 @@ export type Database = {
           email: string;
           full_name: string;
           phone: string;
+          alternate_phone: string | null;
+          address: string | null;
+          must_change_password: boolean;
+          created_at: string;
+          listing_count: number;
+        }[];
+      };
+      admin_seller_contacts: {
+        Args: Record<PropertyKey, never>;
+        Returns: {
+          id: string;
+          auth_user_id: string | null;
+          email: string | null;
+          full_name: string;
+          phone: string | null;
           alternate_phone: string | null;
           address: string | null;
           must_change_password: boolean;
@@ -870,4 +944,3 @@ export const Constants = {
     },
   },
 } as const;
-

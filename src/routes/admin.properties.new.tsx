@@ -1,5 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { ImagePlus, X } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
@@ -9,6 +10,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { PROPERTY_TYPES } from "@/lib/constants";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+import type { Tables } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/admin/properties/new")({
   head: () => ({ meta: [{ title: "Add property | Nimra Properties" }] }),
@@ -21,7 +23,29 @@ function NewProperty() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [category, setCategory] = useState("residential");
+  const [contacts, setContacts] = useState<Tables<"seller_contacts">[]>([]);
+  const [contactsLoading, setContactsLoading] = useState(true);
+  const [selectedContactId, setSelectedContactId] = useState("");
+  const [photoPreviews, setPhotoPreviews] = useState<{ file: File; url: string }[]>([]);
   const detailField = propertyDetailFieldCopy(category);
+
+  useEffect(() => {
+    void (async () => {
+      const { data, error } = await supabase
+        .from("seller_contacts")
+        .select("*")
+        .order("full_name", { ascending: true });
+      if (error) toast.error("Could not load seller contacts.");
+      setContacts(data ?? []);
+      setContactsLoading(false);
+    })();
+  }, []);
+
+  useEffect(() => {
+    const previews = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setPhotoPreviews(previews);
+    return () => previews.forEach(({ url }) => URL.revokeObjectURL(url));
+  }, [files]);
 
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -29,14 +53,43 @@ function NewProperty() {
     const form = new FormData(e.currentTarget);
     const title = String(form.get("title") ?? "").trim();
     const locality = String(form.get("locality") ?? "").trim();
+    const selectedContact = contacts.find((contact) => contact.id === selectedContactId);
+    const ownerName = selectedContact?.full_name ?? String(form.get("owner_name") ?? "").trim();
     const price = Number(form.get("price"));
-    if (title.length < 3 || locality.length < 2 || !Number.isFinite(price) || price < 0) {
-      setError("Add a title, locality and valid price.");
+    if (
+      title.length < 3 ||
+      locality.length < 2 ||
+      ownerName.length < 2 ||
+      !Number.isFinite(price) ||
+      price < 0
+    ) {
+      setError("Add a title, locality, seller or owner name, and valid price.");
       return;
     }
     setBusy(true);
     const photos: string[] = [];
+    let createdContactId: string | null = null;
     try {
+      let sellerContactId = selectedContact?.id ?? null;
+      const ownerPhone = selectedContact?.phone ?? String(form.get("owner_phone") ?? "").trim();
+      const ownerEmail = selectedContact?.email ?? String(form.get("owner_email") ?? "").trim();
+      const ownerAddress =
+        selectedContact?.address ?? String(form.get("owner_address") ?? "").trim();
+      if (!sellerContactId) {
+        const { data: contact, error: contactError } = await supabase
+          .from("seller_contacts")
+          .insert({
+            full_name: ownerName,
+            phone: ownerPhone || null,
+            email: ownerEmail || null,
+            address: ownerAddress || null,
+          })
+          .select("id")
+          .single();
+        if (contactError) throw contactError;
+        sellerContactId = contact.id;
+        createdContactId = contact.id;
+      }
       for (const file of files) {
         const path = `admin/${crypto.randomUUID()}-${file.name.replace(/[^a-zA-Z0-9._-]/g, "-")}`;
         const { error: uploadError } = await supabase.storage
@@ -69,9 +122,10 @@ function NewProperty() {
           carpet_area: form.get("carpet_area") ? Number(form.get("carpet_area")) : null,
           address: String(form.get("address") ?? "").trim() || null,
           photos,
-          owner_name: String(form.get("owner_name") ?? "").trim() || "Nimra Properties",
-          owner_phone: String(form.get("owner_phone") ?? "").trim() || null,
-          owner_email: String(form.get("owner_email") ?? "").trim() || null,
+          owner_name: ownerName,
+          owner_phone: ownerPhone || null,
+          owner_email: ownerEmail || null,
+          seller_contact_id: sellerContactId,
           status: "draft",
           source_type: "manual_entry",
         })
@@ -79,10 +133,13 @@ function NewProperty() {
         .single();
       if (insertError) throw insertError;
       if (!property) throw new Error("Property was saved, but its record could not be opened.");
+      createdContactId = null;
       toast.success("Property saved as a draft.");
       await navigate({ to: "/admin/properties/$propertyId", params: { propertyId: property.id } });
     } catch (e) {
       if (photos.length) await supabase.storage.from("property-photos").remove(photos);
+      if (createdContactId)
+        await supabase.from("seller_contacts").delete().eq("id", createdContactId);
       const message = e instanceof Error ? e.message : "Could not save property.";
       setError(message);
     } finally {
@@ -169,46 +226,133 @@ function NewProperty() {
           <Label htmlFor="description">Description</Label>
           <Textarea id="description" name="description" rows={4} maxLength={4000} />
         </div>
-        <h2 className="text-lg font-semibold text-primary md:col-span-2">
-          Owner / seller record (optional)
-        </h2>
-        <div className="space-y-1.5">
-          <Label htmlFor="owner_name">Owner name</Label>
-          <Input id="owner_name" name="owner_name" placeholder="Defaults to Nimra Properties" />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="owner_phone">Owner phone</Label>
-          <Input id="owner_phone" name="owner_phone" inputMode="tel" />
+        <div className="space-y-1 md:col-span-2">
+          <h2 className="text-lg font-semibold text-primary">Seller / owner details</h2>
+          <p className="text-sm text-muted-foreground">
+            Choose an existing contact or add one. This private record is for the Nimra team; it
+            does not create a seller login.
+          </p>
         </div>
         <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="owner_email">Owner email</Label>
-          <Input id="owner_email" name="owner_email" type="email" />
+          <Label htmlFor="seller_contact">Seller contact</Label>
+          <select
+            id="seller_contact"
+            value={selectedContactId}
+            onChange={(event) => setSelectedContactId(event.target.value)}
+            disabled={contactsLoading}
+            className="h-10 w-full rounded-md border bg-card px-3 text-sm"
+          >
+            <option value="">Create a new seller contact</option>
+            {contacts.map((contact) => (
+              <option key={contact.id} value={contact.id}>
+                {contact.full_name}
+                {contact.email ? ` · ${contact.email}` : ""}
+                {contact.phone ? ` · ${contact.phone}` : ""}
+              </option>
+            ))}
+          </select>
         </div>
+        {selectedContactId ? (
+          <div className="rounded-lg border bg-secondary/40 p-4 text-sm md:col-span-2">
+            <p className="font-medium">
+              {contacts.find((contact) => contact.id === selectedContactId)?.full_name}
+            </p>
+            <p className="mt-1 text-muted-foreground">
+              {[
+                contacts.find((contact) => contact.id === selectedContactId)?.phone,
+                contacts.find((contact) => contact.id === selectedContactId)?.email,
+              ]
+                .filter(Boolean)
+                .join(" · ") || "No phone or email saved"}
+            </p>
+            {contacts.find((contact) => contact.id === selectedContactId)?.address && (
+              <p className="mt-1 text-muted-foreground">
+                {contacts.find((contact) => contact.id === selectedContactId)?.address}
+              </p>
+            )}
+          </div>
+        ) : (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner_name">Seller / owner name *</Label>
+              <Input id="owner_name" name="owner_name" required minLength={2} maxLength={100} />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="owner_phone">Owner phone</Label>
+              <Input id="owner_phone" name="owner_phone" inputMode="tel" />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="owner_email">Owner email</Label>
+              <Input id="owner_email" name="owner_email" type="email" />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="owner_address">Seller / owner address (private)</Label>
+              <Input id="owner_address" name="owner_address" autoComplete="street-address" />
+            </div>
+          </>
+        )}
         <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="photos">Photos (up to 8, 10 MB each)</Label>
+          <Label htmlFor="photos">Property photos (up to 8, 10 MB each)</Label>
           <Input
             id="photos"
+            className="peer sr-only"
             type="file"
             accept="image/*"
             multiple
             onChange={(e) => {
               const selected = Array.from(e.target.files ?? []);
               if (
-                selected.length > 8 ||
+                files.length + selected.length > 8 ||
                 selected.some((f) => !f.type.startsWith("image/") || f.size > 10 * 1024 * 1024)
               ) {
                 toast.error("Choose up to 8 images, each no larger than 10 MB.");
-                e.target.value = "";
-                return;
+              } else {
+                setFiles((current) => [...current, ...selected]);
               }
-              setFiles(selected);
+              e.target.value = "";
             }}
           />
+          <label
+            htmlFor="photos"
+            className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed bg-background px-4 py-5 text-sm text-muted-foreground hover:border-primary hover:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+          >
+            <ImagePlus className="h-5 w-5" aria-hidden="true" /> Choose photos
+          </label>
           <p className="text-xs text-muted-foreground">
             {files.length
-              ? `${files.length} image${files.length === 1 ? "" : "s"} selected`
-              : "Images are stored in the existing Supabase property photo bucket."}
+              ? `${files.length} of 8 photos selected. Images upload when you save the draft.`
+              : "Images are stored in the existing Supabase property photo bucket when you save."}
           </p>
+          {photoPreviews.length > 0 && (
+            <ul
+              className="grid gap-3 pt-2 sm:grid-cols-2 lg:grid-cols-3"
+              aria-label="Selected property photos"
+            >
+              {photoPreviews.map(({ file, url }, index) => (
+                <li
+                  key={`${file.name}-${file.lastModified}-${file.size}-${index}`}
+                  className="flex min-w-0 items-center gap-3 rounded-lg border bg-background p-2"
+                >
+                  <img
+                    src={url}
+                    alt={`Preview of ${file.name}`}
+                    className="h-16 w-20 shrink-0 rounded-md object-cover"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-xs" title={file.name}>
+                    {file.name}
+                  </span>
+                  <button
+                    type="button"
+                    aria-label={`Remove ${file.name}`}
+                    className="rounded-md p-2 text-muted-foreground hover:bg-secondary hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         </div>
         {error && (
           <p
@@ -225,4 +369,3 @@ function NewProperty() {
     </AdminShell>
   );
 }
-

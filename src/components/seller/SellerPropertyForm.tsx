@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ImagePlus, X } from "lucide-react";
@@ -6,9 +6,22 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
 import { PROPERTY_TYPES } from "@/lib/constants";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+import type { Tables } from "@/integrations/supabase/types";
+
+type Application = Tables<"seller_applications">;
 
 const schema = z.object({
   title: z.string().trim().min(3, "Add a property title").max(120),
@@ -61,21 +74,57 @@ const emptyForm: FormState = {
 export function SellerPropertyForm({
   onCancel,
   onSubmitted,
+  initialApplication,
 }: {
   onCancel: () => void;
   onSubmitted: () => void;
+  initialApplication?: Application;
 }) {
-  const [form, setForm] = useState(emptyForm);
+  const initialDetails =
+    initialApplication?.details && typeof initialApplication.details === "object"
+      ? (initialApplication.details as Record<string, unknown>)
+      : {};
+  const [form, setForm] = useState<FormState>(() =>
+    initialApplication
+      ? {
+          title: initialApplication.title,
+          category: initialApplication.category as FormState["category"],
+          purpose: initialApplication.purpose as FormState["purpose"],
+          property_type: initialApplication.property_type,
+          locality: initialApplication.locality ?? "",
+          expected_price: initialApplication.expected_price?.toString() ?? "",
+          carpet_area: String(initialDetails["carpet_area"] ?? ""),
+          bhk: String(initialDetails["bhk"] ?? ""),
+          address: String(initialDetails["address"] ?? ""),
+          description: String(initialDetails["description"] ?? ""),
+          owner_name: initialApplication.owner_name,
+          owner_phone: initialApplication.owner_phone,
+        }
+      : emptyForm,
+  );
   const [files, setFiles] = useState<File[]>([]);
+  const [existingPhotoPaths, setExistingPhotoPaths] = useState<string[]>(() =>
+    (initialApplication?.photo_paths ?? []).filter(
+      (path): path is string => typeof path === "string",
+    ),
+  );
+  const [photoPreviews, setPhotoPreviews] = useState<{ file: File; url: string }[]>([]);
   const [busy, setBusy] = useState(false);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const detailCopy = propertyDetailFieldCopy(form.category);
+  useEffect(() => {
+    const previews = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    setPhotoPreviews(previews);
+    return () => previews.forEach(({ url }) => URL.revokeObjectURL(url));
+  }, [files]);
   const set =
     (key: keyof FormState) =>
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setForm((current) => ({ ...current, [key]: event.target.value }));
   function selectFiles(event: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(event.target.files ?? []);
-    if (files.length + selected.length > 8) toast.error("You can add up to 8 photos.");
+    if (existingPhotoPaths.length + files.length + selected.length > 8)
+      toast.error("You can add up to 8 photos.");
     else if (
       selected.some((file) => !file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)
     )
@@ -83,11 +132,21 @@ export function SellerPropertyForm({
     else setFiles((current) => [...current, ...selected]);
     event.target.value = "";
   }
-  async function submit(event: React.FormEvent<HTMLFormElement>) {
+  function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const parsed = schema.safeParse(form);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
+      return;
+    }
+    setConfirmOpen(true);
+  }
+
+  async function confirmSubmission() {
+    const parsed = schema.safeParse(form);
+    if (!parsed.success) {
+      toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
+      setConfirmOpen(false);
       return;
     }
     setBusy(true);
@@ -108,30 +167,65 @@ export function SellerPropertyForm({
         uploaded.push(path);
       }
       const p = parsed.data;
-      const { error } = await supabase.rpc("submit_seller_application", {
-        _data: {
-          title: p.title,
-          category: p.category,
-          purpose: p.purpose,
-          property_type: p.property_type,
-          locality: p.locality,
-          city: "Pune",
-          expected_price: p.expected_price ?? null,
-          details: {
-            description: p.description ?? "",
-            address: p.address ?? "",
-            carpet_area: p.carpet_area ?? null,
-            bhk: p.bhk ?? "",
-            submitted_from: "seller_portal",
-          },
-          photo_paths: uploaded,
-          owner_name: p.owner_name,
-          owner_phone: p.owner_phone,
-          owner_email: user.email ?? null,
+      const nextPhotoPaths = [...existingPhotoPaths, ...uploaded];
+      const applicationData = {
+        title: p.title,
+        category: p.category,
+        purpose: p.purpose,
+        property_type: p.property_type,
+        locality: p.locality,
+        city: "Pune",
+        expected_price: p.expected_price ?? null,
+        details: {
+          ...initialDetails,
+          description: p.description ?? "",
+          address: p.address ?? "",
+          carpet_area: p.carpet_area ?? null,
+          bhk: p.bhk ?? "",
+          submitted_from: "seller_portal",
         },
-      });
-      if (error) throw error;
-      toast.success("Your property has been sent for review.");
+        photo_paths: nextPhotoPaths,
+        owner_name: p.owner_name,
+        owner_phone: p.owner_phone,
+        owner_email: user.email ?? null,
+        status: "pending_review",
+      };
+      if (initialApplication) {
+        const { data: updatedApplication, error } = await supabase
+          .from("seller_applications")
+          .update(applicationData)
+          .eq("id", initialApplication.id)
+          .eq("owner_user_id", user.id)
+          .eq("status", "changes_requested")
+          .select("id")
+          .maybeSingle();
+        if (error) throw error;
+        if (!updatedApplication)
+          throw new Error(
+            "This application is no longer open for editing. Refresh your dashboard.",
+          );
+      } else {
+        const { error } = await supabase.rpc("submit_seller_application", {
+          _data: applicationData,
+        });
+        if (error) throw error;
+      }
+      const removedPhotoPaths = (initialApplication?.photo_paths ?? []).filter(
+        (path) => !existingPhotoPaths.includes(path),
+      );
+      if (removedPhotoPaths.length) {
+        const { error: removeError } = await supabase.storage
+          .from("property-photos")
+          .remove(removedPhotoPaths);
+        if (removeError)
+          toast.error("Your update was sent, but a removed photo could not be deleted.");
+      }
+      toast.success(
+        initialApplication
+          ? "Your updated property has been sent for review."
+          : "Your property has been sent for review.",
+      );
+      setConfirmOpen(false);
       onSubmitted();
     } catch (error) {
       if (uploaded.length) await supabase.storage.from("property-photos").remove(uploaded);
@@ -151,12 +245,21 @@ export function SellerPropertyForm({
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-gold">
-            New submission
+            {initialApplication ? "Update requested" : "New submission"}
           </p>
-          <h2 className="mt-1 text-2xl font-semibold text-primary">Property details</h2>
+          <h2 className="mt-1 text-2xl font-semibold text-primary">
+            {initialApplication ? "Edit property details" : "Property details"}
+          </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            Your listing will be sent to Nimra Properties for review.
+            {initialApplication
+              ? "Make the requested changes, then send your updated application back for review."
+              : "Your listing will be sent to Nimra Properties for review."}
           </p>
+          {initialApplication?.admin_notes && (
+            <p className="mt-3 rounded-md border border-gold/40 bg-gold-soft/40 p-3 text-sm">
+              <strong>Requested by Nimra Properties:</strong> {initialApplication.admin_notes}
+            </p>
+          )}
         </div>
         <Button type="button" variant="outline" onClick={onCancel}>
           Back to dashboard
@@ -284,15 +387,38 @@ export function SellerPropertyForm({
             multiple
             onChange={selectFiles}
           />
-          {files.length > 0 && (
+          {(existingPhotoPaths.length > 0 || photoPreviews.length > 0) && (
             <ul className="grid gap-3 sm:grid-cols-2">
-              {files.map((file, index) => (
+              {existingPhotoPaths.map((path, index) => (
                 <li
-                  key={`${file.name}-${index}`}
+                  key={`existing-${path}`}
                   className="flex min-w-0 items-center gap-3 rounded-lg border p-2"
                 >
                   <img
-                    src={URL.createObjectURL(file)}
+                    src={supabase.storage.from("property-photos").getPublicUrl(path).data.publicUrl}
+                    alt={`Uploaded property photo ${index + 1}`}
+                    className="h-14 w-16 rounded object-cover"
+                  />
+                  <span className="min-w-0 flex-1 truncate text-xs">Photo {index + 1}</span>
+                  <button
+                    type="button"
+                    aria-label={`Remove photo ${index + 1}`}
+                    className="rounded p-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                    onClick={() =>
+                      setExistingPhotoPaths((current) => current.filter((_, i) => i !== index))
+                    }
+                  >
+                    <X className="h-4 w-4" aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+              {photoPreviews.map(({ file, url }, index) => (
+                <li
+                  key={`${file.name}-${file.lastModified}-${file.size}-${index}`}
+                  className="flex min-w-0 items-center gap-3 rounded-lg border p-2"
+                >
+                  <img
+                    src={url}
                     alt={`Preview: ${file.name}`}
                     className="h-14 w-16 rounded object-cover"
                   />
@@ -300,10 +426,10 @@ export function SellerPropertyForm({
                   <button
                     type="button"
                     aria-label={`Remove ${file.name}`}
-                    className="rounded p-2 hover:bg-secondary"
+                    className="rounded p-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
                   >
-                    <X className="h-4 w-4" />
+                    <X className="h-4 w-4" aria-hidden="true" />
                   </button>
                 </li>
               ))}
@@ -335,10 +461,42 @@ export function SellerPropertyForm({
             Cancel
           </Button>
           <Button type="submit" disabled={busy}>
-            {busy ? "Sending for review…" : "Send property for review"}
+            {busy
+              ? "Sending for review…"
+              : initialApplication
+                ? "Review and resubmit"
+                : "Review and submit"}
           </Button>
         </div>
       </form>
+      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>
+              {initialApplication
+                ? "Resubmit your updated property?"
+                : "Submit this property for review?"}
+            </AlertDialogTitle>
+            <AlertDialogDescription>
+              Please review your details and photos. Once submitted, you cannot edit the application
+              while Nimra Properties reviews it. If the team requests changes, you can edit and
+              resubmit it again.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel disabled={busy}>Go back and review</AlertDialogCancel>
+            <AlertDialogAction
+              disabled={busy}
+              onClick={(event) => {
+                event.preventDefault();
+                void confirmSubmission();
+              }}
+            >
+              {busy ? "Submitting…" : "Yes, submit for review"}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </section>
   );
 }

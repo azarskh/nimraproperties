@@ -1,6 +1,15 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
-import { ArrowRight, Building2, Eye, LogOut, Plus, ShieldCheck, UserRound } from "lucide-react";
+import {
+  ArrowRight,
+  Building2,
+  Eye,
+  LogOut,
+  Pencil,
+  Plus,
+  ShieldCheck,
+  UserRound,
+} from "lucide-react";
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -78,6 +87,7 @@ function SellerDashboard() {
   const [password1, setPassword1] = useState("");
   const [password2, setPassword2] = useState("");
   const [showAddProperty, setShowAddProperty] = useState(false);
+  const [editingApplication, setEditingApplication] = useState<Application | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
   const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
@@ -301,11 +311,17 @@ function SellerDashboard() {
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-4 py-8">
-        {showAddProperty ? (
+        {showAddProperty || editingApplication ? (
           <SellerPropertyForm
-            onCancel={() => setShowAddProperty(false)}
+            key={editingApplication?.id ?? "new-property"}
+            {...(editingApplication ? { initialApplication: editingApplication } : {})}
+            onCancel={() => {
+              setShowAddProperty(false);
+              setEditingApplication(null);
+            }}
             onSubmitted={() => {
               setShowAddProperty(false);
+              setEditingApplication(null);
               void load();
             }}
           />
@@ -413,7 +429,7 @@ function SellerDashboard() {
                             {statusLabel(app, property)}
                           </Badge>
                         </div>
-                        <div className="mt-4 flex items-center justify-between border-t pt-3 text-sm">
+                        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t pt-3 text-sm">
                           <span className="text-muted-foreground">
                             {property?.status === "published" ? (
                               <>
@@ -434,6 +450,19 @@ function SellerDashboard() {
                           >
                             View details <ArrowRight className="h-4 w-4" />
                           </button>
+                          {app.status === "changes_requested" && !property && (
+                            <Button
+                              type="button"
+                              size="sm"
+                              variant="outline"
+                              onClick={() => {
+                                setShowAddProperty(false);
+                                setEditingApplication(app);
+                              }}
+                            >
+                              <Pencil className="mr-1.5 h-4 w-4" /> Edit application
+                            </Button>
+                          )}
                           {property?.status === "published" && (
                             <Link
                               className="flex items-center gap-1 font-medium text-primary"
@@ -629,4 +658,3 @@ function SellerApplicationDetails({ application }: { application: Application })
     </div>
   );
 }
-

@@ -53,7 +53,7 @@ function AdminDashboard() {
     };
   }, []);
   const metrics = [
-    { label: "Seller accounts", value: counts?.seller_count ?? "—", icon: Users },
+    { label: "Seller contacts", value: counts?.seller_count ?? "—", icon: Users },
     { label: "Properties", value: counts?.listing_count ?? "—", icon: Building2 },
     { label: "Awaiting review", value: counts?.pending_count ?? "—", icon: ClipboardCheck },
     { label: "Buyer enquiries", value: counts?.enquiry_count ?? "—", icon: MessageSquare },
@@ -163,4 +163,3 @@ function AdminDashboard() {
     </AdminShell>
   );
 }
-

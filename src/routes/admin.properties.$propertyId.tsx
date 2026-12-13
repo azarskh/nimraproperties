@@ -167,6 +167,16 @@ function PropertyDetail() {
                 </Link>
               </Button>
             )}
+            {property.seller_contact_id && (
+              <Button asChild variant="ghost">
+                <Link
+                  to="/admin/sellers/$sellerId"
+                  params={{ sellerId: property.seller_contact_id }}
+                >
+                  View seller contact
+                </Link>
+              </Button>
+            )}
             {property.application_id && (
               <Button asChild variant="ghost">
                 <Link
@@ -183,4 +193,3 @@ function PropertyDetail() {
     </AdminShell>
   );
 }
-
