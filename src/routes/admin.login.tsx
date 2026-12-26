@@ -1,3 +1,4 @@
+import { callback, recovery } from "@/lib/admin-recovery";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +18,33 @@ function AdminLogin() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
+
+  const [forgot, setForgot] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  async function requestLink(e: React.FormEvent) {
+    e.preventDefault();
+    if (busy) return;
+    setBusy(true);
+    try {
+      const { error } = await recovery().auth.resetPasswordForEmail(email.trim(), {
+        redirectTo: callback,
+      });
+      if (error) {
+        toast.error(
+          error.status === 429
+            ? "Too many requests. Please wait before trying again."
+            : "Email recovery is unavailable. Contact the project owner.",
+        );
+        return;
+      }
+      setSent(true);
+    } catch {
+      toast.error("Could not request a reset. Check your connection and browser storage.");
+    } finally {
+      setBusy(false);
+    }
+  }
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -40,41 +68,61 @@ function AdminLogin() {
 
   return (
     <AuthShell
-      title="Administrator sign in"
-      description="Private access for Nimra Properties staff."
+      title={forgot ? "Forgot your password?" : "Administrator sign in"}
+      description={
+        forgot
+          ? "Open the reset email in this same browser and profile."
+          : "Private access for Nimra Properties staff."
+      }
     >
-      <form onSubmit={submit} className="mt-6 space-y-4">
-        <div className="space-y-1.5">
-          <Label htmlFor="admin-email">Email</Label>
-          <Input
-            id="admin-email"
-            type="email"
-            required
-            autoComplete="username"
-            value={email}
-            onChange={(e) => setEmail(e.target.value)}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="admin-password">Password</Label>
-          <Input
-            id="admin-password"
-            type="password"
-            required
-            autoComplete="current-password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-          />
-        </div>
-        <Button type="submit" className="w-full" disabled={busy}>
-          {busy ? "Checking access…" : "Sign in securely"}
-        </Button>
-      </form>
-      <p className="mt-5 border-t pt-4 text-center text-xs text-muted-foreground">
-        Contact the account owner for administrator access. Password resets can be handled directly
-        by the administrator while email delivery is being set up.
-      </p>
+      {sent ? (
+        <p role="status" className="mt-5 text-sm">
+          If the account is eligible, check your inbox and spam folder for a reset link.
+        </p>
+      ) : (
+        <form onSubmit={forgot ? requestLink : submit} className="mt-6 space-y-4">
+          <div className="space-y-1.5">
+            <Label htmlFor="admin-email">Email</Label>
+            <Input
+              id="admin-email"
+              type="email"
+              required
+              autoComplete="username"
+              value={email}
+              onChange={(e) => setEmail(e.target.value)}
+            />
+          </div>
+          {!forgot && (
+            <div className="space-y-1.5">
+              <Label htmlFor="admin-password">Password</Label>
+              <Input
+                id="admin-password"
+                type="password"
+                required
+                autoComplete="current-password"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+          )}
+          <Button type="submit" className="w-full" disabled={busy}>
+            {busy ? "Please wait…" : forgot ? "Send reset link" : "Sign in securely"}
+          </Button>
+        </form>
+      )}
+      <Button
+        type="button"
+        variant="link"
+        className="mt-3 w-full"
+        disabled={busy}
+        onClick={() => {
+          setPassword("");
+          setSent(false);
+          setForgot(!forgot);
+        }}
+      >
+        {forgot ? "Back to sign in" : "Forgot password?"}
+      </Button>
     </AuthShell>
   );
 }
-

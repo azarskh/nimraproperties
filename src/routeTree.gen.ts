@@ -17,6 +17,7 @@ import { Route as AdminApplicationsRouteImport } from './routes/admin.applicatio
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminPropertiesRouteImport } from './routes/admin.properties'
+import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
 import { Route as PropertiesIndexRouteImport } from './routes/properties.index'
 import { Route as PropertiesSlugRouteImport } from './routes/properties.$slug'
@@ -68,6 +69,11 @@ const AdminLoginRoute = AdminLoginRouteImport.update({
 const AdminPropertiesRoute = AdminPropertiesRouteImport.update({
   id: '/admin/properties',
   path: '/admin/properties',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
+  id: '/admin/reset-password',
+  path: '/admin/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminSellersRoute = AdminSellersRouteImport.update({
@@ -142,6 +148,7 @@ export interface FileRoutesByFullPath {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/properties': typeof AdminPropertiesRouteWithChildren
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sellers': typeof AdminSellersRouteWithChildren
   '/properties/$slug': typeof PropertiesSlugRoute
   '/seller/dashboard': typeof SellerDashboardRoute
@@ -162,6 +169,7 @@ export interface FileRoutesByTo {
   '/list-property': typeof ListPropertyRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/seller/dashboard': typeof SellerDashboardRoute
   '/seller/login': typeof SellerLoginRoute
@@ -184,6 +192,7 @@ export interface FileRoutesById {
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/properties': typeof AdminPropertiesRouteWithChildren
+  '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sellers': typeof AdminSellersRouteWithChildren
   '/properties/$slug': typeof PropertiesSlugRoute
   '/seller/dashboard': typeof SellerDashboardRoute
@@ -208,6 +217,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/properties'
+    | '/admin/reset-password'
     | '/admin/sellers'
     | '/properties/$slug'
     | '/seller/dashboard'
@@ -228,6 +238,7 @@ export interface FileRouteTypes {
     | '/list-property'
     | '/admin/dashboard'
     | '/admin/login'
+    | '/admin/reset-password'
     | '/properties/$slug'
     | '/seller/dashboard'
     | '/seller/login'
@@ -249,6 +260,7 @@ export interface FileRouteTypes {
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/properties'
+    | '/admin/reset-password'
     | '/admin/sellers'
     | '/properties/$slug'
     | '/seller/dashboard'
@@ -272,6 +284,7 @@ export interface RootRouteChildren {
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminPropertiesRoute: typeof AdminPropertiesRouteWithChildren
+  AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSellersRoute: typeof AdminSellersRouteWithChildren
   PropertiesSlugRoute: typeof PropertiesSlugRoute
   SellerDashboardRoute: typeof SellerDashboardRoute
@@ -335,6 +348,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/properties'
       fullPath: '/admin/properties'
       preLoaderRoute: typeof AdminPropertiesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/reset-password': {
+      id: '/admin/reset-password'
+      path: '/admin/reset-password'
+      fullPath: '/admin/reset-password'
+      preLoaderRoute: typeof AdminResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/sellers': {
@@ -476,6 +496,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminDashboardRoute: AdminDashboardRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminPropertiesRoute: AdminPropertiesRouteWithChildren,
+  AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSellersRoute: AdminSellersRouteWithChildren,
   PropertiesSlugRoute: PropertiesSlugRoute,
   SellerDashboardRoute: SellerDashboardRoute,
