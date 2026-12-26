@@ -1,3 +1,5 @@
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { phoneField, sellerAccess, authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -46,10 +48,7 @@ const schema = z.object({
   address: z.string().trim().max(300).optional(),
   description: z.string().trim().max(2000).optional(),
   owner_name: z.string().trim().min(2, "Add your name").max(100),
-  owner_phone: z
-    .string()
-    .trim()
-    .regex(/^[0-9+\s()-]{10,18}$/, "Enter a valid phone number"),
+  owner_phone: phoneField,
   owner_email: z.string().trim().email("Enter a valid email").max(255).optional().or(z.literal("")),
 });
 
@@ -95,7 +94,6 @@ function ListProperty() {
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
   const detailField = propertyDetailFieldCopy(f.category);
-  const [confirmationMessage, setConfirmationMessage] = useState("");
   const set =
     (k: keyof FormState) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -187,7 +185,10 @@ function ListProperty() {
       toast.error(
         message.includes("seller_listing_limit_reached")
           ? "You already have two active properties. Contact Nimra Properties if you need help."
-          : message,
+          : authMessage(
+              error,
+              "Could not send the listing. Your details are still here. Try signing in and submitting again.",
+            ),
       );
     } finally {
       setBusy(false);
@@ -200,40 +201,28 @@ function ListProperty() {
       toast.error(schema.safeParse(f).error?.issues[0]?.message ?? "Check your property details.");
       return;
     }
-    if (!accountEmail.trim()) {
-      toast.error("Enter an email for your seller account.");
-      return;
-    }
+
+    if (busy) return;
     setBusy(true);
-    setConfirmationMessage("");
     try {
-      if (accountMode === "signup") {
-        if (accountEmail.trim().toLowerCase() === CONTACT.email.toLowerCase())
-          throw new Error("That email is reserved for the administrator.");
-        const { data, error } = await supabase.auth.signUp({
-          email: accountEmail.trim().toLowerCase(),
-          password,
-          options: { data: { full_name: f.owner_name, phone: f.owner_phone } },
-        });
-        if (error) throw error;
-        if (!data.session || !data.user) {
-          setConfirmationMessage(
-            "Check your email to confirm your account. Keep this tab open, then sign in here to send your listing.",
-          );
-          return;
-        }
-        await submitProperty(data.user.id);
-      } else {
-        const { data, error } = await supabase.auth.signInWithPassword({
-          email: accountEmail.trim(),
-          password,
-        });
-        if (error) throw error;
-        if (!data.user) throw new Error("Could not start your seller session.");
-        await submitProperty(data.user.id);
-      }
+      const id = await sellerAccess(
+        accountMode,
+        accountEmail,
+        password,
+        f.owner_name,
+        f.owner_phone,
+      );
+      setAccountMode("signin");
+      await submitProperty(id);
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not create your account.");
+      toast.error(
+        authMessage(
+          error,
+          accountMode === "signup"
+            ? "We couldn't create your account. Please try again."
+            : undefined,
+        ),
+      );
     } finally {
       setBusy(false);
     }
@@ -512,24 +501,26 @@ function ListProperty() {
                   <Label htmlFor="account-password">
                     {accountMode === "signup" ? "Create password" : "Password"}
                   </Label>
-                  <Input
+                  <PasswordInput
+                    key={accountMode}
+                    label="password"
                     id="account-password"
-                    type="password"
                     required
-                    minLength={8}
+                    minLength={accountMode === "signup" ? 8 : undefined}
+                    aria-describedby={accountMode === "signup" ? "listing-hint" : undefined}
                     autoComplete={accountMode === "signup" ? "new-password" : "current-password"}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                   />
                 </div>
-                {confirmationMessage && (
-                  <p role="alert" className="rounded-lg bg-gold-soft/60 p-3 text-sm md:col-span-2">
-                    {confirmationMessage}
+                {accountMode === "signup" && (
+                  <p className="text-sm text-muted-foreground md:col-span-2" id="listing-hint">
+                    Use at least 8 characters. Your email and phone remain unverified.
                   </p>
-                )}
+                )}{" "}
                 <Button type="submit" className="md:col-span-2" disabled={busy}>
                   {busy
-                    ? "Creating account and submitting…"
+                    ? "Please wait…"
                     : accountMode === "signup"
                       ? "Create account and send for review"
                       : "Sign in and send for review"}
@@ -537,7 +528,11 @@ function ListProperty() {
                 <button
                   type="button"
                   className="text-sm text-primary underline underline-offset-4 md:col-span-2"
-                  onClick={() => setAccountMode(accountMode === "signup" ? "signin" : "signup")}
+                  disabled={busy}
+                  onClick={() => {
+                    setPassword("");
+                    setAccountMode(accountMode === "signup" ? "signin" : "signup");
+                  }}
                 >
                   {accountMode === "signup"
                     ? "Already have a seller account? Sign in"
@@ -546,7 +541,11 @@ function ListProperty() {
                 <button
                   type="button"
                   className="text-sm text-muted-foreground underline underline-offset-4 md:col-span-2"
-                  onClick={() => setAccountStep(false)}
+                  disabled={busy}
+                  onClick={() => {
+                    setPassword("");
+                    setAccountStep(false);
+                  }}
                 >
                   Back to property details
                 </button>

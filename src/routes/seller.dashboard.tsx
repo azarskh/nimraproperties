@@ -1,3 +1,5 @@
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
@@ -108,6 +110,7 @@ function SellerDashboard() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
+      toast.error("Please sign in to access your seller account.");
       await navigate({ to: "/seller/login" });
       return;
     }
@@ -186,6 +189,7 @@ function SellerDashboard() {
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
+    if (saving) return;
     if (password1.length < 12) {
       toast.error("Use at least 12 characters for this new password.");
       return;
@@ -195,19 +199,24 @@ function SellerDashboard() {
       return;
     }
     setSaving(true);
-    const { error } = await supabase.auth.updateUser({ password: password1 });
-    if (!error) {
-      const { error: flagError } = await supabase.rpc("complete_seller_password_change");
-      if (flagError)
-        toast.error(
-          "Password changed, but we could not update the account status. Please contact the administrator.",
-        );
-      else toast.success("Your password has been changed.");
-    } else toast.error(error.message);
-    setSaving(false);
-    setPassword1("");
-    setPassword2("");
-    await load();
+    try {
+      const { error } = await supabase.auth.updateUser({ password: password1 });
+      if (!error) {
+        const { error: flagError } = await supabase.rpc("complete_seller_password_change");
+        if (flagError)
+          toast.error(
+            "Password changed, but we could not update the account status. Please contact the administrator.",
+          );
+        else toast.success("Your password has been changed.");
+      } else throw error;
+      setPassword1("");
+      setPassword2("");
+      await load();
+    } catch (error) {
+      toast.error(authMessage(error, "Unable to update your password. Please try again."));
+    } finally {
+      setSaving(false);
+    }
   }
 
   async function signOut() {
@@ -243,14 +252,14 @@ function SellerDashboard() {
             Change your temporary password
           </h1>
           <p className="mt-2 text-sm text-muted-foreground">
-            Set a private password before opening your seller dashboard.
+            Use at least 12 characters for your new password.
           </p>
           <form onSubmit={changePassword} className="mt-5 space-y-4">
             <div className="space-y-1.5">
               <Label htmlFor="new-password">New password</Label>
-              <Input
+              <PasswordInput
+                label="new password"
                 id="new-password"
-                type="password"
                 autoComplete="new-password"
                 minLength={12}
                 required
@@ -260,9 +269,9 @@ function SellerDashboard() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="confirm-password">Confirm password</Label>
-              <Input
+              <PasswordInput
+                label="password confirmation"
                 id="confirm-password"
-                type="password"
                 autoComplete="new-password"
                 minLength={12}
                 required

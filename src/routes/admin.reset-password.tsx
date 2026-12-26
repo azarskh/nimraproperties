@@ -1,8 +1,9 @@
+import { PasswordInput } from "@/components/auth/PasswordInput";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useRef, useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
+
 import { Label } from "@/components/ui/label";
 import { recovery, verifyRecovery } from "@/lib/admin-recovery";
 
@@ -82,10 +83,11 @@ function ResetPassword() {
               <Label htmlFor={name}>
                 {name === "password" ? "New password" : "Confirm new password"}
               </Label>
-              <Input
+              <PasswordInput
+                label={name === "password" ? "new password" : "password confirmation"}
                 id={name}
                 name={name}
-                type="password"
+
                 autoComplete="new-password"
                 required
                 minLength={12}

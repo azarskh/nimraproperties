@@ -1,3 +1,4 @@
+import { PasswordInput } from "@/components/auth/PasswordInput";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Copy, KeyRound, LoaderCircle } from "lucide-react";
@@ -192,8 +193,8 @@ function SellerDetail() {
             <h2 className="text-lg font-semibold text-primary">Profile details</h2>
             <dl className="mt-4 grid gap-3 sm:grid-cols-2">
               {[
-                ["Email", seller.email],
-                ["Phone", seller.phone || "Not provided"],
+                ["Email (unverified)", seller.email],
+                ["Phone (unverified)", seller.phone || "Not provided"],
                 ["Alternate phone", seller.alternate_phone || "Not provided"],
                 ["Address", seller.address || "Not provided"],
                 ["Contact added", new Date(seller.created_at).toLocaleDateString()],
@@ -283,7 +284,13 @@ function SellerDetail() {
               <div className="mt-4 rounded-lg bg-secondary p-3">
                 <p className="text-xs font-medium">Share privately with seller</p>
                 <div className="mt-2 flex items-center gap-2">
-                  <code className="min-w-0 flex-1 break-all text-xs">{issuedPassword}</code>
+                  <PasswordInput
+                    label="temporary password"
+                    aria-label="Temporary password"
+                    autoComplete="off"
+                    readOnly
+                    value={issuedPassword}
+                  />
                   <Button
                     variant="outline"
                     size="icon"

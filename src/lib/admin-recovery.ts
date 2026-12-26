@@ -1,7 +1,8 @@
+import { productionOrigin } from "./production-url";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
 
-export const callback = "https://nimraproperties.vercel.app/admin/reset-password";
+export const callback = productionOrigin + "/admin/reset-password";
 
 // Only the PKCE verifier needs to survive opening an email in another tab.
 // Never persist a recovery session or replace the site's normal login.

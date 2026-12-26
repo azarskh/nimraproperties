@@ -1,3 +1,5 @@
+import { PasswordInput } from "@/components/auth/PasswordInput";
+import { authMessage } from "@/lib/seller-auth";
 import { callback, recovery } from "@/lib/admin-recovery";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
@@ -47,6 +49,10 @@ function AdminLogin() {
   }
 
   async function submit(e: React.FormEvent) {
+    if (busy) {
+      e.preventDefault();
+      return;
+    }
     e.preventDefault();
     setBusy(true);
     try {
@@ -60,7 +66,7 @@ function AdminLogin() {
       }
       await navigate({ to: "/admin/dashboard" });
     } catch (error) {
-      toast.error(error instanceof Error ? error.message : "Could not sign in.");
+      toast.error(authMessage(error));
     } finally {
       setBusy(false);
     }
@@ -95,9 +101,9 @@ function AdminLogin() {
           {!forgot && (
             <div className="space-y-1.5">
               <Label htmlFor="admin-password">Password</Label>
-              <Input
+              <PasswordInput
+                label="password"
                 id="admin-password"
-                type="password"
                 required
                 autoComplete="current-password"
                 value={password}
