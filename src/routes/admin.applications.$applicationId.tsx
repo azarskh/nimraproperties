@@ -6,9 +6,12 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { AmenityDisplay } from "@/components/property/AmenityDisplay";
+import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+import { parsePhotoMetadata, type PhotoCategory } from "@/lib/property-listing";
 
 export const Route = createFileRoute("/admin/applications/$applicationId")({
   head: () => ({ meta: [{ title: "Application details | Nimra Properties" }] }),
@@ -28,7 +31,9 @@ function ApplicationDetail() {
   const { applicationId } = Route.useParams();
   const navigate = useNavigate();
   const [application, setApplication] = useState<Application | null>(null);
-  const [photoUrls, setPhotoUrls] = useState<string[]>([]);
+  const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
+  const [photoCategories, setPhotoCategories] = useState<Record<string, PhotoCategory>>({});
+  const [removedPhotoPaths, setRemovedPhotoPaths] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -47,10 +52,17 @@ function ApplicationDetail() {
         .from("property-photos")
         .createSignedUrls(data.photo_paths, 3600);
       if (photoError) toast.error("Could not load application photos.");
-      setPhotoUrls(
-        (signed ?? []).map((item) => item.signedUrl).filter((url): url is string => Boolean(url)),
-      );
-    } else setPhotoUrls([]);
+      setPhotoUrls((signed ?? []).flatMap((item) =>
+        item.path && item.signedUrl ? [{ path: item.path, url: item.signedUrl }] : [],
+      ));
+      const detailValues = (data.details ?? {}) as Detail;
+      setPhotoCategories(Object.fromEntries(
+        parsePhotoMetadata(detailValues["photo_metadata"], data.photo_paths).map((photo) => [photo.path, photo.category]),
+      ));
+    } else {
+      setPhotoUrls([]);
+      setPhotoCategories({});
+    }
     setLoading(false);
   }, [applicationId]);
   useEffect(() => {
@@ -111,6 +123,15 @@ function ApplicationDetail() {
         bhk: details.bhk ?? null,
         price: application.expected_price ?? 0,
         photos: application.photo_paths ?? [],
+        photo_metadata: parsePhotoMetadata(details["photo_metadata"], application.photo_paths ?? []).map((photo, position) => ({
+          ...photo,
+          category: photoCategories[photo.path] ?? photo.category,
+          position,
+          is_cover: position === 0,
+        })),
+        amenities: Array.isArray(details["amenities"])
+          ? details["amenities"].filter((item): item is string => typeof item === "string")
+          : [],
         owner_name: application.owner_name,
         owner_phone: application.owner_phone,
         owner_email: application.owner_email,
@@ -140,6 +161,34 @@ function ApplicationDetail() {
     await navigate({ to: "/admin/properties/$propertyId", params: { propertyId: property.id } });
   }
 
+  async function savePhotoCategories() {
+    if (!application) return;
+    setBusy(true);
+    const details = (application.details ?? {}) as Record<string, Json>;
+    const orderedPaths = photoUrls.map((photo) => photo.path);
+    const photo_metadata = parsePhotoMetadata(null, orderedPaths).map((photo, position) => ({
+      ...photo,
+      category: photoCategories[photo.path] ?? "Other",
+      position,
+      is_cover: position === 0,
+    }));
+    const { error } = await supabase
+      .from("seller_applications")
+      .update({ photo_paths: orderedPaths, details: { ...details, photo_metadata } })
+      .eq("id", application.id);
+    setBusy(false);
+    if (error) toast.error("Could not save photo categories.");
+    else {
+      if (removedPhotoPaths.length) {
+        const { error: storageError } = await supabase.storage.from("property-photos").remove(removedPhotoPaths);
+        if (storageError) toast.error("Changes were saved, but one or more removed files could not be deleted.");
+        setRemovedPhotoPaths([]);
+      }
+      toast.success("Photo categories saved.");
+      await load();
+    }
+  }
+
   if (loading)
     return (
       <AdminShell>
@@ -158,6 +207,9 @@ function ApplicationDetail() {
     );
 
   const details = (application.details ?? {}) as Detail;
+  const submittedAmenities = Array.isArray(details["amenities"])
+    ? details["amenities"].filter((item): item is string => typeof item === "string")
+    : [];
   const fields: [string, string][] = [
     ["Category", application.category],
     ["Purpose", application.purpose],
@@ -214,20 +266,48 @@ function ApplicationDetail() {
               ))}
             </dl>
           </div>
+          {submittedAmenities.length > 0 && (
+            <div className="rounded-xl border bg-card p-5">
+              <h2 className="mb-3 text-lg font-semibold text-primary">Submitted amenities</h2>
+              <AmenityDisplay selected={submittedAmenities} />
+            </div>
+          )}
           <div className="rounded-xl border bg-card p-5">
             <h2 className="text-lg font-semibold text-primary">Uploaded photos</h2>
             {photoUrls.length ? (
-              <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-3">
-                {photoUrls.map((url, i) => (
-                  <a key={url} href={url} target="_blank" rel="noreferrer">
-                    <img
-                      src={url}
-                      alt={`Submission photo ${i + 1} for ${application.title}`}
-                      className="aspect-[4/3] w-full rounded-lg object-cover"
-                    />
-                  </a>
-                ))}
-              </div>
+              <>
+                <div className="mt-4">
+                  <PhotoPreviewGrid
+                    photos={photoUrls.map((photo, index) => ({
+                      id: photo.path,
+                      name: `Submission photo ${index + 1}`,
+                      src: photo.url,
+                      category: photoCategories[photo.path] ?? "Other",
+                    }))}
+                    onCategoryChange={(path, category) => setPhotoCategories((current) => ({ ...current, [path]: category }))}
+                    onMove={(path, direction) => setPhotoUrls((current) => {
+                      const from = current.findIndex((photo) => photo.path === path);
+                      const to = from + direction;
+                      if (from < 0 || to < 0 || to >= current.length) return current;
+                      const next = [...current];
+                      [next[from], next[to]] = [next[to]!, next[from]!];
+                      return next;
+                    })}
+                    onRemove={(path) => {
+                      setPhotoUrls((current) => current.filter((photo) => photo.path !== path));
+                      setRemovedPhotoPaths((current) => [...current, path]);
+                      setPhotoCategories((current) => {
+                        const next = { ...current };
+                        delete next[path];
+                        return next;
+                      });
+                    }}
+                  />
+                </div>
+                <Button className="mt-4" variant="outline" disabled={busy} onClick={() => void savePhotoCategories()}>
+                  Save photo categories
+                </Button>
+              </>
             ) : (
               <p className="mt-3 text-sm text-muted-foreground">No photos were included.</p>
             )}

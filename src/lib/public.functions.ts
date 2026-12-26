@@ -1,7 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
-import type { Database } from "@/integrations/supabase/types";
+import type { Database, Json } from "@/integrations/supabase/types";
 
 function publicClient() {
   const key = process.env["SUPABASE_PUBLISHABLE_KEY"]!;
@@ -19,7 +19,7 @@ function publicClient() {
 }
 
 const PUBLIC_COLS =
-  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, address, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, maintenance, deposit, amenities, landmarks, photos, video_url, featured, interest_count, published_at, created_at";
+  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, address, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
 
 export type PublicProperty = {
   id: string;
@@ -53,6 +53,7 @@ export type PublicProperty = {
   amenities: string[];
   landmarks: { name: string; distance: string }[];
   photos: string[];
+  photo_metadata: Json;
   photo_urls: string[];
   video_url: string | null;
   featured: boolean;

@@ -354,6 +354,7 @@ export type Database = {
           owner_name: string | null;
           owner_phone: string | null;
           parking: string | null;
+          photo_metadata: Json;
           photos: string[];
           possession_status: string | null;
           price: number;
@@ -401,6 +402,7 @@ export type Database = {
           owner_name?: string | null;
           owner_phone?: string | null;
           parking?: string | null;
+          photo_metadata?: Json;
           photos?: string[];
           possession_status?: string | null;
           price?: number;
@@ -448,6 +450,7 @@ export type Database = {
           owner_name?: string | null;
           owner_phone?: string | null;
           parking?: string | null;
+          photo_metadata?: Json;
           photos?: string[];
           possession_status?: string | null;
           price?: number;

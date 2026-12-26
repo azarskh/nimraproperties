@@ -16,6 +16,7 @@ export const Route = createFileRoute("/admin/properties/$propertyId")({
 function PropertyDetail() {
   const { propertyId } = Route.useParams();
   const [property, setProperty] = useState<Tables<"properties"> | null>(null);
+  const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -26,6 +27,15 @@ function PropertyDetail() {
       .maybeSingle();
     if (error) toast.error("Could not load property details.");
     setProperty(data);
+    if (data?.photos?.length) {
+      const { data: signed, error: photoError } = await supabase.storage
+        .from("property-photos")
+        .createSignedUrls(data.photos, 3600);
+      if (photoError) toast.error("Could not load property photos.");
+      setPhotoUrls((signed ?? []).flatMap((photo) => photo.path && photo.signedUrl ? [{ path: photo.path, url: photo.signedUrl }] : []));
+    } else {
+      setPhotoUrls([]);
+    }
     setLoading(false);
   }, [propertyId]);
   useEffect(() => {
@@ -65,9 +75,6 @@ function PropertyDetail() {
         <p className="mt-6">Property not found.</p>
       </AdminShell>
     );
-  const photoUrls = (property.photos ?? []).map(
-    (path) => supabase.storage.from("property-photos").getPublicUrl(path).data.publicUrl,
-  );
   const fields: [string, string][] = [
     ["Category", property.category],
     ["Purpose", property.purpose],
@@ -113,10 +120,10 @@ function PropertyDetail() {
           </div>
           {photoUrls.length ? (
             <div className="grid grid-cols-2 gap-3 sm:grid-cols-3">
-              {photoUrls.map((url, index) => (
-                <a key={url} href={url} target="_blank" rel="noreferrer">
+              {photoUrls.map((photo, index) => (
+                <a key={photo.path} href={photo.url} target="_blank" rel="noreferrer">
                   <img
-                    src={url}
+                    src={photo.url}
                     alt={`${property.title}, photo ${index + 1}`}
                     className="aspect-[4/3] w-full rounded-lg object-cover"
                     loading="lazy"

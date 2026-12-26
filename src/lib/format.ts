@@ -37,6 +37,6 @@ export function slugify(s: string): string {
     .slice(0, 60);
 }
 
-export const purposeLabel = (p: string) => (p === "sell" ? "Sell" : p === "rent" ? "Rent" : p === "lease" ? "Lease" : p);
+export const purposeLabel = (p: string) => (p === "sell" ? "For Sale" : p === "rent" ? "For Rent" : p === "lease" ? "For Lease" : p);
 export const categoryLabel = (c: string) =>
   c === "residential" ? "Residential" : c === "commercial" ? "Commercial" : c === "plot" ? "Plot / Land" : c;

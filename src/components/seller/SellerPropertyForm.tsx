@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ImagePlus, X } from "lucide-react";
+import { ImagePlus } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
@@ -17,8 +17,11 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { PROPERTY_TYPES } from "@/lib/constants";
+import { BHK_OPTIONS } from "@/lib/constants";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+import { propertyTypesFor, parsePhotoMetadata, type PhotoCategory } from "@/lib/property-listing";
+import { AmenitySelector } from "@/components/property/AmenitySelector";
+import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 import type { Tables } from "@/integrations/supabase/types";
 
 type Application = Tables<"seller_applications">;
@@ -102,21 +105,48 @@ export function SellerPropertyForm({
         }
       : emptyForm,
   );
-  const [files, setFiles] = useState<File[]>([]);
+  const [files, setFiles] = useState<{ id: string; file: File; category: PhotoCategory }[]>([]);
   const [existingPhotoPaths, setExistingPhotoPaths] = useState<string[]>(() =>
     (initialApplication?.photo_paths ?? []).filter(
       (path): path is string => typeof path === "string",
     ),
   );
-  const [photoPreviews, setPhotoPreviews] = useState<{ file: File; url: string }[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
+  const [existingPhotoUrls, setExistingPhotoUrls] = useState<Record<string, string>>({});
+  const [amenities, setAmenities] = useState<string[]>(() =>
+    Array.isArray(initialDetails["amenities"])
+      ? (initialDetails["amenities"] as unknown[]).filter((item): item is string => typeof item === "string")
+      : [],
+  );
+  const initialPhotoMetadata = parsePhotoMetadata(initialDetails["photo_metadata"], initialApplication?.photo_paths ?? []);
+  const [photoCategories, setPhotoCategories] = useState<Record<string, PhotoCategory>>(() =>
+    Object.fromEntries(initialPhotoMetadata.map((photo) => [photo.path, photo.category])),
+  );
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const detailCopy = propertyDetailFieldCopy(form.category);
   useEffect(() => {
-    const previews = files.map((file) => ({ file, url: URL.createObjectURL(file) }));
+    const previews = Object.fromEntries(files.map(({ id, file }) => [id, URL.createObjectURL(file)]));
     setPhotoPreviews(previews);
-    return () => previews.forEach(({ url }) => URL.revokeObjectURL(url));
+    return () => Object.values(previews).forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
+  useEffect(() => {
+    let active = true;
+    if (!existingPhotoPaths.length) {
+      setExistingPhotoUrls({});
+      return;
+    }
+    void supabase.storage.from("property-photos").createSignedUrls(existingPhotoPaths, 3600).then(({ data, error }) => {
+      if (!active) return;
+      if (error) {
+        toast.error("Could not load existing property photos.");
+        setExistingPhotoUrls({});
+        return;
+      }
+      setExistingPhotoUrls(Object.fromEntries((data ?? []).flatMap((photo) => photo.path && photo.signedUrl ? [[photo.path, photo.signedUrl]] : [])));
+    });
+    return () => { active = false; };
+  }, [existingPhotoPaths]);
   const set =
     (key: keyof FormState) =>
     (event: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -129,7 +159,7 @@ export function SellerPropertyForm({
       selected.some((file) => !file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)
     )
       toast.error("Use image files up to 10 MB each.");
-    else setFiles((current) => [...current, ...selected]);
+    else setFiles((current) => [...current, ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const }))]);
     event.target.value = "";
   }
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -157,7 +187,7 @@ export function SellerPropertyForm({
         error: userError,
       } = await supabase.auth.getUser();
       if (userError || !user) throw new Error("Your session has expired. Please sign in again.");
-      for (const file of files) {
+      for (const { file } of files) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
         const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
         const { error } = await supabase.storage
@@ -182,6 +212,21 @@ export function SellerPropertyForm({
           address: p.address ?? "",
           carpet_area: p.carpet_area ?? null,
           bhk: p.bhk ?? "",
+          amenities,
+          photo_metadata: [
+            ...existingPhotoPaths.map((path, position) => ({
+              path,
+              category: photoCategories[path] ?? "Other",
+              position,
+              is_cover: position === 0,
+            })),
+            ...uploaded.map((path, index) => ({
+              path,
+              category: files[index]?.category ?? "Other",
+              position: existingPhotoPaths.length + index,
+              is_cover: existingPhotoPaths.length + index === 0,
+            })),
+          ],
           submitted_from: "seller_portal",
         },
         photo_paths: nextPhotoPaths,
@@ -284,7 +329,10 @@ export function SellerPropertyForm({
             id="seller-category"
             className={selectClass}
             value={form.category}
-            onChange={set("category")}
+            onChange={(event) => {
+              const category = event.target.value as FormState["category"];
+              setForm((current) => ({ ...current, category, property_type: propertyTypesFor(category)[0] ?? "", bhk: "" }));
+            }}
           >
             <option value="residential">Residential</option>
             <option value="commercial">Commercial</option>
@@ -299,9 +347,9 @@ export function SellerPropertyForm({
             value={form.purpose}
             onChange={set("purpose")}
           >
-            <option value="sell">Sell</option>
-            <option value="rent">Rent</option>
-            <option value="lease">Lease</option>
+            <option value="sell">For Sale</option>
+            <option value="rent">For Rent</option>
+            <option value="lease">For Lease</option>
           </select>
         </div>
         <div className="space-y-1.5">
@@ -312,7 +360,7 @@ export function SellerPropertyForm({
             value={form.property_type}
             onChange={set("property_type")}
           >
-            {PROPERTY_TYPES.map((type) => (
+            {propertyTypesFor(form.category).map((type) => (
               <option key={type}>{type}</option>
             ))}
           </select>
@@ -349,12 +397,14 @@ export function SellerPropertyForm({
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="seller-bhk">{detailCopy.label}</Label>
-          <Input
-            id="seller-bhk"
-            value={form.bhk}
-            onChange={set("bhk")}
-            placeholder={detailCopy.placeholder}
-          />
+          {form.category === "residential" ? (
+            <select id="seller-bhk" className={selectClass} value={form.bhk} onChange={set("bhk")}>
+              <option value="">Select configuration</option>
+              {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map((option) => <option key={option}>{option}</option>)}
+            </select>
+          ) : (
+            <Input id="seller-bhk" value={form.bhk} onChange={set("bhk")} placeholder={detailCopy.placeholder} />
+          )}
         </div>
         <div className="space-y-1.5 md:col-span-2">
           <Label htmlFor="seller-address">Property address (shared with Nimra team)</Label>
@@ -372,6 +422,11 @@ export function SellerPropertyForm({
           />
         </div>
         <div className="space-y-2 md:col-span-2">
+          <Label>Amenities</Label>
+          <p className="text-xs text-muted-foreground">Select the facilities and features available at the property.</p>
+          <AmenitySelector value={amenities} onChange={setAmenities} />
+        </div>
+        <div className="space-y-2 md:col-span-2">
           <Label htmlFor="seller-photos">Property photos (up to 8, 10 MB each)</Label>
           <label
             htmlFor="seller-photos"
@@ -387,54 +442,30 @@ export function SellerPropertyForm({
             multiple
             onChange={selectFiles}
           />
-          {(existingPhotoPaths.length > 0 || photoPreviews.length > 0) && (
-            <ul className="grid gap-3 sm:grid-cols-2">
-              {existingPhotoPaths.map((path, index) => (
-                <li
-                  key={`existing-${path}`}
-                  className="flex min-w-0 items-center gap-3 rounded-lg border p-2"
-                >
-                  <img
-                    src={supabase.storage.from("property-photos").getPublicUrl(path).data.publicUrl}
-                    alt={`Uploaded property photo ${index + 1}`}
-                    className="h-14 w-16 rounded object-cover"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-xs">Photo {index + 1}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove photo ${index + 1}`}
-                    className="rounded p-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() =>
-                      setExistingPhotoPaths((current) => current.filter((_, i) => i !== index))
-                    }
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-              {photoPreviews.map(({ file, url }, index) => (
-                <li
-                  key={`${file.name}-${file.lastModified}-${file.size}-${index}`}
-                  className="flex min-w-0 items-center gap-3 rounded-lg border p-2"
-                >
-                  <img
-                    src={url}
-                    alt={`Preview: ${file.name}`}
-                    className="h-14 w-16 rounded object-cover"
-                  />
-                  <span className="min-w-0 flex-1 truncate text-xs">{file.name}</span>
-                  <button
-                    type="button"
-                    aria-label={`Remove ${file.name}`}
-                    className="rounded p-2 hover:bg-secondary focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}
-                  >
-                    <X className="h-4 w-4" aria-hidden="true" />
-                  </button>
-                </li>
-              ))}
-            </ul>
-          )}
+          <PhotoPreviewGrid
+            photos={[
+              ...existingPhotoPaths.map((path, index) => ({
+                id: path,
+                name: `Uploaded photo ${index + 1}`,
+                src: existingPhotoUrls[path] ?? "",
+                category: photoCategories[path] ?? "Other" as PhotoCategory,
+              })),
+              ...files.map((photo) => ({
+                id: photo.id,
+                name: photo.file.name,
+                src: photoPreviews[photo.id] ?? "",
+                category: photo.category,
+              })),
+            ]}
+            onCategoryChange={(id, category) => {
+              if (existingPhotoPaths.includes(id)) setPhotoCategories((current) => ({ ...current, [id]: category }));
+              else setFiles((current) => current.map((photo) => photo.id === id ? { ...photo, category } : photo));
+            }}
+            onRemove={(id) => {
+              if (existingPhotoPaths.includes(id)) setExistingPhotoPaths((current) => current.filter((path) => path !== id));
+              else setFiles((current) => current.filter((photo) => photo.id !== id));
+            }}
+          />
         </div>
         <h3 className="text-lg font-semibold text-primary md:col-span-2">Your contact details</h3>
         <div className="space-y-1.5">

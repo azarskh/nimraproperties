@@ -9,7 +9,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { BUDGET_PRESETS, PROPERTY_TYPES } from "@/lib/constants";
+import { BUDGET_PRESETS, PROPERTY_TYPES_BY_CATEGORY } from "@/lib/constants";
 
 function Cell({
   icon: Icon,
@@ -78,9 +78,9 @@ export function SearchBar() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any</SelectItem>
-              <SelectItem value="sell">Buy</SelectItem>
-              <SelectItem value="rent">Rent</SelectItem>
-              <SelectItem value="lease">Lease</SelectItem>
+              <SelectItem value="sell">For Sale</SelectItem>
+              <SelectItem value="rent">For Rent</SelectItem>
+              <SelectItem value="lease">For Lease</SelectItem>
             </SelectContent>
           </Select>
         </Cell>
@@ -91,10 +91,8 @@ export function SearchBar() {
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any</SelectItem>
-              {PROPERTY_TYPES.map((t) => (
-                <SelectItem key={t} value={t}>
-                  {t}
-                </SelectItem>
+              {Object.values(PROPERTY_TYPES_BY_CATEGORY).flat().map((t) => (
+                <SelectItem key={t} value={t}>{t}</SelectItem>
               ))}
             </SelectContent>
           </Select>

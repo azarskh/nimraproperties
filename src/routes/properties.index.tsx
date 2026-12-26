@@ -26,7 +26,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { listPublicProperties } from "@/lib/public.functions";
-import { CATEGORIES, PROPERTY_TYPES } from "@/lib/constants";
+import { BHK_OPTIONS, CATEGORIES, PROPERTY_TYPES } from "@/lib/constants";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -71,7 +71,7 @@ export const Route = createFileRoute("/properties/")({
   component: PropertiesPage,
 });
 
-const BHKS = ["1 BHK", "2 BHK", "3 BHK", "4 BHK", "5+ BHK"];
+const BHKS = BHK_OPTIONS.filter((option) => option !== "Not applicable");
 const PAGE_SIZE = 12;
 
 function toggle<T>(arr: T[] | undefined, v: T): T[] | undefined {
@@ -157,7 +157,7 @@ function Filters({
         ))}
       </section>
       <section>
-        <h3 className="mb-2 font-medium">BHK</h3>
+        <h3 className="mb-2 font-medium">Home configuration</h3>
         {BHKS.map((b) => (
           <label key={b} className="flex items-center gap-2 py-1">
             <Checkbox

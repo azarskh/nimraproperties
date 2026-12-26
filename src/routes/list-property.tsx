@@ -1,8 +1,8 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ImagePlus, Mail, Phone, X } from "lucide-react";
+import { ImagePlus, Mail, Phone } from "lucide-react";
 import villa from "@/assets/hero-villa.jpg";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { ValuePillars } from "@/components/public/ValuePillars";
@@ -12,8 +12,11 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { CONTACT, PROPERTY_TYPES, telHref, waHref } from "@/lib/constants";
+import { BHK_OPTIONS, CONTACT, telHref, waHref } from "@/lib/constants";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+import { propertyTypesFor, type PhotoCategory } from "@/lib/property-listing";
+import { AmenitySelector } from "@/components/property/AmenitySelector";
+import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 
 export const Route = createFileRoute("/list-property")({
   head: () => ({
@@ -83,7 +86,9 @@ function ListProperty() {
     owner_phone: "",
     owner_email: "",
   });
-  const [files, setFiles] = useState<File[]>([]);
+  const [photos, setPhotos] = useState<{ id: string; file: File; category: PhotoCategory }[]>([]);
+  const [amenities, setAmenities] = useState<string[]>([]);
+  const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
   const [accountStep, setAccountStep] = useState(false);
   const [accountMode, setAccountMode] = useState<"signup" | "signin">("signup");
   const [accountEmail, setAccountEmail] = useState("");
@@ -96,9 +101,15 @@ function ListProperty() {
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
       setF((s) => ({ ...s, [k]: e.target.value }));
 
+  useEffect(() => {
+    const previews = Object.fromEntries(photos.map(({ id, file }) => [id, URL.createObjectURL(file)]));
+    setPhotoPreviews(previews);
+    return () => Object.values(previews).forEach((url) => URL.revokeObjectURL(url));
+  }, [photos]);
+
   function chooseFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(e.target.files ?? []);
-    const next = [...files, ...selected];
+    const next = [...photos, ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const }))];
     if (next.length > 8) {
       toast.error("You can add up to 8 photos.");
       e.target.value = "";
@@ -109,7 +120,7 @@ function ListProperty() {
       e.target.value = "";
       return;
     }
-    setFiles(next);
+    setPhotos(next);
     e.target.value = "";
   }
 
@@ -122,7 +133,7 @@ function ListProperty() {
     setBusy(true);
     const uploaded: string[] = [];
     try {
-      for (const file of files) {
+      for (const { file } of photos) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
         const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
         const { error } = await supabase.storage
@@ -137,6 +148,13 @@ function ListProperty() {
         address: p.address ?? "",
         carpet_area: p.carpet_area ?? null,
         bhk: p.bhk ?? "",
+        amenities,
+        photo_metadata: uploaded.map((path, position) => ({
+          path,
+          category: photos[position]?.category ?? "Other",
+          position,
+          is_cover: position === 0,
+        })),
         submitted_from: "seller_portal",
       };
       const { error } = await supabase.rpc("submit_seller_application", {
@@ -238,7 +256,15 @@ function ListProperty() {
           id="property-category"
           className={sel}
           value={f.category}
-          onChange={set("category")}
+          onChange={(event) => {
+            const category = event.target.value as FormState["category"];
+            setF((current) => ({
+              ...current,
+              category,
+              property_type: propertyTypesFor(category)[0] ?? "",
+              bhk: "",
+            }));
+          }}
         >
           <option value="residential">Residential</option>
           <option value="commercial">Commercial</option>
@@ -248,9 +274,9 @@ function ListProperty() {
       <div className="space-y-1.5">
         <Label htmlFor="listing-purpose">Listing purpose *</Label>
         <select id="listing-purpose" className={sel} value={f.purpose} onChange={set("purpose")}>
-          <option value="sell">Sell</option>
-          <option value="rent">Rent</option>
-          <option value="lease">Lease</option>
+          <option value="sell">For Sale</option>
+          <option value="rent">For Rent</option>
+          <option value="lease">For Lease</option>
         </select>
       </div>
       <div className="space-y-1.5">
@@ -261,7 +287,7 @@ function ListProperty() {
           value={f.property_type}
           onChange={set("property_type")}
         >
-          {PROPERTY_TYPES.map((t) => (
+          {propertyTypesFor(f.category).map((t) => (
             <option key={t}>{t}</option>
           ))}
         </select>
@@ -299,12 +325,16 @@ function ListProperty() {
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="bedrooms">{detailField.label}</Label>
-        <Input
-          id="bedrooms"
-          value={f.bhk}
-          onChange={set("bhk")}
-          placeholder={detailField.placeholder}
-        />
+        {f.category === "residential" ? (
+          <select id="bedrooms" className={sel} value={f.bhk} onChange={set("bhk")}>
+            <option value="">Select configuration</option>
+            {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map((option) => (
+              <option key={option} value={option}>{option}</option>
+            ))}
+          </select>
+        ) : (
+          <Input id="bedrooms" value={f.bhk} onChange={set("bhk")} placeholder={detailField.placeholder} />
+        )}
       </div>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="address">Property address (shared with Nimra team)</Label>
@@ -322,6 +352,11 @@ function ListProperty() {
         />
       </div>
       <div className="space-y-2 md:col-span-2">
+        <Label>Amenities</Label>
+        <p className="text-xs text-muted-foreground">Select every feature available at this property.</p>
+        <AmenitySelector value={amenities} onChange={setAmenities} />
+      </div>
+      <div className="space-y-2 md:col-span-2">
         <Label htmlFor="property-photos">Property photos (up to 8, 10 MB each)</Label>
         <label
           htmlFor="property-photos"
@@ -337,26 +372,11 @@ function ListProperty() {
           multiple
           onChange={chooseFiles}
         />
-        {files.length > 0 && (
-          <ul className="grid gap-2 sm:grid-cols-2">
-            {files.map((file, i) => (
-              <li
-                key={`${file.name}-${i}`}
-                className="flex min-w-0 items-center justify-between rounded-md bg-secondary px-3 py-2 text-xs"
-              >
-                <span className="truncate">{file.name}</span>
-                <button
-                  type="button"
-                  aria-label={`Remove ${file.name}`}
-                  className="ml-2 p-1"
-                  onClick={() => setFiles(files.filter((_, index) => index !== i))}
-                >
-                  <X className="h-4 w-4" />
-                </button>
-              </li>
-            ))}
-          </ul>
-        )}
+        <PhotoPreviewGrid
+          photos={photos.map((photo) => ({ id: photo.id, name: photo.file.name, src: photoPreviews[photo.id] ?? "", category: photo.category }))}
+          onCategoryChange={(id, category) => setPhotos((current) => current.map((photo) => photo.id === id ? { ...photo, category } : photo))}
+          onRemove={(id) => setPhotos((current) => current.filter((photo) => photo.id !== id))}
+        />
       </div>
       <h2 className="text-section-title md:col-span-2">Your contact details</h2>
       <div className="space-y-1.5">

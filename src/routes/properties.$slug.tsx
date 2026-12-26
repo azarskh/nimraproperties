@@ -5,7 +5,6 @@ import {
   BedDouble,
   Building2,
   CalendarCheck,
-  Check,
   ChevronLeft,
   ChevronRight,
   Heart,
@@ -18,6 +17,7 @@ import {
 } from "lucide-react";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { PropertyCard } from "@/components/public/PropertyCard";
+import { AmenityDisplay } from "@/components/property/AmenityDisplay";
 import { LeadForm, EnquiryDialog, VisitDialog } from "@/components/public/LeadForms";
 import { LeafletMap } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
@@ -26,6 +26,7 @@ import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { getPublicProperty } from "@/lib/public.functions";
 import { formatINR, formatPrice, purposeLabel } from "@/lib/format";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
+import { parsePhotoMetadata } from "@/lib/property-listing";
 
 export const Route = createFileRoute("/properties/$slug")({
   loader: async ({ params }) => {
@@ -87,6 +88,7 @@ function PropertyDetail() {
   const photos = p!.photo_urls;
   const n = photos.length;
   const prop = p!;
+  const photoMetadata = parsePhotoMetadata(prop.photo_metadata, prop.photos);
   const CategoryDetailIcon =
     prop.category === "plot" ? Ruler : prop.category === "commercial" ? Building2 : BedDouble;
 
@@ -156,6 +158,11 @@ function PropertyDetail() {
             {prop.featured && (
               <span className="absolute left-4 top-4 rounded-md bg-gold px-2.5 py-1 text-xs font-medium text-primary-foreground">
                 Featured
+              </span>
+            )}
+            {n > 0 && photoMetadata[idx]?.category && (
+              <span className="absolute bottom-3 left-3 rounded-md bg-foreground/75 px-2.5 py-1 text-xs font-medium text-background">
+                {photoMetadata[idx].category}
               </span>
             )}
             {n > 1 && (
@@ -312,20 +319,7 @@ function PropertyDetail() {
                   </div>
                   <div className="rounded-xl border bg-card p-4">
                     <h2 className="mb-3 text-section-title">Key Features</h2>
-                    {prop.amenities.length ? (
-                      <ul className="grid grid-cols-2 gap-3 text-sm">
-                        {prop.amenities.map((a) => (
-                          <li key={a} className="flex items-center gap-2">
-                            <Check className="h-4 w-4 text-success" />
-                            {a}
-                          </li>
-                        ))}
-                      </ul>
-                    ) : (
-                      <p className="text-sm text-muted-foreground">
-                        Ask us for details about features.
-                      </p>
-                    )}
+                    <AmenityDisplay selected={prop.amenities} />
                   </div>
                 </div>
                 {prop.description && (
@@ -338,17 +332,7 @@ function PropertyDetail() {
                 )}
               </TabsContent>
               <TabsContent value="amenities" className="mt-5">
-                <ul className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-3">
-                  {prop.amenities.map((a) => (
-                    <li key={a} className="flex items-center gap-2 rounded-lg border bg-card p-3">
-                      <Check className="h-4 w-4 text-success" />
-                      {a}
-                    </li>
-                  ))}
-                </ul>
-                {!prop.amenities.length && (
-                  <p className="text-sm text-muted-foreground">No amenities listed.</p>
-                )}
+                <AmenityDisplay selected={prop.amenities} />
               </TabsContent>
               <TabsContent value="location" className="mt-5 space-y-3">
                 <p className="text-sm">
