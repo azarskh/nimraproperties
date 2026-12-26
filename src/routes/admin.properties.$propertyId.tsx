@@ -1,3 +1,4 @@
+import { TermsSummary } from "@/components/property/ListingTerms";
 import { PropertyEditor } from "@/components/property/PropertyEditor";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
 import { parsePhotoMetadata } from "@/lib/property-listing";
@@ -203,6 +204,7 @@ function PropertyDetail() {
               </div>
             ))}
           </dl>
+          <TermsSummary data={property} />
           <AmenityDisplay selected={property.amenities} />
           <h2 className="font-semibold">Recent activity</h2>
           {history.map((h) => {

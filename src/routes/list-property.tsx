@@ -1,3 +1,5 @@
+import { readTerms, termsPayload } from "@/lib/listing-terms";
+import { ListingTerms } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { phoneField, sellerAccess, authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -42,8 +44,11 @@ const schema = z.object({
   purpose: z.enum(["sell", "rent", "lease"]),
   property_type: z.string().min(1).max(60),
   locality: z.string().trim().min(2, "Add the locality").max(100),
-  expected_price: z.coerce.number().min(0).optional(),
-  carpet_area: z.coerce.number().min(0).optional(),
+  expected_price: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.coerce.number().min(0).optional(),
+  ),
+  carpet_area: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).optional()),
   bhk: z.string().max(60).optional(),
   address: z.string().trim().max(300).optional(),
   description: z.string().trim().max(2000).optional(),
@@ -92,6 +97,7 @@ function ListProperty() {
   const [accountMode, setAccountMode] = useState<"signup" | "signin">("signup");
   const [accountEmail, setAccountEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [terms, setTerms] = useState(() => readTerms());
   const [busy, setBusy] = useState(false);
   const detailField = propertyDetailFieldCopy(f.category);
   const set =
@@ -149,7 +155,8 @@ function ListProperty() {
       const details = {
         description: p.description ?? "",
         address: p.address ?? "",
-        carpet_area: p.carpet_area ?? null,
+        carpet_area: p.category === "plot" ? null : (p.carpet_area ?? null),
+        ...termsPayload(terms, p.category, p.purpose),
         bhk: p.bhk ?? "",
         amenities,
         photo_metadata: uploaded.map((path, position) => ({
@@ -212,6 +219,12 @@ function ListProperty() {
         f.owner_name,
         f.owner_phone,
       );
+      const kind = await supabase.rpc("customer_kind");
+      if (kind.data === "locked") {
+        toast.error("Change your temporary password in your dashboard first.");
+        await navigate({ to: "/seller/dashboard" });
+        return;
+      }
       setAccountMode("signin");
       await submitProperty(id);
     } catch (error) {
@@ -307,16 +320,19 @@ function ListProperty() {
           onChange={set("expected_price")}
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="area">Carpet area (sq ft)</Label>
-        <Input
-          id="area"
-          type="number"
-          min={0}
-          value={f.carpet_area}
-          onChange={set("carpet_area")}
-        />
-      </div>
+      {f.category !== "plot" && (
+        <div className="space-y-1.5">
+          <Label htmlFor="area">Carpet area (sq ft)</Label>
+          <Input
+            id="area"
+            type="number"
+            min={0}
+            value={f.carpet_area}
+            onChange={set("carpet_area")}
+          />
+        </div>
+      )}
+      <ListingTerms category={f.category} purpose={f.purpose} value={terms} onChange={setTerms} />
       <div className="space-y-1.5">
         <Label htmlFor="bedrooms">{detailField.label}</Label>
         {f.category === "residential" ? (

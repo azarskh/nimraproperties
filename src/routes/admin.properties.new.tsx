@@ -1,3 +1,5 @@
+import { readTerms, termsPayload } from "@/lib/listing-terms";
+import { ListingTerms } from "@/components/property/ListingTerms";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ImagePlus } from "lucide-react";
@@ -25,6 +27,8 @@ function NewProperty() {
   const [files, setFiles] = useState<{ id: string; file: File; category: PhotoCategory }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [terms, setTerms] = useState(() => readTerms());
+  const [purpose, setPurpose] = useState("sell");
   const [category, setCategory] = useState("residential");
   const [contacts, setContacts] = useState<Tables<"seller_contacts">[]>([]);
   const [contactsLoading, setContactsLoading] = useState(true);
@@ -47,7 +51,9 @@ function NewProperty() {
   }, []);
 
   useEffect(() => {
-    const previews = Object.fromEntries(files.map(({ id, file }) => [id, URL.createObjectURL(file)]));
+    const previews = Object.fromEntries(
+      files.map(({ id, file }) => [id, URL.createObjectURL(file)]),
+    );
     setPhotoPreviews(previews);
     return () => Object.values(previews).forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
@@ -122,6 +128,8 @@ function NewProperty() {
           locality,
           city: "Pune",
           price,
+          ...termsPayload(terms, category, purpose),
+          negotiated_price: form.get("negotiated") ? Number(form.get("negotiated")) : null,
           description: String(form.get("description") ?? "").trim() || null,
           bhk: String(form.get("bhk") ?? "").trim() || null,
           carpet_area: form.get("carpet_area") ? Number(form.get("carpet_area")) : null,
@@ -138,6 +146,7 @@ function NewProperty() {
           owner_phone: ownerPhone || null,
           owner_email: ownerEmail || null,
           seller_contact_id: sellerContactId,
+          seller_user_id: selectedContact?.auth_user_id ?? null,
           status: "draft",
           source_type: "manual_entry",
         })
@@ -198,6 +207,8 @@ function NewProperty() {
           <Label htmlFor="purpose">Purpose</Label>
           <select
             id="purpose"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
             name="purpose"
             className="h-10 rounded-md border bg-card px-3 text-sm"
           >
@@ -225,24 +236,39 @@ function NewProperty() {
           <Input id="locality" name="locality" required minLength={2} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="price">Price (₹) *</Label>
+          <Label htmlFor="price">Expected price (₹) *</Label>
           <Input id="price" name="price" type="number" required min="0" />
         </div>
         <div className="space-y-1.5">
           <Label htmlFor="bhk">{detailField.label}</Label>
           {category === "residential" ? (
-            <select id="bhk" name="bhk" className="h-10 w-full rounded-md border bg-card px-3 text-sm">
+            <select
+              id="bhk"
+              name="bhk"
+              className="h-10 w-full rounded-md border bg-card px-3 text-sm"
+            >
               <option value="">Select configuration</option>
-              {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map((option) => <option key={option}>{option}</option>)}
+              {BHK_OPTIONS.filter(
+                (option) => option !== "Not applicable" && option !== "5+ BHK",
+              ).map((option) => (
+                <option key={option}>{option}</option>
+              ))}
             </select>
           ) : (
             <Input id="bhk" name="bhk" placeholder={detailField.placeholder} />
           )}
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="carpet_area">Carpet area (sq ft)</Label>
-          <Input id="carpet_area" name="carpet_area" type="number" min="0" />
-        </div>
+        {category !== "plot" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="carpet_area">Carpet area (sq ft)</Label>
+            <Input id="carpet_area" name="carpet_area" type="number" min="0" />
+          </div>
+        )}
+        <label>
+          Negotiated price (₹) · Admin only
+          <Input type="number" min="0" name="negotiated" />
+        </label>
+        <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
         <div className="space-y-1.5 md:col-span-2">
           <Label htmlFor="address">Address</Label>
           <Input id="address" name="address" />
@@ -253,7 +279,9 @@ function NewProperty() {
         </div>
         <div className="space-y-2 md:col-span-2">
           <Label>Amenities</Label>
-          <p className="text-xs text-muted-foreground">Select every facility available at this property.</p>
+          <p className="text-xs text-muted-foreground">
+            Select every facility available at this property.
+          </p>
           <AmenitySelector value={amenities} onChange={setAmenities} />
         </div>
         <div className="space-y-1 md:col-span-2">
@@ -337,7 +365,14 @@ function NewProperty() {
               ) {
                 toast.error("Choose up to 8 images, each no larger than 10 MB.");
               } else {
-                setFiles((current) => [...current, ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const }))]);
+                setFiles((current) => [
+                  ...current,
+                  ...selected.map((file) => ({
+                    id: crypto.randomUUID(),
+                    file,
+                    category: "Other" as const,
+                  })),
+                ]);
               }
               e.target.value = "";
             }}
@@ -354,8 +389,17 @@ function NewProperty() {
               : "Images are stored in the existing Supabase property photo bucket when you save."}
           </p>
           <PhotoPreviewGrid
-            photos={files.map((photo) => ({ id: photo.id, name: photo.file.name, src: photoPreviews[photo.id] ?? "", category: photo.category }))}
-            onCategoryChange={(id, category) => setFiles((current) => current.map((photo) => photo.id === id ? { ...photo, category } : photo))}
+            photos={files.map((photo) => ({
+              id: photo.id,
+              name: photo.file.name,
+              src: photoPreviews[photo.id] ?? "",
+              category: photo.category,
+            }))}
+            onCategoryChange={(id, category) =>
+              setFiles((current) =>
+                current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
+              )
+            }
             onRemove={(id) => setFiles((current) => current.filter((photo) => photo.id !== id))}
           />
         </div>

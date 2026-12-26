@@ -1,3 +1,5 @@
+import { readTerms, termsPayload } from "@/lib/listing-terms";
+import { ListingTerms } from "@/components/property/ListingTerms";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -24,6 +26,8 @@ export function PropertyEditor({
   close: () => void;
   saved: () => void;
 }) {
+  const [terms, setTerms] = useState(() => readTerms(p));
+  const [purpose, setPurpose] = useState<string>(p.purpose);
   const [category, setCategory] = useState(p.category);
   const [amenities, setAmenities] = useState(p.amenities);
   const [busy, setBusy] = useState(false);
@@ -112,7 +116,7 @@ export function PropertyEditor({
           locality: value("locality"),
           address: value("address") || null,
           carpet_area: number("carpet"),
-          builtup_area: number("built"),
+          ...termsPayload(terms, category, purpose),
           amenities,
           photos: paths,
           photo_metadata: paths.map((path, position) => ({
@@ -209,7 +213,12 @@ export function PropertyEditor({
         </label>
         <label>
           Purpose
-          <select className={select} name="purpose" defaultValue={p.purpose}>
+          <select
+            className={select}
+            name="purpose"
+            value={purpose}
+            onChange={(e) => setPurpose(e.target.value)}
+          >
             {PURPOSES.map((t) => (
               <option key={t.value} value={t.value}>
                 {t.label}
@@ -226,21 +235,23 @@ export function PropertyEditor({
               p.negotiated_price,
             ],
             ["carpet", "Carpet area (sq ft)", p.carpet_area],
-            ["built", "Built-up area (sq ft)", p.builtup_area],
           ] as const
-        ).map(([name, label, initial]) => (
-          <label key={name}>
-            {label}
-            <Input
-              type="number"
-              min="0"
-              step="any"
-              required={name === "price"}
-              name={name}
-              defaultValue={initial ?? ""}
-            />
-          </label>
-        ))}
+        )
+          .filter(([name]) => name !== "carpet" || category !== "plot")
+          .map(([name, label, initial]) => (
+            <label key={name}>
+              {label}
+              <Input
+                type="number"
+                min="0"
+                step="any"
+                required={name === "price"}
+                name={name}
+                defaultValue={initial ?? ""}
+              />
+            </label>
+          ))}
+        <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
         <label>
           City
           <Input name="city" required defaultValue={p.city} />

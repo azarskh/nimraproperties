@@ -1,3 +1,4 @@
+import { CustomerReset } from "@/components/admin/CustomerReset";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
@@ -22,12 +23,27 @@ type Seller = {
 };
 function Sellers() {
   const [sellers, setSellers] = useState<Seller[]>([]);
+  const [unlinked, profiles] = useState<
+    { user_id: string; full_name: string; email: string; phone: string }[]
+  >([]);
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     void (async () => {
       const { data, error } = await supabase.rpc("admin_seller_contacts");
       if (error) toast.error("Could not load seller contacts.");
       setSellers(data ?? []);
+      const [all, roles] = await Promise.all([
+        supabase.from("seller_profiles").select("user_id,full_name,email,phone"),
+        supabase.from("user_roles").select("user_id"),
+      ]);
+      if (all.data && roles.data)
+        profiles(
+          all.data.filter(
+            (p) =>
+              !roles.data.some((r) => r.user_id === p.user_id) &&
+              !data?.some((s) => s.auth_user_id === p.user_id),
+          ),
+        );
       setLoading(false);
     })();
   }, []);
@@ -91,6 +107,25 @@ function Sellers() {
             </table>
           </div>
         </div>
+      )}
+      {unlinked.length > 0 && (
+        <section className="mt-8 space-y-3">
+          <h2 className="text-lg font-semibold">Accounts without a listing</h2>
+          {unlinked.map((u) => (
+            <article
+              className="grid gap-3 rounded-xl border bg-card p-4 sm:grid-cols-2"
+              key={u.user_id}
+            >
+              <div>
+                <strong>{u.full_name}</strong>
+                <p className="break-all text-sm">
+                  {u.email} · {u.phone}
+                </p>
+              </div>
+              <CustomerReset id={u.user_id} email={u.email} />
+            </article>
+          ))}
+        </section>
       )}
     </AdminShell>
   );

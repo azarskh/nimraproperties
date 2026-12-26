@@ -17,7 +17,7 @@ const emailField = z.string().trim().toLowerCase().email("Enter a valid email ad
 export const sellerFields = z.object({
   email: emailField.refine(
     (v) => v !== CONTACT.email.toLowerCase(),
-    "Please use a different email for your seller account.",
+    "Please use a different email for your account.",
   ),
   full_name: z.string().trim().min(2, "Enter your full name.").max(100),
   phone: phoneField,
@@ -69,6 +69,7 @@ export async function sellerAccess(
   password: string,
   full_name: string,
   phone: string,
+  kind: "seller" | "buyer" = "seller",
 ) {
   if (mode === "signin") {
     const parsed = emailField.safeParse(email);
@@ -78,6 +79,11 @@ export async function sellerAccess(
       password,
     });
     if (error) throw error;
+    const access = await supabase.rpc("customer_kind");
+    if (access.error || (access.data !== kind && access.data !== "locked")) {
+      await supabase.auth.signOut({ scope: "local" });
+      throw new FormError("Use the sign-in page for your account type.");
+    }
     return data.user.id;
   }
   const parsed = sellerFields.safeParse({ email, password, full_name, phone });
@@ -96,7 +102,13 @@ export async function sellerAccess(
   const { data, error } = await supabase.auth.signUp({
     email: account.email,
     password: account.password,
-    options: { data: { full_name: account.full_name, phone: account.phone } },
+    options: {
+      data: {
+        full_name: account.full_name,
+        phone: account.phone,
+        ...(kind === "buyer" ? { account_kind: "buyer" } : {}),
+      },
+    },
   });
   if (error) throw error;
   if (!data.session || !data.user)

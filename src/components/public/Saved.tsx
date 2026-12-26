@@ -1,0 +1,174 @@
+import { key, guestIds } from "@/lib/guest-saves";
+import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { Heart } from "lucide-react";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
+import { PropertyCard } from "./PropertyCard";
+import { Link } from "@tanstack/react-router";
+
+const Context = createContext<{ ids: string[]; busy: boolean; toggle: (id: string) => void }>({
+  ids: [],
+  busy: true,
+  toggle: () => {},
+});
+export function SavedProvider({ children }: { children: ReactNode }) {
+  const [ids, setIds] = useState<string[]>([]),
+    [account, setAccount] = useState(""),
+    [busy, wait] = useState(true);
+  useEffect(() => {
+    let revision = 0;
+    async function refresh(id?: string) {
+      const current = ++revision;
+      wait(true);
+      setAccount("");
+      setIds([]);
+      try {
+        const guest = guestIds();
+        if (!id) {
+          setIds(guest);
+          return;
+        }
+        const kind = await supabase.rpc("customer_kind");
+        if (current !== revision) return;
+        if (kind.error) throw kind.error;
+        if (kind.data !== "buyer") {
+          setIds(guest);
+          return;
+        }
+        const existing = await supabase
+          .from("buyer_favourites")
+          .select("property_id")
+          .eq("buyer_id", id)
+          .order("created_at", { ascending: false });
+        if (current !== revision) return;
+        if (existing.error) throw existing.error;
+        const saved = new Set((existing.data ?? []).map((x) => x.property_id));
+        const pending: string[] = [];
+        for (const pid of guest) {
+          if (current !== revision) return;
+          if (saved.has(pid)) continue;
+          const { error } = await supabase
+            .from("buyer_favourites")
+            .insert({ buyer_id: id, property_id: pid });
+          if (!error || error.code === "23505") saved.add(pid);
+          else pending.push(pid);
+        }
+        if (current !== revision) return;
+        setAccount(id);
+        setIds([...saved]);
+        if (guest.length) localStorage.setItem(key, JSON.stringify(pending));
+        if (pending.length) toast.error("Some saved listings are unavailable. We’ll retry later.");
+      } catch {
+        if (current === revision) toast.error("Could not load saved properties. Please refresh.");
+      } finally {
+        if (current === revision) wait(false);
+      }
+    }
+    let timer: ReturnType<typeof setTimeout>;
+    const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      if (event === "TOKEN_REFRESHED") return;
+      clearTimeout(timer);
+      revision++;
+      setIds([]);
+      wait(true);
+      timer = setTimeout(() => void refresh(session?.user.id), 0);
+    });
+    return () => {
+      clearTimeout(timer);
+      revision++;
+      data.subscription.unsubscribe();
+    };
+  }, []);
+  async function toggle(id: string) {
+    if (busy) return;
+    const add = !ids.includes(id),
+      next = add ? [id, ...ids] : ids.filter((x) => x !== id);
+    wait(true);
+    try {
+      if (account) {
+        const { error } = add
+          ? await supabase.from("buyer_favourites").insert({ property_id: id, buyer_id: account })
+          : await supabase
+              .from("buyer_favourites")
+              .delete()
+              .eq("property_id", id)
+              .eq("buyer_id", account);
+        if (error && error.code !== "23505") throw error;
+      } else localStorage.setItem(key, JSON.stringify(next));
+      setIds(next);
+      toast.success(add ? "Property saved" : "Removed from saved properties");
+    } catch {
+      toast.error("Couldn't update saved properties. Please try again.");
+    } finally {
+      wait(false);
+    }
+  }
+  return <Context.Provider value={{ ids, busy, toggle }}>{children}</Context.Provider>;
+}
+export function SaveHeart({ id }: { id: string }) {
+  const { ids, busy, toggle } = useContext(Context),
+    saved = ids.includes(id);
+  return (
+    <button
+      type="button"
+      aria-label={saved ? "Remove saved property" : "Save property"}
+      aria-pressed={saved}
+      disabled={busy}
+      className="inline-flex size-10 items-center justify-center rounded-full border bg-card text-primary shadow-sm hover:bg-secondary focus-visible:ring-2"
+      onClick={() => toggle(id)}
+    >
+      <Heart className={saved ? "size-5 fill-current text-destructive" : "size-5"} />
+    </button>
+  );
+}
+export function SavedList() {
+  const { ids, busy } = useContext(Context);
+  const [items, set] = useState<PublicProperty[]>([]),
+    [loading, wait] = useState(true),
+    [failed, fail] = useState(false);
+  useEffect(() => {
+    let active = true;
+    wait(true);
+    fail(false);
+    void (async () => {
+      const rows: PublicProperty[] = [];
+      for (let i = 0; i < ids.length; i += 100) {
+        const result = await listPublicProperties({
+          data: { ids: ids.slice(i, i + 100), pageSize: 100 },
+        });
+        if (result.error) throw Error();
+        rows.push(...result.items);
+      }
+      if (active) set(rows);
+    })()
+      .catch(() => {
+        if (active) fail(true);
+      })
+      .finally(() => {
+        if (active) wait(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ids]);
+  if (busy || loading) return <p>Loading saved properties…</p>;
+  if (failed) return <p>Could not load saved properties. Please refresh.</p>;
+  if (!items.length)
+    return (
+      <p className="rounded-lg border bg-card p-6">
+        No saved listings are available.{" "}
+        <Link className="underline" to="/properties">
+          Browse properties
+        </Link>{" "}
+        and tap a heart to save one.
+      </p>
+    );
+  return (
+    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      {items.map((p) => (
+        <PropertyCard key={p.id} p={p} />
+      ))}
+    </div>
+  );
+}

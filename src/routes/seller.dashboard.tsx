@@ -1,3 +1,4 @@
+import { TermsSummary, SellerAvailability } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -45,6 +46,7 @@ export const Route = createFileRoute("/seller/dashboard")({
 type Application = Tables<"seller_applications">;
 type Property = Pick<
   Tables<"properties">,
+  | "updated_at"
   | "id"
   | "title"
   | "slug"
@@ -97,6 +99,7 @@ function SellerDashboard() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
   const [saving, setSaving] = useState(false);
+  const [locked, setLocked] = useState(false);
   const [password1, setPassword1] = useState("");
   const [password2, setPassword2] = useState("");
   const [showAddProperty, setShowAddProperty] = useState(false);
@@ -114,6 +117,22 @@ function SellerDashboard() {
       await navigate({ to: "/seller/login" });
       return;
     }
+    const kind = await supabase.rpc("customer_kind");
+    if (kind.error) {
+      toast.error("Could not check your account. Please sign in again.");
+      await navigate({ to: "/seller/login" });
+      return;
+    }
+    if (kind.data === "locked") {
+      setLocked(true);
+      setLoading(false);
+      return;
+    }
+    setLocked(false);
+    if (kind.data === "buyer") {
+      await navigate({ to: "/buyer/dashboard" });
+      return;
+    }
     const [
       { data: p, error: profileError },
       { data: apps, error: appError },
@@ -125,19 +144,13 @@ function SellerDashboard() {
         .select("*")
         .eq("owner_user_id", user.id)
         .order("created_at", { ascending: false }),
-      supabase
-        .from("properties")
-        .select(
-          "id,title,slug,status,interest_count,application_id,photos,category,purpose,property_type,locality,city,price,description,bhk,carpet_area,address",
-        )
-        .eq("seller_user_id", user.id)
-        .order("created_at", { ascending: false }),
+      supabase.rpc("my_listings"),
     ]);
     if (profileError || appError || propertyError)
       toast.error("Could not load your seller account. Please try again.");
     setProfile(p);
     setApplications(apps ?? []);
-    setProperties(ownedProperties ?? []);
+    setProperties((ownedProperties ?? []) as unknown as Property[]);
     setLoading(false);
   }, [navigate]);
 
@@ -201,14 +214,8 @@ function SellerDashboard() {
     setSaving(true);
     try {
       const { error } = await supabase.auth.updateUser({ password: password1 });
-      if (!error) {
-        const { error: flagError } = await supabase.rpc("complete_seller_password_change");
-        if (flagError)
-          toast.error(
-            "Password changed, but we could not update the account status. Please contact the administrator.",
-          );
-        else toast.success("Your password has been changed.");
-      } else throw error;
+      if (error) throw error;
+      toast.success("Password changed.");
       setPassword1("");
       setPassword2("");
       await load();
@@ -230,7 +237,7 @@ function SellerDashboard() {
         Loading your account…
       </main>
     );
-  if (!profile)
+  if (!profile && !locked)
     return (
       <main className="mx-auto max-w-lg px-4 py-16 text-center">
         <h1 className="text-2xl font-semibold text-primary">Seller account setup is incomplete</h1>
@@ -243,7 +250,7 @@ function SellerDashboard() {
         </Link>
       </main>
     );
-  if (profile.must_change_password)
+  if (locked || !profile || profile.must_change_password)
     return (
       <main className="grid min-h-screen place-items-center bg-background px-4 py-10">
         <section className="w-full max-w-lg rounded-2xl border bg-card p-6 shadow-card sm:p-8">
@@ -423,6 +430,15 @@ function SellerDashboard() {
                 </div>
               ) : (
                 <div className="grid gap-4 md:grid-cols-2">
+                  {properties
+                    .filter((p) => !p.application_id)
+                    .map((p) => (
+                      <article className="rounded-xl border bg-card p-5" key={p.id}>
+                        <h3 className="font-semibold">{p.title}</h3>
+                        <TermsSummary data={p} />
+                        <SellerAvailability key={p.updated_at} property={p} refresh={load} />
+                      </article>
+                    ))}
                   {applications.map((app) => {
                     const property = propertyByApplication.get(app.id);
                     return (
@@ -493,6 +509,13 @@ function SellerDashboard() {
                             </Link>
                           )}
                         </div>
+                        {property && (
+                          <SellerAvailability
+                            property={property}
+                            key={property.updated_at}
+                            refresh={load}
+                          />
+                        )}
                         {app.admin_notes && (
                           <p className="mt-3 rounded-md bg-secondary p-3 text-sm">
                             <strong>Team note:</strong> {app.admin_notes}
@@ -599,6 +622,11 @@ function SellerDashboard() {
                 </DialogDescription>
               </DialogHeader>
               <SellerApplicationDetails application={selectedApplication} />
+              <TermsSummary
+                data={
+                  propertyByApplication.get(selectedApplication.id) ?? selectedApplication.details
+                }
+              />
             </>
           )}
         </DialogContent>

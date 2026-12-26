@@ -13,6 +13,8 @@ const NAV = [
   { to: "/list-property", label: "List Your Property" },
   { to: "/about", label: "About" },
   { to: "/contact", label: "Contact" },
+  { to: "/saved", label: "Saved" },
+  { to: "/buyer/dashboard", label: "Buyer account" },
   { to: "/seller/login", label: "Seller sign in" },
 ] as const;
 
@@ -23,7 +25,7 @@ export function PublicHeader() {
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4 md:h-[72px] md:px-6">
         <Sheet open={open} onOpenChange={setOpen}>
           <SheetTrigger asChild>
-            <button className="-ml-1 p-1 text-primary lg:hidden" aria-label="Open menu">
+            <button className="-ml-1 p-1 text-primary xl:hidden" aria-label="Open menu">
               <Menu className="h-6 w-6" />
             </button>
           </SheetTrigger>
@@ -67,7 +69,7 @@ export function PublicHeader() {
           <Logo className="h-10 md:h-12" />
         </Link>
 
-        <nav className="mx-auto hidden items-center gap-4 xl:gap-7 lg:flex">
+        <nav className="mx-auto hidden items-center gap-4 xl:gap-3 xl:flex">
           {NAV.map((n) => (
             <Link
               key={n.to}
@@ -84,7 +86,7 @@ export function PublicHeader() {
           ))}
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 lg:ml-0">
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 xl:ml-0">
           <a
             href={waHref(CONTACT.whatsappPhone)}
             target="_blank"
@@ -93,7 +95,7 @@ export function PublicHeader() {
             aria-label="Chat on WhatsApp"
           >
             <WhatsAppIcon className="h-6 w-6 text-whatsapp" />
-            <span className="hidden xl:inline">{CONTACT.whatsappPhone}</span>
+            <span className="hidden 2xl:inline">{CONTACT.whatsappPhone}</span>
           </a>
           <Button asChild size="sm" className="hidden sm:inline-flex">
             <Link to="/list-property">
@@ -108,4 +110,3 @@ export function PublicHeader() {
     </header>
   );
 }
-

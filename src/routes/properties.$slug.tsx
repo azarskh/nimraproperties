@@ -1,3 +1,5 @@
+import { TermsSummary } from "@/components/property/ListingTerms";
+import { SaveHeart } from "@/components/public/Saved";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useState } from "react";
 import { toast } from "sonner";
@@ -24,7 +26,7 @@ import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
 import { getPublicProperty } from "@/lib/public.functions";
-import { formatINR, formatPrice, purposeLabel } from "@/lib/format";
+import { formatPrice, purposeLabel } from "@/lib/format";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
 import { parsePhotoMetadata } from "@/lib/property-listing";
 
@@ -43,7 +45,7 @@ export const Route = createFileRoute("/properties/$slug")({
           { name: "robots", content: "noindex" },
         ],
       };
-    const title = `${p.title} — ${formatPrice(p.price, p.purpose)} | Nimra Properties`;
+    const title = `${p.title} — ${formatPrice(p.price, p.purpose, p.listing_terms)} | Nimra Properties`;
     const desc = (p.description ?? `${p.property_type} in ${p.locality}, ${p.city}`).slice(0, 155);
     return {
       meta: [
@@ -111,7 +113,7 @@ function PropertyDetail() {
     [propertyDetailFieldCopy(prop.category).label, prop.bhk],
     ["Project / Society", prop.project_name],
     ["Carpet Area", prop.carpet_area ? `${prop.carpet_area} sq.ft.` : null],
-    ["Built-up Area", prop.builtup_area ? `${prop.builtup_area} sq.ft.` : null],
+
     ["Floor", prop.floor_number != null ? `${prop.floor_number}` : null],
     ["Total Floors", prop.total_floors],
     ["Facing", prop.facing],
@@ -119,10 +121,6 @@ function PropertyDetail() {
     ["Age of Property", prop.property_age],
     ["Status", prop.possession_status],
     ["Furnishing", prop.furnishing],
-    ...(prop.maintenance
-      ? [["Maintenance", `${formatINR(prop.maintenance)}/month`] as [string, string]]
-      : []),
-    ...(prop.deposit ? [["Deposit", formatINR(prop.deposit)] as [string, string]] : []),
   ];
 
   return (
@@ -218,6 +216,7 @@ function PropertyDetail() {
             <div className="flex flex-wrap items-start gap-4">
               <div className="mr-auto">
                 <h1 className="text-2xl font-semibold text-primary md:text-3xl">{prop.title}</h1>
+                <SaveHeart id={prop.id} />
                 <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
                   <MapPin className="h-4 w-4" />
                   {prop.locality}, {prop.city}
@@ -235,7 +234,7 @@ function PropertyDetail() {
               </Button>
             </div>
             <div className="mt-3 text-3xl font-bold text-primary">
-              {formatPrice(prop.price, prop.purpose)}
+              {formatPrice(prop.price, prop.purpose, prop.listing_terms)}
               {prop.price_negotiable && (
                 <span className="ml-2 text-sm font-normal text-muted-foreground">Negotiable</span>
               )}
@@ -367,6 +366,7 @@ function PropertyDetail() {
           </div>
 
           <aside className="space-y-4">
+            <TermsSummary data={prop} publicOnly />
             <div id="interest-card" className="rounded-xl border bg-card p-5 shadow-card">
               <h2 className="text-section-title">I'm Interested</h2>
               <p className="mb-4 text-xs text-muted-foreground">

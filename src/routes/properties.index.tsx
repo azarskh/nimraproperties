@@ -280,7 +280,7 @@ function PropertiesPage() {
       id: p.id,
       lat: p.latitude!,
       lng: p.longitude!,
-      label: `${formatPrice(p.price, p.purpose)} · ${p.title}`,
+      label: `${formatPrice(p.price, p.purpose, p.listing_terms)} · ${p.title}`,
       href: `/properties/${p.slug}`,
     }));
 
@@ -451,4 +451,3 @@ function PropertiesPage() {
     </PublicLayout>
   );
 }
-

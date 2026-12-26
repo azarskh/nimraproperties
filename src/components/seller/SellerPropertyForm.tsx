@@ -1,3 +1,5 @@
+import { readTerms, termsPayload } from "@/lib/listing-terms";
+import { ListingTerms } from "@/components/property/ListingTerms";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -32,8 +34,11 @@ const schema = z.object({
   purpose: z.enum(["sell", "rent", "lease"]),
   property_type: z.string().min(1).max(60),
   locality: z.string().trim().min(2, "Add the locality").max(100),
-  expected_price: z.coerce.number().min(0).optional(),
-  carpet_area: z.coerce.number().min(0).optional(),
+  expected_price: z.preprocess(
+    (v) => (v === "" ? undefined : v),
+    z.coerce.number().min(0).optional(),
+  ),
+  carpet_area: z.preprocess((v) => (v === "" ? undefined : v), z.coerce.number().min(0).optional()),
   bhk: z.string().max(60).optional(),
   address: z.string().trim().max(300).optional(),
   description: z.string().trim().max(2000).optional(),
@@ -115,18 +120,26 @@ export function SellerPropertyForm({
   const [existingPhotoUrls, setExistingPhotoUrls] = useState<Record<string, string>>({});
   const [amenities, setAmenities] = useState<string[]>(() =>
     Array.isArray(initialDetails["amenities"])
-      ? (initialDetails["amenities"] as unknown[]).filter((item): item is string => typeof item === "string")
+      ? (initialDetails["amenities"] as unknown[]).filter(
+          (item): item is string => typeof item === "string",
+        )
       : [],
   );
-  const initialPhotoMetadata = parsePhotoMetadata(initialDetails["photo_metadata"], initialApplication?.photo_paths ?? []);
+  const initialPhotoMetadata = parsePhotoMetadata(
+    initialDetails["photo_metadata"],
+    initialApplication?.photo_paths ?? [],
+  );
   const [photoCategories, setPhotoCategories] = useState<Record<string, PhotoCategory>>(() =>
     Object.fromEntries(initialPhotoMetadata.map((photo) => [photo.path, photo.category])),
   );
+  const [terms, setTerms] = useState(() => readTerms(initialDetails));
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
   const detailCopy = propertyDetailFieldCopy(form.category);
   useEffect(() => {
-    const previews = Object.fromEntries(files.map(({ id, file }) => [id, URL.createObjectURL(file)]));
+    const previews = Object.fromEntries(
+      files.map(({ id, file }) => [id, URL.createObjectURL(file)]),
+    );
     setPhotoPreviews(previews);
     return () => Object.values(previews).forEach((url) => URL.revokeObjectURL(url));
   }, [files]);
@@ -136,16 +149,27 @@ export function SellerPropertyForm({
       setExistingPhotoUrls({});
       return;
     }
-    void supabase.storage.from("property-photos").createSignedUrls(existingPhotoPaths, 3600).then(({ data, error }) => {
-      if (!active) return;
-      if (error) {
-        toast.error("Could not load existing property photos.");
-        setExistingPhotoUrls({});
-        return;
-      }
-      setExistingPhotoUrls(Object.fromEntries((data ?? []).flatMap((photo) => photo.path && photo.signedUrl ? [[photo.path, photo.signedUrl]] : [])));
-    });
-    return () => { active = false; };
+    void supabase.storage
+      .from("property-photos")
+      .createSignedUrls(existingPhotoPaths, 3600)
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) {
+          toast.error("Could not load existing property photos.");
+          setExistingPhotoUrls({});
+          return;
+        }
+        setExistingPhotoUrls(
+          Object.fromEntries(
+            (data ?? []).flatMap((photo) =>
+              photo.path && photo.signedUrl ? [[photo.path, photo.signedUrl]] : [],
+            ),
+          ),
+        );
+      });
+    return () => {
+      active = false;
+    };
   }, [existingPhotoPaths]);
   const set =
     (key: keyof FormState) =>
@@ -159,7 +183,11 @@ export function SellerPropertyForm({
       selected.some((file) => !file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)
     )
       toast.error("Use image files up to 10 MB each.");
-    else setFiles((current) => [...current, ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const }))]);
+    else
+      setFiles((current) => [
+        ...current,
+        ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const })),
+      ]);
     event.target.value = "";
   }
   function submit(event: React.FormEvent<HTMLFormElement>) {
@@ -210,7 +238,8 @@ export function SellerPropertyForm({
           ...initialDetails,
           description: p.description ?? "",
           address: p.address ?? "",
-          carpet_area: p.carpet_area ?? null,
+          carpet_area: p.category === "plot" ? null : (p.carpet_area ?? null),
+          ...termsPayload(terms, p.category, p.purpose),
           bhk: p.bhk ?? "",
           amenities,
           photo_metadata: [
@@ -331,7 +360,12 @@ export function SellerPropertyForm({
             value={form.category}
             onChange={(event) => {
               const category = event.target.value as FormState["category"];
-              setForm((current) => ({ ...current, category, property_type: propertyTypesFor(category)[0] ?? "", bhk: "" }));
+              setForm((current) => ({
+                ...current,
+                category,
+                property_type: propertyTypesFor(category)[0] ?? "",
+                bhk: "",
+              }));
             }}
           >
             <option value="residential">Residential</option>
@@ -385,25 +419,42 @@ export function SellerPropertyForm({
             onChange={set("expected_price")}
           />
         </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-area">Carpet area (sq ft)</Label>
-          <Input
-            id="seller-area"
-            type="number"
-            min={0}
-            value={form.carpet_area}
-            onChange={set("carpet_area")}
-          />
-        </div>
+        {form.category !== "plot" && (
+          <div className="space-y-1.5">
+            <Label htmlFor="seller-area">Carpet area (sq ft)</Label>
+            <Input
+              id="seller-area"
+              type="number"
+              min={0}
+              value={form.carpet_area}
+              onChange={set("carpet_area")}
+            />
+          </div>
+        )}
+        <ListingTerms
+          category={form.category}
+          purpose={form.purpose}
+          value={terms}
+          onChange={setTerms}
+        />
         <div className="space-y-1.5">
           <Label htmlFor="seller-bhk">{detailCopy.label}</Label>
           {form.category === "residential" ? (
             <select id="seller-bhk" className={selectClass} value={form.bhk} onChange={set("bhk")}>
               <option value="">Select configuration</option>
-              {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map((option) => <option key={option}>{option}</option>)}
+              {BHK_OPTIONS.filter(
+                (option) => option !== "Not applicable" && option !== "5+ BHK",
+              ).map((option) => (
+                <option key={option}>{option}</option>
+              ))}
             </select>
           ) : (
-            <Input id="seller-bhk" value={form.bhk} onChange={set("bhk")} placeholder={detailCopy.placeholder} />
+            <Input
+              id="seller-bhk"
+              value={form.bhk}
+              onChange={set("bhk")}
+              placeholder={detailCopy.placeholder}
+            />
           )}
         </div>
         <div className="space-y-1.5 md:col-span-2">
@@ -423,7 +474,9 @@ export function SellerPropertyForm({
         </div>
         <div className="space-y-2 md:col-span-2">
           <Label>Amenities</Label>
-          <p className="text-xs text-muted-foreground">Select the facilities and features available at the property.</p>
+          <p className="text-xs text-muted-foreground">
+            Select the facilities and features available at the property.
+          </p>
           <AmenitySelector value={amenities} onChange={setAmenities} />
         </div>
         <div className="space-y-2 md:col-span-2">
@@ -448,7 +501,7 @@ export function SellerPropertyForm({
                 id: path,
                 name: `Uploaded photo ${index + 1}`,
                 src: existingPhotoUrls[path] ?? "",
-                category: photoCategories[path] ?? "Other" as PhotoCategory,
+                category: photoCategories[path] ?? ("Other" as PhotoCategory),
               })),
               ...files.map((photo) => ({
                 id: photo.id,
@@ -458,11 +511,16 @@ export function SellerPropertyForm({
               })),
             ]}
             onCategoryChange={(id, category) => {
-              if (existingPhotoPaths.includes(id)) setPhotoCategories((current) => ({ ...current, [id]: category }));
-              else setFiles((current) => current.map((photo) => photo.id === id ? { ...photo, category } : photo));
+              if (existingPhotoPaths.includes(id))
+                setPhotoCategories((current) => ({ ...current, [id]: category }));
+              else
+                setFiles((current) =>
+                  current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
+                );
             }}
             onRemove={(id) => {
-              if (existingPhotoPaths.includes(id)) setExistingPhotoPaths((current) => current.filter((path) => path !== id));
+              if (existingPhotoPaths.includes(id))
+                setExistingPhotoPaths((current) => current.filter((path) => path !== id));
               else setFiles((current) => current.filter((photo) => photo.id !== id));
             }}
           />

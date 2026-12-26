@@ -20,7 +20,7 @@ function publicClient() {
 }
 
 const PUBLIC_COLS =
-  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
+  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, listing_terms, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
 
 export type PublicProperty = {
   id: string;
@@ -49,6 +49,7 @@ export type PublicProperty = {
   furnishing: string | null;
   price: number;
   price_negotiable: boolean;
+  listing_terms: Json;
   maintenance: number | null;
   deposit: number | null;
   amenities: string[];
@@ -89,6 +90,7 @@ async function withSignedPhotos(
 }
 
 const filterSchema = z.object({
+  ids: z.array(z.string().uuid()).max(100).optional(),
   q: z.string().max(100).optional(),
   purpose: z.enum(["sell", "rent", "lease"]).optional(),
   categories: z
@@ -115,6 +117,7 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     const page = f.page ?? 1;
     const size = f.pageSize ?? 12;
     let q = sb.from("properties").select(PUBLIC_COLS, { count: "exact" }).eq("status", "published");
+    if (f.ids) q = q.in("id", f.ids);
     if (f.q) {
       const s = f.q.replace(/[%,()]/g, " ").trim();
       if (s)

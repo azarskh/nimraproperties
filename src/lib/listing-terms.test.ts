@@ -1,0 +1,54 @@
+import { expect, it } from "vitest";
+import { readTerms, termsPayload } from "./listing-terms";
+import { formatPrice } from "./format";
+import { guestIds, key } from "./guest-saves";
+
+it("keeps private data out of public terms across submission, approval and editing", () => {
+  const original = {
+    listing_terms: {
+      plot_area: 2.5,
+      plot_unit: "Guntha",
+      lease_frequency: "Quarterly",
+      maintenance_included: true,
+      maintenance_frequency: "Yearly",
+      lock_months: 3,
+      agreement_months: 24,
+    },
+    maintenance: 500,
+    deposit: 7000,
+    price_negotiable: true,
+    private_pricing: { minimum: 9876, notes: "seller only" },
+    visit_availability: {
+      days: { Monday: ["09:00", "16:30"] },
+      dates: ["2027-07-02"],
+      instructions: "private instructions",
+      duration: "40",
+    },
+  };
+  const draft = termsPayload(readTerms(original), "plot", "lease");
+  expect(draft).toMatchObject(original);
+  expect(termsPayload(readTerms(draft), "plot", "lease")).toEqual(draft);
+  expect(JSON.stringify(draft.listing_terms)).not.toMatch(/seller only|private instructions|9876/);
+  expect(formatPrice(12000, "lease", draft.listing_terms)).toBe("₹12,000/quarter");
+});
+it("drops inapplicable terms when changing category and purpose", () => {
+  const t = readTerms({
+    deposit: 9000,
+    builtup_area: 1020,
+    listing_terms: { lease_frequency: "Upfront", plot_area: 80, agreement_months: 20 },
+  });
+  expect(termsPayload(t, "plot", "rent").builtup_area).toBeNull();
+  expect(termsPayload(t, "commercial", "sell")).toMatchObject({
+    builtup_area: 1020,
+    deposit: null,
+    listing_terms: { plot_area: null, lease_frequency: null, agreement_months: null },
+  });
+});
+it("reads guest favourites across reloads, ignoring duplicates and malformed storage", () => {
+  const id = crypto.randomUUID();
+  localStorage.setItem(key, JSON.stringify([id, id, 42, "invalid"]));
+  expect(guestIds()).toEqual([id]);
+  localStorage.setItem(key, "invalid");
+  expect(guestIds()).toEqual([]);
+  localStorage.removeItem(key);
+});

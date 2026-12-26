@@ -1,3 +1,5 @@
+import { readTerms, termsPayload } from "@/lib/listing-terms";
+import { TermsSummary } from "@/components/property/ListingTerms";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, Eye, LoaderCircle, X } from "lucide-react";
@@ -36,6 +38,7 @@ function ApplicationDetail() {
   const [removedPhotoPaths, setRemovedPhotoPaths] = useState<string[]>([]);
   const [note, setNote] = useState("");
   const [loading, setLoading] = useState(true);
+  const [negotiated, setNegotiated] = useState("");
   const [busy, setBusy] = useState(false);
 
   const load = useCallback(async () => {
@@ -145,6 +148,8 @@ function ApplicationDetail() {
             : Number(details.carpet_area),
         bhk: details.bhk ?? null,
         price: application.expected_price ?? 0,
+        negotiated_price: negotiated ? Number(negotiated) : null,
+        ...termsPayload(readTerms(details), application.category, application.purpose),
         photos: application.photo_paths ?? [],
         photo_metadata: parsePhotoMetadata(
           details["photo_metadata"],
@@ -299,6 +304,7 @@ function ApplicationDetail() {
               ))}
             </dl>
           </div>
+          <TermsSummary data={details} />
           {submittedAmenities.length > 0 && (
             <div className="rounded-xl border bg-card p-5">
               <h2 className="mb-3 text-lg font-semibold text-primary">Submitted amenities</h2>
@@ -420,10 +426,25 @@ function ApplicationDetail() {
               </>
             )}
             {application.status === "ready_to_publish" && (
-              <Button disabled={busy} onClick={() => void createDraft()}>
-                {busy && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Create property
-                draft
-              </Button>
+              <>
+                <label className="text-sm font-medium">
+                  Negotiated price (₹) · Admin only
+                  <input
+                    className="mt-1 w-full rounded-md border bg-card p-2"
+                    type="number"
+                    min="0"
+                    value={negotiated}
+                    onChange={(e) => setNegotiated(e.target.value)}
+                  />
+                </label>
+                <Button
+                  disabled={busy || Number(negotiated) < 0}
+                  onClick={() => void createDraft()}
+                >
+                  {busy && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Create property
+                  draft
+                </Button>
+              </>
             )}
             {application.status === "converted" && application.property_id && (
               <Button asChild variant="outline">

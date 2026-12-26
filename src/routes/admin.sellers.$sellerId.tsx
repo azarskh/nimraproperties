@@ -1,22 +1,10 @@
-import { PasswordInput } from "@/components/auth/PasswordInput";
+import { CustomerReset } from "@/components/admin/CustomerReset";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
-import { ArrowLeft, Copy, KeyRound, LoaderCircle } from "lucide-react";
+import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
-import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
 import { Badge } from "@/components/ui/badge";
-import { Button } from "@/components/ui/button";
-import { setSellerTemporaryPassword } from "@/lib/seller.functions";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin/sellers/$sellerId")({
@@ -52,24 +40,12 @@ type Property = {
   status: string;
   interest_count: number;
 };
-function tempPassword() {
-  const alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
-  return Array.from(
-    crypto.getRandomValues(new Uint8Array(20)),
-    (byte) => alphabet[byte % alphabet.length],
-  ).join("");
-}
-
 function SellerDetail() {
   const { sellerId } = Route.useParams();
   const [seller, setSeller] = useState<Seller | null>(null);
   const [apps, setApps] = useState<App[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
-  const [busy, setBusy] = useState(false);
-  const [confirmReset, setConfirmReset] = useState(false);
-  const [issuedPassword, setIssuedPassword] = useState("");
-
   const load = useCallback(async () => {
     const [s, a, p] = await Promise.all([
       supabase.rpc("admin_seller_contacts"),
@@ -92,32 +68,6 @@ function SellerDetail() {
   useEffect(() => {
     void load();
   }, [load]);
-
-  async function resetPassword() {
-    if (!seller?.auth_user_id) return;
-    const password = tempPassword();
-    setBusy(true);
-    try {
-      await setSellerTemporaryPassword({ data: { userId: seller.auth_user_id, password } });
-      setIssuedPassword(password);
-      toast.success("Temporary password set. Share it with the seller privately.");
-      await load();
-    } catch {
-      toast.error(
-        "Could not set the password. Confirm the server-only Supabase admin key is configured for this deployment.",
-      );
-    } finally {
-      setBusy(false);
-    }
-  }
-  async function copyPassword() {
-    try {
-      await navigator.clipboard.writeText(issuedPassword);
-      toast.success("Copied to clipboard.");
-    } catch {
-      toast.error("Clipboard access is unavailable. Select and copy the password manually.");
-    }
-  }
 
   if (loading)
     return (
@@ -261,53 +211,7 @@ function SellerDetail() {
           </div>
         </section>
         {seller.auth_user_id ? (
-          <aside className="h-fit rounded-xl border bg-card p-5">
-            <h2 className="text-lg font-semibold text-primary">Account recovery</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Only use this after the seller requests sign-in help. The current password will be
-              replaced.
-            </p>
-            <Button
-              className="mt-4 w-full"
-              variant="outline"
-              disabled={busy}
-              onClick={() => setConfirmReset(true)}
-            >
-              {busy ? (
-                <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />
-              ) : (
-                <KeyRound className="mr-2 h-4 w-4" />
-              )}
-              Generate temporary password
-            </Button>
-            {issuedPassword && (
-              <div className="mt-4 rounded-lg bg-secondary p-3">
-                <p className="text-xs font-medium">Share privately with seller</p>
-                <div className="mt-2 flex items-center gap-2">
-                  <PasswordInput
-                    label="temporary password"
-                    aria-label="Temporary password"
-                    autoComplete="off"
-                    readOnly
-                    value={issuedPassword}
-                  />
-                  <Button
-                    variant="outline"
-                    size="icon"
-                    aria-label="Copy temporary password"
-                    onClick={() => void copyPassword()}
-                  >
-                    <Copy className="h-4 w-4" />
-                  </Button>
-                </div>
-              </div>
-            )}
-            {seller.must_change_password && (
-              <p className="mt-3 text-xs font-medium text-gold">
-                Password change required at next sign in.
-              </p>
-            )}
-          </aside>
+          <CustomerReset id={seller.auth_user_id} email={seller.email ?? seller.full_name} />
         ) : (
           <aside className="h-fit rounded-xl border bg-secondary/40 p-5">
             <h2 className="text-lg font-semibold text-primary">Seller portal access</h2>
@@ -318,30 +222,6 @@ function SellerDetail() {
           </aside>
         )}
       </div>
-      {seller.auth_user_id && (
-        <AlertDialog open={confirmReset} onOpenChange={setConfirmReset}>
-          <AlertDialogContent>
-            <AlertDialogHeader>
-              <AlertDialogTitle>Generate a temporary password?</AlertDialogTitle>
-              <AlertDialogDescription>
-                This immediately replaces the current password for {seller.email || "this account"}.
-                Only continue if the seller requested help; share the new password privately.
-              </AlertDialogDescription>
-            </AlertDialogHeader>
-            <AlertDialogFooter>
-              <AlertDialogCancel>Cancel</AlertDialogCancel>
-              <AlertDialogAction
-                onClick={() => {
-                  setConfirmReset(false);
-                  void resetPassword();
-                }}
-              >
-                Generate password
-              </AlertDialogAction>
-            </AlertDialogFooter>
-          </AlertDialogContent>
-        </AlertDialog>
-      )}
     </AdminShell>
   );
 }

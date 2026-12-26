@@ -25,6 +25,7 @@ import { supabase } from "@/integrations/supabase/client";
 const NAV = [
   { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Applications", to: "/admin/applications", icon: ClipboardCheck },
+  { label: "Buyers", to: "/admin/buyers", icon: Users },
   { label: "Sellers", to: "/admin/sellers", icon: Users },
   { label: "Properties", to: "/admin/properties", icon: Building2 },
   { label: "Add property", to: "/admin/properties/new", icon: Plus },
@@ -147,4 +148,3 @@ export function AdminShell({ children }: { children: ReactNode }) {
     </div>
   );
 }
-

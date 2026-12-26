@@ -1,3 +1,4 @@
+import { SavedProvider } from "@/components/public/Saved";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
   Outlet,
@@ -130,9 +131,10 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
-      <Outlet />
+      <SavedProvider>
+        <Outlet />
+      </SavedProvider>
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );
 }
-

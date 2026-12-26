@@ -13,12 +13,16 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ListPropertyRouteImport } from './routes/list-property'
+import { Route as SavedRouteImport } from './routes/saved'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
+import { Route as AdminBuyersRouteImport } from './routes/admin.buyers'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminPropertiesRouteImport } from './routes/admin.properties'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
+import { Route as BuyerDashboardRouteImport } from './routes/buyer.dashboard'
+import { Route as BuyerLoginRouteImport } from './routes/buyer.login'
 import { Route as PropertiesIndexRouteImport } from './routes/properties.index'
 import { Route as PropertiesSlugRouteImport } from './routes/properties.$slug'
 import { Route as SellerDashboardRouteImport } from './routes/seller.dashboard'
@@ -51,9 +55,19 @@ const ListPropertyRoute = ListPropertyRouteImport.update({
   path: '/list-property',
   getParentRoute: () => rootRouteImport,
 } as any)
+const SavedRoute = SavedRouteImport.update({
+  id: '/saved',
+  path: '/saved',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminApplicationsRoute = AdminApplicationsRouteImport.update({
   id: '/admin/applications',
   path: '/admin/applications',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminBuyersRoute = AdminBuyersRouteImport.update({
+  id: '/admin/buyers',
+  path: '/admin/buyers',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminDashboardRoute = AdminDashboardRouteImport.update({
@@ -79,6 +93,16 @@ const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
 const AdminSellersRoute = AdminSellersRouteImport.update({
   id: '/admin/sellers',
   path: '/admin/sellers',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyerDashboardRoute = BuyerDashboardRouteImport.update({
+  id: '/buyer/dashboard',
+  path: '/buyer/dashboard',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const BuyerLoginRoute = BuyerLoginRouteImport.update({
+  id: '/buyer/login',
+  path: '/buyer/login',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PropertiesIndexRoute = PropertiesIndexRouteImport.update({
@@ -144,12 +168,16 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/list-property': typeof ListPropertyRoute
+  '/saved': typeof SavedRoute
   '/admin/applications': typeof AdminApplicationsRouteWithChildren
+  '/admin/buyers': typeof AdminBuyersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/properties': typeof AdminPropertiesRouteWithChildren
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sellers': typeof AdminSellersRouteWithChildren
+  '/buyer/dashboard': typeof BuyerDashboardRoute
+  '/buyer/login': typeof BuyerLoginRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/seller/dashboard': typeof SellerDashboardRoute
   '/seller/login': typeof SellerLoginRoute
@@ -167,9 +195,13 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/list-property': typeof ListPropertyRoute
+  '/saved': typeof SavedRoute
+  '/admin/buyers': typeof AdminBuyersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/reset-password': typeof AdminResetPasswordRoute
+  '/buyer/dashboard': typeof BuyerDashboardRoute
+  '/buyer/login': typeof BuyerLoginRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/seller/dashboard': typeof SellerDashboardRoute
   '/seller/login': typeof SellerLoginRoute
@@ -188,12 +220,16 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/list-property': typeof ListPropertyRoute
+  '/saved': typeof SavedRoute
   '/admin/applications': typeof AdminApplicationsRouteWithChildren
+  '/admin/buyers': typeof AdminBuyersRoute
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/properties': typeof AdminPropertiesRouteWithChildren
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sellers': typeof AdminSellersRouteWithChildren
+  '/buyer/dashboard': typeof BuyerDashboardRoute
+  '/buyer/login': typeof BuyerLoginRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/seller/dashboard': typeof SellerDashboardRoute
   '/seller/login': typeof SellerLoginRoute
@@ -213,12 +249,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/list-property'
+    | '/saved'
     | '/admin/applications'
+    | '/admin/buyers'
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/properties'
     | '/admin/reset-password'
     | '/admin/sellers'
+    | '/buyer/dashboard'
+    | '/buyer/login'
     | '/properties/$slug'
     | '/seller/dashboard'
     | '/seller/login'
@@ -236,9 +276,13 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/list-property'
+    | '/saved'
+    | '/admin/buyers'
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/reset-password'
+    | '/buyer/dashboard'
+    | '/buyer/login'
     | '/properties/$slug'
     | '/seller/dashboard'
     | '/seller/login'
@@ -256,12 +300,16 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/list-property'
+    | '/saved'
     | '/admin/applications'
+    | '/admin/buyers'
     | '/admin/dashboard'
     | '/admin/login'
     | '/admin/properties'
     | '/admin/reset-password'
     | '/admin/sellers'
+    | '/buyer/dashboard'
+    | '/buyer/login'
     | '/properties/$slug'
     | '/seller/dashboard'
     | '/seller/login'
@@ -280,12 +328,16 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
   ListPropertyRoute: typeof ListPropertyRoute
+  SavedRoute: typeof SavedRoute
   AdminApplicationsRoute: typeof AdminApplicationsRouteWithChildren
+  AdminBuyersRoute: typeof AdminBuyersRoute
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminPropertiesRoute: typeof AdminPropertiesRouteWithChildren
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSellersRoute: typeof AdminSellersRouteWithChildren
+  BuyerDashboardRoute: typeof BuyerDashboardRoute
+  BuyerLoginRoute: typeof BuyerLoginRoute
   PropertiesSlugRoute: typeof PropertiesSlugRoute
   SellerDashboardRoute: typeof SellerDashboardRoute
   SellerLoginRoute: typeof SellerLoginRoute
@@ -322,11 +374,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ListPropertyRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/saved': {
+      id: '/saved'
+      path: '/saved'
+      fullPath: '/saved'
+      preLoaderRoute: typeof SavedRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/applications': {
       id: '/admin/applications'
       path: '/admin/applications'
       fullPath: '/admin/applications'
       preLoaderRoute: typeof AdminApplicationsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/buyers': {
+      id: '/admin/buyers'
+      path: '/admin/buyers'
+      fullPath: '/admin/buyers'
+      preLoaderRoute: typeof AdminBuyersRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/dashboard': {
@@ -362,6 +428,20 @@ declare module '@tanstack/react-router' {
       path: '/admin/sellers'
       fullPath: '/admin/sellers'
       preLoaderRoute: typeof AdminSellersRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buyer/dashboard': {
+      id: '/buyer/dashboard'
+      path: '/buyer/dashboard'
+      fullPath: '/buyer/dashboard'
+      preLoaderRoute: typeof BuyerDashboardRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/buyer/login': {
+      id: '/buyer/login'
+      path: '/buyer/login'
+      fullPath: '/buyer/login'
+      preLoaderRoute: typeof BuyerLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/properties/': {
@@ -492,12 +572,16 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
   ListPropertyRoute: ListPropertyRoute,
+  SavedRoute: SavedRoute,
   AdminApplicationsRoute: AdminApplicationsRouteWithChildren,
+  AdminBuyersRoute: AdminBuyersRoute,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminPropertiesRoute: AdminPropertiesRouteWithChildren,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSellersRoute: AdminSellersRouteWithChildren,
+  BuyerDashboardRoute: BuyerDashboardRoute,
+  BuyerLoginRoute: BuyerLoginRoute,
   PropertiesSlugRoute: PropertiesSlugRoute,
   SellerDashboardRoute: SellerDashboardRoute,
   SellerLoginRoute: SellerLoginRoute,

@@ -80,8 +80,35 @@ export type Database = {
         };
         Relationships: [];
       };
+      buyer_profiles: {
+        Row: {
+          user_id: string;
+          email: string;
+          full_name: string;
+          phone: string;
+          must_change_password: boolean;
+          created_at: string;
+        };
+        Insert: never;
+        Update: { full_name?: string; phone?: string };
+        Relationships: [];
+      };
+      buyer_favourites: {
+        Row: { buyer_id: string; property_id: string; created_at: string };
+        Insert: { buyer_id: string; property_id: string };
+        Update: never;
+        Relationships: [];
+      };
+      password_resets: {
+        Row: { id: string; target: string; verified_by: string; state: string };
+        Insert: { target: string; verified_by: string };
+        Update: { state: string };
+        Relationships: [];
+      };
       enquiries: {
         Row: {
+          buyer_id: string | null;
+          property_ref: string | null;
           created_at: string;
           email: string | null;
           id: string;
@@ -361,6 +388,9 @@ export type Database = {
           negotiated_price: number | null;
           deleted_at: string | null;
           price_negotiable: boolean;
+          listing_terms: Json;
+          private_pricing: Json;
+          visit_availability: Json;
           project_name: string | null;
           property_age: string | null;
           property_type: string;
@@ -411,6 +441,9 @@ export type Database = {
           negotiated_price?: number | null;
           deleted_at?: string | null;
           price_negotiable?: boolean;
+          listing_terms?: Json;
+          private_pricing?: Json;
+          visit_availability?: Json;
           project_name?: string | null;
           property_age?: string | null;
           property_type: string;
@@ -461,6 +494,9 @@ export type Database = {
           negotiated_price?: number | null;
           deleted_at?: string | null;
           price_negotiable?: boolean;
+          listing_terms?: Json;
+          private_pricing?: Json;
+          visit_availability?: Json;
           project_name?: string | null;
           property_age?: string | null;
           property_type?: string;
@@ -775,6 +811,24 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      my_listings: { Args: never; Returns: Json };
+      my_enquiries: {
+        Args: never;
+        Returns: {
+          id: string;
+          property_ref: string | null;
+          title: string | null;
+          kind: string;
+          status: string;
+          message: string | null;
+          created_at: string;
+        }[];
+      };
+      customer_kind: { Args: never; Returns: string };
+      save_availability: {
+        Args: { pid: string; slots: Json; version: string };
+        Returns: undefined;
+      };
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"];
