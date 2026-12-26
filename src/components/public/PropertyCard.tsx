@@ -1,6 +1,6 @@
 import { SaveHeart } from "./Saved";
 import { Link } from "@tanstack/react-router";
-import { BedDouble, Building2, Heart, ImageOff, MapPin, Ruler } from "lucide-react";
+import { BedDouble, Building2, ImageOff, MapPin, Ruler } from "lucide-react";
 import type { PublicProperty } from "@/lib/public.functions";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -59,22 +59,28 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
             {p.locality ? ", " : ""}
             {p.city}
           </div>
-          <div className="mt-1 flex items-center gap-4 text-xs text-muted-foreground">
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
             {p.bhk && p.bhk !== "Not applicable" && (
               <span className="flex items-center gap-1">
                 <CategoryDetailIcon className="h-3.5 w-3.5" />
                 {p.bhk}
               </span>
             )}
-            {p.carpet_area ? (
-              <span className="flex items-center gap-1">
-                <Ruler className="h-3.5 w-3.5" />
-                {Number(p.carpet_area).toLocaleString("en-IN")} sq.ft.
-              </span>
-            ) : null}
+            {p.category !== "plot" &&
+              [
+                ["Carpet", p.carpet_area],
+                ["Built-up", p.builtup_area],
+              ].map(([label, n]) =>
+                n != null ? (
+                  <span key={label} className="flex items-center gap-1">
+                    <Ruler className="h-3.5 w-3.5" />
+                    {label} {Number(n).toLocaleString("en-IN")} sq.ft.
+                  </span>
+                ) : null,
+              )}
           </div>
           <div className="mt-2 flex items-center gap-1.5 text-xs text-foreground">
-            <Heart className="h-4 w-4 text-destructive" /> {p.interest_count} people interested
+            {p.interest_count} {p.interest_count === 1 ? "person" : "people"} interested
           </div>
         </div>
       </Link>

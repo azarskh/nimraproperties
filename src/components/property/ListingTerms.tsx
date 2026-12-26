@@ -6,6 +6,23 @@ import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import { toast } from "sonner";
 
+export function BuiltArea({ value, onChange }: { value: Terms; onChange: (v: Terms) => void }) {
+  return (
+    <label className="grid gap-1.5 text-sm font-medium">
+      Built-up area (sq ft)
+      <Input
+        type="number"
+        name="builtup_area"
+        step="any"
+        min={0}
+        value={value.values["builtup_area"] || ""}
+        onChange={(e) =>
+          onChange({ ...value, values: { ...value.values, builtup_area: e.target.value } })
+        }
+      />
+    </label>
+  );
+}
 export function ListingTerms({
   value,
   onChange,
@@ -42,13 +59,11 @@ export function ListingTerms({
   return (
     <section className="col-span-full space-y-4">
       <div className="grid gap-4 sm:grid-cols-2">
-        {category === "plot" ? (
+        {category === "plot" && (
           <>
             {field("plot_area", "Plot area")}
             {field("plot_unit", "Plot unit", ["sq. ft.", "sq. m.", "Guntha", "Acre"])}
           </>
-        ) : (
-          field("builtup_area", "Built-up area (sq ft)")
         )}
         {field("negotiable", "Price negotiable?", ["No", "Yes"])}
         {field("maintenance", "Maintenance (₹)")}

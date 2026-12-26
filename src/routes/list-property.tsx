@@ -1,5 +1,5 @@
-import { readTerms, termsPayload } from "@/lib/listing-terms";
-import { ListingTerms } from "@/components/property/ListingTerms";
+import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
+import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { phoneField, sellerAccess, authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -325,6 +325,7 @@ function ListProperty() {
           <Label htmlFor="area">Carpet area (sq ft)</Label>
           <Input
             id="area"
+            step="any"
             type="number"
             min={0}
             value={f.carpet_area}
@@ -332,6 +333,7 @@ function ListProperty() {
           />
         </div>
       )}
+      {f.category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
       <ListingTerms category={f.category} purpose={f.purpose} value={terms} onChange={setTerms} />
       <div className="space-y-1.5">
         <Label htmlFor="bedrooms">{detailField.label}</Label>
@@ -473,6 +475,8 @@ function ListProperty() {
                 : (e) => {
                     e.preventDefault();
                     const result = schema.safeParse(f);
+                    const invalid = areaError(terms, f.category, f.carpet_area);
+                    if (invalid) return void toast.error(invalid);
                     if (!result.success) {
                       toast.error(result.error.issues[0]?.message ?? "Check your details.");
                       return;

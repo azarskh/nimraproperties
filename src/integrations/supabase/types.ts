@@ -811,6 +811,22 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      save_revision: {
+        Args: {
+          pid: string;
+          expected: string | null;
+          listed_at: string;
+          proposed: Json;
+          submit_review: boolean;
+          restart: boolean;
+        };
+        Returns: undefined;
+      };
+      pending_revisions: { Args: never; Returns: Json };
+      review_revision: {
+        Args: { pid: string; expected: string; decision: string; note: string };
+        Returns: undefined;
+      };
       my_listings: { Args: never; Returns: Json };
       my_enquiries: {
         Args: never;

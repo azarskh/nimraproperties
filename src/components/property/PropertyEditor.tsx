@@ -1,5 +1,5 @@
-import { readTerms, termsPayload } from "@/lib/listing-terms";
-import { ListingTerms } from "@/components/property/ListingTerms";
+import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
+import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { useState, useEffect } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
@@ -74,6 +74,8 @@ export function PropertyEditor({
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const number = (key: string) => (value(key) ? Number(value(key)) : null);
+    const invalid = areaError(terms, category, number("carpet"));
+    if (invalid) return void toast.error(invalid);
     if (!value("title") || !value("locality") || !value("city"))
       return void toast.error("Enter a title, locality and city.");
     const uploaded: string[] = [],
@@ -251,6 +253,7 @@ export function PropertyEditor({
               />
             </label>
           ))}
+        {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
         <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
         <label>
           City

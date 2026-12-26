@@ -9,7 +9,6 @@ import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
-  Heart,
   ImageOff,
   MapPin,
   MessageSquare,
@@ -214,21 +213,19 @@ function PropertyDetail() {
         <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
           <div className="min-w-0">
             <div className="flex flex-wrap items-start gap-4">
-              <div className="mr-auto">
-                <h1 className="text-2xl font-semibold text-primary md:text-3xl">{prop.title}</h1>
-                <SaveHeart id={prop.id} />
+              <div className="mr-auto min-w-0">
+                <div className="flex items-start gap-3 [&>button]:shrink-0">
+                  <h1 className="text-2xl font-semibold text-primary md:text-3xl">{prop.title}</h1>
+                  <SaveHeart id={prop.id} />
+                </div>
                 <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
                   <MapPin className="h-4 w-4" />
                   {prop.locality}, {prop.city}
                 </p>
               </div>
-              <div className="text-center">
-                <div className="flex items-center gap-1 text-lg font-semibold">
-                  <Heart className="h-5 w-5 text-destructive" />
-                  {prop.interest_count}
-                </div>
-                <div className="text-xs text-muted-foreground">people interested</div>
-              </div>
+              <span className="self-center text-sm text-muted-foreground">
+                {prop.interest_count} {prop.interest_count === 1 ? "person" : "people"} interested
+              </span>{" "}
               <Button variant="outline" onClick={share}>
                 <Share2 className="h-4 w-4" /> Share
               </Button>
@@ -246,12 +243,19 @@ function PropertyDetail() {
                   {prop.bhk}
                 </span>
               )}
-              {prop.carpet_area && (
-                <span className="flex items-center gap-1.5">
-                  <Ruler className="h-4 w-4 text-muted-foreground" />
-                  {prop.carpet_area} sq.ft.
-                </span>
-              )}
+              {prop.category !== "plot" &&
+                [
+                  ["Carpet", prop.carpet_area],
+                  ["Built-up", prop.builtup_area],
+                ].map(
+                  ([label, n]) =>
+                    n != null && (
+                      <span key={label} className="flex items-center gap-1.5">
+                        <Ruler className="h-4 w-4 text-muted-foreground" />
+                        {label} {n} sq.ft.
+                      </span>
+                    ),
+                )}
               <span className="flex items-center gap-1.5">
                 <Building2 className="h-4 w-4 text-muted-foreground" />
                 {prop.property_type}

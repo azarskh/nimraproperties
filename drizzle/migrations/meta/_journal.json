@@ -64,6 +64,13 @@
       "when": 1797206400004,
       "tag": "0008_listing_terms_buyers",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797206400005,
+      "tag": "0009_listing_revisions",
+      "breakpoints": true
     }
   ]
 }

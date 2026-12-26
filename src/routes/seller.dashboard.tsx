@@ -19,7 +19,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
-import { SellerPropertyForm } from "@/components/seller/SellerPropertyForm";
+import { SellerPropertyForm, type ApplicationInput } from "@/components/seller/SellerPropertyForm";
 import {
   Dialog,
   DialogContent,
@@ -43,9 +43,19 @@ export const Route = createFileRoute("/seller/dashboard")({
   component: SellerDashboard,
 });
 
-type Application = Tables<"seller_applications">;
+type Application = ApplicationInput;
 type Property = Pick<
   Tables<"properties">,
+  | "ref_code"
+  | "amenities"
+  | "photo_metadata"
+  | "builtup_area"
+  | "listing_terms"
+  | "private_pricing"
+  | "visit_availability"
+  | "maintenance"
+  | "price_negotiable"
+  | "deposit"
   | "updated_at"
   | "id"
   | "title"
@@ -64,8 +74,15 @@ type Property = Pick<
   | "bhk"
   | "carpet_area"
   | "address"
->;
-
+> & {
+  revision?: {
+    version: string;
+    status: string;
+    remarks: string;
+    proposal: Property | null;
+    stale: boolean;
+  };
+};
 function statusLabel(app: Application, property?: Property) {
   if (app.status === "rejected") return "Not approved";
   if (app.status === "changes_requested") return "Changes requested";
@@ -103,6 +120,7 @@ function SellerDashboard() {
   const [password1, setPassword1] = useState("");
   const [password2, setPassword2] = useState("");
   const [showAddProperty, setShowAddProperty] = useState(false);
+  const [editingLive, editLive] = useState<Property | null>(null);
   const [editingApplication, setEditingApplication] = useState<Application | null>(null);
   const [profileOpen, setProfileOpen] = useState(false);
   const [editingProfile, setEditingProfile] = useState(false);
@@ -301,6 +319,76 @@ function SellerDashboard() {
       </main>
     );
 
+  function listingInput(p: Property, proposal = false): Application {
+    const row = (proposal && !p.revision?.stale && p.revision?.proposal) || p;
+    return {
+      id: p.application_id ?? p.id,
+      ref_code: p.ref_code,
+      city: p.city,
+      status: p.status,
+      title: row.title,
+      category: row.category,
+      purpose: row.purpose,
+      property_type: row.property_type,
+      locality: row.locality,
+      expected_price: row.price,
+      photo_paths: row.photos,
+      owner_name: profile!.full_name,
+      owner_phone: profile!.phone,
+      admin_notes: p.revision?.remarks || null,
+      details: {
+        description: row.description,
+        address: row.address,
+        bhk: row.bhk,
+        carpet_area: row.carpet_area,
+        builtup_area: row.builtup_area,
+        amenities: row.amenities,
+        photo_metadata: row.photo_metadata,
+        listing_terms: row.listing_terms,
+        private_pricing: row.private_pricing,
+        visit_availability: row.visit_availability,
+        maintenance: row.maintenance,
+        deposit: row.deposit,
+        price_negotiable: row.price_negotiable,
+      },
+    };
+  }
+  function actions(p?: Property) {
+    if (!p || p.status !== "published") return null;
+    const r = p.revision;
+    return (
+      <div className="mt-4 space-y-2 text-sm">
+        {r && (
+          <p className="rounded-md bg-secondary p-3">
+            <strong className="capitalize">Update · {r.status.replaceAll("_", " ")}</strong>
+            {r.remarks && <span className="block break-words">Team note: {r.remarks}</span>}
+            {r.stale && (
+              <span className="block">
+                The live listing changed. A new edit starts from the latest version.
+              </span>
+            )}
+          </p>
+        )}
+        {r?.status !== "pending_review" && (
+          <Button
+            size="sm"
+            onClick={() => {
+              setSelectedApplication(null);
+              editLive(p);
+              setEditingApplication(listingInput(p, true));
+              window.scrollTo(0, 0);
+            }}
+          >
+            <Pencil className="mr-2 size-4" />
+            Edit Property
+          </Button>
+        )}
+      </div>
+    );
+  }
+  const selectedProperty = properties.find(
+    (p) => (p.application_id ?? p.id) === selectedApplication?.id,
+  );
   return (
     <main className="min-h-screen bg-background">
       <header className="border-b bg-card">
@@ -340,14 +428,26 @@ function SellerDashboard() {
       <div className="mx-auto max-w-6xl px-4 py-8">
         {showAddProperty || editingApplication ? (
           <SellerPropertyForm
+            {...(editingLive
+              ? {
+                  revision: {
+                    pid: editingLive.id,
+                    listed_at: editingLive.updated_at,
+                    expected: editingLive.revision?.version ?? null,
+                    restart: !!editingLive.revision?.stale,
+                  },
+                }
+              : {})}
             key={editingApplication?.id ?? "new-property"}
             {...(editingApplication ? { initialApplication: editingApplication } : {})}
             onCancel={() => {
               setShowAddProperty(false);
+              editLive(null);
               setEditingApplication(null);
             }}
             onSubmitted={() => {
               setShowAddProperty(false);
+              editLive(null);
               setEditingApplication(null);
               void load();
             }}
@@ -388,13 +488,10 @@ function SellerDashboard() {
               <div className="rounded-xl border bg-card p-5">
                 <p className="text-sm text-muted-foreground">Awaiting review</p>
                 <p className="mt-2 text-3xl font-semibold text-primary">
-                  {
-                    applications.filter((a) =>
-                      ["pending_review", "under_verification", "ready_to_publish"].includes(
-                        a.status,
-                      ),
-                    ).length
-                  }
+                  {applications.filter((a) =>
+                    ["pending_review", "under_verification", "ready_to_publish"].includes(a.status),
+                  ).length +
+                    properties.filter((p) => p.revision?.status === "pending_review").length}
                 </p>
               </div>
               <div className="rounded-xl border bg-card p-5">
@@ -435,7 +532,14 @@ function SellerDashboard() {
                     .map((p) => (
                       <article className="rounded-xl border bg-card p-5" key={p.id}>
                         <h3 className="font-semibold">{p.title}</h3>
-                        <TermsSummary data={p} />
+                        <p>{p.ref_code}</p>
+                        <Button
+                          variant="link"
+                          onClick={() => setSelectedApplication(listingInput(p))}
+                        >
+                          View details
+                        </Button>
+                        {actions(p)}
                         <SellerAvailability key={p.updated_at} property={p} refresh={load} />
                       </article>
                     ))}
@@ -446,11 +550,13 @@ function SellerDashboard() {
                         <div className="flex items-start justify-between gap-3">
                           <div>
                             <p className="text-xs text-muted-foreground">
-                              {app.ref_code ?? "Property submission"}
+                              {property?.ref_code ?? app.ref_code ?? "Property submission"}
                             </p>
-                            <h3 className="mt-1 font-semibold text-primary">{app.title}</h3>
+                            <h3 className="mt-1 font-semibold text-primary">
+                              {property?.title ?? app.title}
+                            </h3>
                             <p className="mt-1 text-sm text-muted-foreground">
-                              {app.locality}, {app.city}
+                              {property?.locality ?? app.locality}, {app.city}
                             </p>
                           </div>
                           <Badge
@@ -481,7 +587,9 @@ function SellerDashboard() {
                           </span>
                           <button
                             type="button"
-                            onClick={() => setSelectedApplication(app)}
+                            onClick={() =>
+                              setSelectedApplication(property ? listingInput(property) : app)
+                            }
                             className="flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
                           >
                             View details <ArrowRight className="h-4 w-4" />
@@ -509,6 +617,7 @@ function SellerDashboard() {
                             </Link>
                           )}
                         </div>
+                        {actions(property)}
                         {property && (
                           <SellerAvailability
                             property={property}
@@ -516,7 +625,7 @@ function SellerDashboard() {
                             refresh={load}
                           />
                         )}
-                        {app.admin_notes && (
+                        {!property && app.admin_notes && (
                           <p className="mt-3 rounded-md bg-secondary p-3 text-sm">
                             <strong>Team note:</strong> {app.admin_notes}
                           </p>
@@ -615,12 +724,10 @@ function SellerDashboard() {
                 <DialogTitle>{selectedApplication.title}</DialogTitle>
                 <DialogDescription>
                   {selectedApplication.ref_code ?? "Property submission"} ·{" "}
-                  {statusLabel(
-                    selectedApplication,
-                    propertyByApplication.get(selectedApplication.id),
-                  )}
+                  {statusLabel(selectedApplication, selectedProperty)}
                 </DialogDescription>
               </DialogHeader>
+              {actions(selectedProperty)}
               <SellerApplicationDetails application={selectedApplication} />
               <TermsSummary
                 data={
@@ -686,6 +793,7 @@ function SellerApplicationDetails({ application }: { application: Application })
     ["Bedrooms / configuration", details["bhk"]],
     ["Property address", details["address"]],
     ["Description", details["description"]],
+    ["Amenities", Array.isArray(details["amenities"]) ? details["amenities"].join(", ") : null],
   ];
   return (
     <div className="space-y-4">

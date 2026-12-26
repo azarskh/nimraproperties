@@ -1,5 +1,5 @@
-import { readTerms, termsPayload } from "@/lib/listing-terms";
-import { ListingTerms } from "@/components/property/ListingTerms";
+import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
+import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
@@ -26,7 +26,24 @@ import { AmenitySelector } from "@/components/property/AmenitySelector";
 import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 import type { Tables } from "@/integrations/supabase/types";
 
-type Application = Tables<"seller_applications">;
+export type ApplicationInput = Pick<
+  Tables<"seller_applications">,
+  | "id"
+  | "details"
+  | "title"
+  | "category"
+  | "purpose"
+  | "property_type"
+  | "locality"
+  | "expected_price"
+  | "owner_name"
+  | "owner_phone"
+  | "photo_paths"
+  | "admin_notes"
+  | "city"
+  | "ref_code"
+  | "status"
+>;
 
 const schema = z.object({
   title: z.string().trim().min(3, "Add a property title").max(120),
@@ -42,11 +59,12 @@ const schema = z.object({
   bhk: z.string().max(60).optional(),
   address: z.string().trim().max(300).optional(),
   description: z.string().trim().max(2000).optional(),
-  owner_name: z.string().trim().min(2, "Add your name").max(100),
+  owner_name: z.string().trim().min(2, "Add your name").max(100).optional(),
   owner_phone: z
     .string()
     .trim()
-    .regex(/^[0-9+\s()-]{10,18}$/, "Enter a valid phone number"),
+    .regex(/^[0-9+\s()-]{10,18}$/, "Enter a valid phone number")
+    .optional(),
 });
 
 type FormState = {
@@ -83,10 +101,12 @@ export function SellerPropertyForm({
   onCancel,
   onSubmitted,
   initialApplication,
+  revision,
 }: {
   onCancel: () => void;
   onSubmitted: () => void;
-  initialApplication?: Application;
+  initialApplication?: ApplicationInput;
+  revision?: { pid: string; expected: string | null; listed_at: string; restart: boolean };
 }) {
   const initialDetails =
     initialApplication?.details && typeof initialApplication.details === "object"
@@ -116,6 +136,28 @@ export function SellerPropertyForm({
       (path): path is string => typeof path === "string",
     ),
   );
+  const [order, sort] = useState<string[]>(existingPhotoPaths);
+  function move(id: string, offset: number) {
+    const next = [...order],
+      i = next.indexOf(id);
+    next.splice(i, 1);
+    next.splice(i + offset, 0, id);
+    sort(next);
+  }
+  function remove(id: string) {
+    setExistingPhotoPaths((prev) => prev.filter((p) => p !== id));
+    setFiles((prev) => prev.filter((p) => p.id !== id));
+    sort((prev) => prev.filter((p) => p !== id));
+  }
+  function replace(id: string, file: File) {
+    if (!file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)
+      return void toast.error("Use image files up to 10 MB each.");
+    const newId = crypto.randomUUID();
+    const category = photoCategories[id] ?? files.find((f) => f.id === id)?.category ?? "Other";
+    remove(id);
+    sort(order.map((p) => (p === id ? newId : p)));
+    setFiles((prev) => [...prev, { id: newId, file, category }]);
+  }
   const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
   const [existingPhotoUrls, setExistingPhotoUrls] = useState<Record<string, string>>({});
   const [amenities, setAmenities] = useState<string[]>(() =>
@@ -183,16 +225,24 @@ export function SellerPropertyForm({
       selected.some((file) => !file.type.startsWith("image/") || file.size > 10 * 1024 * 1024)
     )
       toast.error("Use image files up to 10 MB each.");
-    else
-      setFiles((current) => [
-        ...current,
-        ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const })),
-      ]);
+    else {
+      const added = selected.map((file) => ({
+        id: crypto.randomUUID(),
+        file,
+        category: "Other" as const,
+      }));
+      setFiles((current) => [...current, ...added]);
+      sort((prev) => [...prev, ...added.map((p) => p.id)]);
+    }
     event.target.value = "";
   }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const parsed = schema.safeParse(form);
+    const parsed = schema.safeParse(
+      revision ? { ...form, owner_name: undefined, owner_phone: undefined } : form,
+    );
+    const invalid = areaError(terms, form.category, form.carpet_area);
+    if (invalid) return void toast.error(invalid);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
       return;
@@ -200,8 +250,13 @@ export function SellerPropertyForm({
     setConfirmOpen(true);
   }
 
-  async function confirmSubmission() {
-    const parsed = schema.safeParse(form);
+  async function confirmSubmission(draft = false) {
+    if (busy) return;
+    const invalid = areaError(terms, form.category, form.carpet_area);
+    if (invalid) return void toast.error(invalid);
+    const parsed = schema.safeParse(
+      revision ? { ...form, owner_name: undefined, owner_phone: undefined } : form,
+    );
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
       setConfirmOpen(false);
@@ -225,7 +280,14 @@ export function SellerPropertyForm({
         uploaded.push(path);
       }
       const p = parsed.data;
-      const nextPhotoPaths = [...existingPhotoPaths, ...uploaded];
+      const ordered = order.map((id) => {
+        const i = files.findIndex((f) => f.id === id);
+        return {
+          path: i < 0 ? id : uploaded[i]!,
+          category: i < 0 ? (photoCategories[id] ?? "Other") : files[i]!.category,
+        };
+      });
+      const nextPhotoPaths = ordered.map((p) => p.path);
       const applicationData = {
         title: p.title,
         category: p.category,
@@ -242,28 +304,47 @@ export function SellerPropertyForm({
           ...termsPayload(terms, p.category, p.purpose),
           bhk: p.bhk ?? "",
           amenities,
-          photo_metadata: [
-            ...existingPhotoPaths.map((path, position) => ({
-              path,
-              category: photoCategories[path] ?? "Other",
-              position,
-              is_cover: position === 0,
-            })),
-            ...uploaded.map((path, index) => ({
-              path,
-              category: files[index]?.category ?? "Other",
-              position: existingPhotoPaths.length + index,
-              is_cover: existingPhotoPaths.length + index === 0,
-            })),
-          ],
+          photo_metadata: ordered.map((photo, position) => ({
+            ...photo,
+            position,
+            is_cover: position === 0,
+          })),
           submitted_from: "seller_portal",
         },
         photo_paths: nextPhotoPaths,
-        owner_name: p.owner_name,
-        owner_phone: p.owner_phone,
+        owner_name: p.owner_name ?? form.owner_name,
+        owner_phone: p.owner_phone ?? form.owner_phone,
         owner_email: user.email ?? null,
         status: "pending_review",
       };
+      if (revision) {
+        const { error } = await supabase.rpc("save_revision", {
+          ...revision,
+          submit_review: !draft,
+          proposed: {
+            ...applicationData.details,
+            title: p.title,
+            category: p.category,
+            purpose: p.purpose,
+            property_type: p.property_type,
+            locality: p.locality,
+            price: p.expected_price ?? 0,
+            photos: nextPhotoPaths,
+          },
+        });
+        if (error)
+          throw new Error(
+            "Could not save changes. Refresh the dashboard and check the latest listing.",
+          );
+        toast.success(
+          draft
+            ? "Draft saved. Your live listing is unchanged."
+            : "Update sent for review. Your current listing stays live.",
+        );
+        setConfirmOpen(false);
+        onSubmitted();
+        return;
+      }
       if (initialApplication) {
         const { data: updatedApplication, error } = await supabase
           .from("seller_applications")
@@ -319,15 +400,21 @@ export function SellerPropertyForm({
       <div className="mb-5 flex flex-wrap items-start justify-between gap-3">
         <div>
           <p className="text-xs font-semibold uppercase tracking-widest text-gold">
-            {initialApplication ? "Update requested" : "New submission"}
+            {revision
+              ? "Published listing"
+              : initialApplication
+                ? "Update requested"
+                : "New submission"}
           </p>
           <h2 className="mt-1 text-2xl font-semibold text-primary">
             {initialApplication ? "Edit property details" : "Property details"}
           </h2>
           <p className="mt-1 text-sm text-muted-foreground">
-            {initialApplication
-              ? "Make the requested changes, then send your updated application back for review."
-              : "Your listing will be sent to Nimra Properties for review."}
+            {revision
+              ? "Your approved listing stays visible until the team approves this update."
+              : initialApplication
+                ? "Make the requested changes, then send your updated application back for review."
+                : "Your listing will be sent to Nimra Properties for review."}
           </p>
           {initialApplication?.admin_notes && (
             <p className="mt-3 rounded-md border border-gold/40 bg-gold-soft/40 p-3 text-sm">
@@ -424,6 +511,7 @@ export function SellerPropertyForm({
             <Label htmlFor="seller-area">Carpet area (sq ft)</Label>
             <Input
               id="seller-area"
+              step="any"
               type="number"
               min={0}
               value={form.carpet_area}
@@ -431,6 +519,7 @@ export function SellerPropertyForm({
             />
           </div>
         )}
+        {form.category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
         <ListingTerms
           category={form.category}
           purpose={form.purpose}
@@ -509,7 +598,10 @@ export function SellerPropertyForm({
                 src: photoPreviews[photo.id] ?? "",
                 category: photo.category,
               })),
-            ]}
+            ].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))}
+            onMove={move}
+            onReplace={replace}
+            onCover={(id) => move(id, -order.indexOf(id))}
             onCategoryChange={(id, category) => {
               if (existingPhotoPaths.includes(id))
                 setPhotoCategories((current) => ({ ...current, [id]: category }));
@@ -518,43 +610,60 @@ export function SellerPropertyForm({
                   current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
                 );
             }}
-            onRemove={(id) => {
-              if (existingPhotoPaths.includes(id))
-                setExistingPhotoPaths((current) => current.filter((path) => path !== id));
-              else setFiles((current) => current.filter((photo) => photo.id !== id));
-            }}
+            onRemove={remove}
           />
         </div>
-        <h3 className="text-lg font-semibold text-primary md:col-span-2">Your contact details</h3>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-owner-name">Name *</Label>
-          <Input
-            id="seller-owner-name"
-            required
-            value={form.owner_name}
-            onChange={set("owner_name")}
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-owner-phone">Mobile *</Label>
-          <Input
-            id="seller-owner-phone"
-            required
-            inputMode="tel"
-            value={form.owner_phone}
-            onChange={set("owner_phone")}
-          />
-        </div>
+        {!revision && (
+          <>
+            <h3 className="text-lg font-semibold text-primary md:col-span-2">
+              Your contact details
+            </h3>
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-owner-name">Name *</Label>
+              <Input
+                id="seller-owner-name"
+                required
+                value={form.owner_name}
+                onChange={set("owner_name")}
+              />
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-owner-phone">Mobile *</Label>
+              <Input
+                id="seller-owner-phone"
+                required
+                inputMode="tel"
+                value={form.owner_phone}
+                onChange={set("owner_phone")}
+              />
+            </div>
+          </>
+        )}
         <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end md:col-span-2">
           <Button type="button" variant="outline" onClick={onCancel}>
             Cancel
           </Button>
+          {revision && (
+            <Button
+              type="button"
+              value="draft"
+              onClick={(e) => {
+                if (e.currentTarget.form?.reportValidity()) void confirmSubmission(true);
+              }}
+              variant="outline"
+              disabled={busy}
+            >
+              Save as Draft
+            </Button>
+          )}
           <Button type="submit" disabled={busy}>
             {busy
               ? "Sending for review…"
-              : initialApplication
-                ? "Review and resubmit"
-                : "Review and submit"}
+              : revision
+                ? "Submit for Review"
+                : initialApplication
+                  ? "Review and resubmit"
+                  : "Review and submit"}
           </Button>
         </div>
       </form>

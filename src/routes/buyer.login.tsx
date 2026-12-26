@@ -1,3 +1,4 @@
+import { supabase } from "@/integrations/supabase/client";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
@@ -6,6 +7,9 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sellerAccess, authMessage } from "@/lib/seller-auth";
 export const Route = createFileRoute("/buyer/login")({
+  validateSearch: (s): { returnTo?: string | undefined } => ({
+    returnTo: typeof s["returnTo"] === "string" ? s["returnTo"] : undefined,
+  }),
   component: Login,
   head: () => ({ meta: [{ title: "Buyer sign in | Nimra Properties" }] }),
 });
@@ -13,6 +17,7 @@ function Login() {
   const [register, mode] = useState(false),
     [busy, wait] = useState(false),
     [error, set] = useState("");
+  const { returnTo } = Route.useSearch();
   const navigate = useNavigate();
   return (
     <AuthShell
@@ -37,7 +42,18 @@ function Login() {
               get("phone"),
               "buyer",
             );
-            await navigate({ to: "/buyer/dashboard" });
+            const kind = await supabase.rpc("customer_kind");
+            if (kind.data !== "buyer") await navigate({ to: "/buyer/dashboard", replace: true });
+            else
+              window.location.replace(
+                returnTo &&
+                  /^\/(?:properties(?:\/[\w%-]+)?|saved|contact|about)?\/?(?:[?#].*)?$/.test(
+                    returnTo,
+                  ) &&
+                  !returnTo.startsWith("//")
+                  ? returnTo
+                  : "/",
+              );
           } catch (err) {
             set(
               authMessage(

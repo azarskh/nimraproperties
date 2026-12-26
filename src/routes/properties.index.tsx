@@ -1,4 +1,5 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router";
+import { useSaved } from "@/components/public/saved-context";
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -6,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  Heart,
   Map as MapIcon,
   Search,
   SlidersHorizontal,
@@ -222,6 +224,7 @@ function Filters({
 }
 
 function PropertiesPage() {
+  const { ids } = useSaved();
   const s = Route.useSearch();
   const navigate = useNavigate({ from: "/properties/" });
   const [draft, setDraft] = useState<S>(s);
@@ -349,6 +352,14 @@ function PropertiesPage() {
                 </SelectContent>
               </Select>
             </div>
+            <Link
+              to="/saved"
+              className="inline-flex items-center gap-2 rounded-md border bg-card px-3 py-2 text-sm"
+              aria-label={"Saved properties (" + ids.length + ")"}
+            >
+              <Heart className="size-4 text-destructive" />
+              {ids.length}
+            </Link>
             <div className="flex overflow-hidden rounded-md border bg-card">
               <button
                 onClick={() => update({ view: undefined })}

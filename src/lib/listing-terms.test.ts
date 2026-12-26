@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { readTerms, termsPayload } from "./listing-terms";
+import { areaError, readTerms, termsPayload } from "./listing-terms";
 import { formatPrice } from "./format";
 import { guestIds, key } from "./guest-saves";
 
@@ -51,4 +51,16 @@ it("reads guest favourites across reloads, ignoring duplicates and malformed sto
   localStorage.setItem(key, "invalid");
   expect(guestIds()).toEqual([]);
   localStorage.removeItem(key);
+});
+
+it("preserves optional built-up measurements independently of carpet area", () => {
+  const terms = readTerms({ builtup_area: 850.5 });
+  expect(areaError(terms, "residential", 900)).toMatch(/smaller/);
+  expect(areaError(terms, "commercial", "850.5")).toBe("");
+  expect(areaError(terms, "plot", 900)).toBe("");
+  expect(termsPayload(terms, "plot", "sell").builtup_area).toBeNull();
+  expect(
+    termsPayload(readTerms({ carpet_area: 300 }), "residential", "sell").builtup_area,
+  ).toBeNull();
+  expect(termsPayload(terms, "commercial", "rent").builtup_area).toBe(850.5);
 });

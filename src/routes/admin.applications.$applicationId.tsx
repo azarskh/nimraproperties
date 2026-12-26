@@ -1,4 +1,4 @@
-import { readTerms, termsPayload } from "@/lib/listing-terms";
+import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -123,6 +123,11 @@ function ApplicationDetail() {
     }
     setBusy(true);
     const details = (application.details ?? {}) as Detail;
+    const invalid = areaError(readTerms(details), application.category, details.carpet_area);
+    if (invalid) {
+      setBusy(false);
+      return void toast.error(invalid);
+    }
     const slugBase =
       application.title
         .toLowerCase()
@@ -259,7 +264,7 @@ function ApplicationDetail() {
         ? "Not provided"
         : `₹${Number(application.expected_price).toLocaleString("en-IN")}`,
     ],
-    ["Area", details.carpet_area ? `${details.carpet_area} sq ft` : "Not provided"],
+    ["Carpet area", details.carpet_area ? `${details.carpet_area} sq ft` : "Not provided"],
     [propertyDetailFieldCopy(application.category).label, details.bhk || "Not provided"],
     ["Address", details.address || "Not provided"],
     ["Description", details.description || "Not provided"],

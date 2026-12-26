@@ -1,5 +1,5 @@
-import { readTerms, termsPayload } from "@/lib/listing-terms";
-import { ListingTerms } from "@/components/property/ListingTerms";
+import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
+import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ImagePlus } from "lucide-react";
@@ -67,6 +67,8 @@ function NewProperty() {
     const selectedContact = contacts.find((contact) => contact.id === selectedContactId);
     const ownerName = selectedContact?.full_name ?? String(form.get("owner_name") ?? "").trim();
     const price = Number(form.get("price"));
+    const invalid = areaError(terms, category, form.get("carpet_area"));
+    if (invalid) return void toast.error(invalid);
     if (
       title.length < 3 ||
       locality.length < 2 ||
@@ -261,9 +263,10 @@ function NewProperty() {
         {category !== "plot" && (
           <div className="space-y-1.5">
             <Label htmlFor="carpet_area">Carpet area (sq ft)</Label>
-            <Input id="carpet_area" name="carpet_area" type="number" min="0" />
+            <Input id="carpet_area" step="any" name="carpet_area" type="number" min="0" />
           </div>
         )}
+        {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
         <label>
           Negotiated price (₹) · Admin only
           <Input type="number" min="0" name="negotiated" />

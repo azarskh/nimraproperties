@@ -1,5 +1,5 @@
 import { key, guestIds } from "@/lib/guest-saves";
-import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
+import { useContext, useEffect, useState, type ReactNode } from "react";
 import { Heart } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,21 +7,20 @@ import { listPublicProperties, type PublicProperty } from "@/lib/public.function
 import { PropertyCard } from "./PropertyCard";
 import { Link } from "@tanstack/react-router";
 
-const Context = createContext<{ ids: string[]; busy: boolean; toggle: (id: string) => void }>({
-  ids: [],
-  busy: true,
-  toggle: () => {},
-});
+import { Context } from "./saved-context";
 export function SavedProvider({ children }: { children: ReactNode }) {
+  const [name, rename] = useState("");
   const [ids, setIds] = useState<string[]>([]),
     [account, setAccount] = useState(""),
     [busy, wait] = useState(true);
   useEffect(() => {
     let revision = 0;
+    let activeId: string | undefined;
     async function refresh(id?: string) {
       const current = ++revision;
       wait(true);
       setAccount("");
+      rename("");
       setIds([]);
       try {
         const guest = guestIds();
@@ -36,6 +35,15 @@ export function SavedProvider({ children }: { children: ReactNode }) {
           setIds(guest);
           return;
         }
+        const profile = await supabase
+          .from("buyer_profiles")
+          .select("full_name")
+          .eq("user_id", id)
+          .single();
+        if (current !== revision) return;
+        if (profile.error) throw profile.error;
+        rename(profile.data.full_name);
+        setAccount(id);
         const existing = await supabase
           .from("buyer_favourites")
           .select("property_id")
@@ -60,14 +68,22 @@ export function SavedProvider({ children }: { children: ReactNode }) {
         if (guest.length) localStorage.setItem(key, JSON.stringify(pending));
         if (pending.length) toast.error("Some saved listings are unavailable. We’ll retry later.");
       } catch {
-        if (current === revision) toast.error("Could not load saved properties. Please refresh.");
+        if (current === revision) {
+          activeId = undefined;
+          toast.error("Could not load saved properties. Please refresh.");
+        }
       } finally {
         if (current === revision) wait(false);
       }
     }
     let timer: ReturnType<typeof setTimeout>;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
-      if (event === "TOKEN_REFRESHED") return;
+      if (
+        event === "TOKEN_REFRESHED" ||
+        (event === "SIGNED_IN" && activeId && activeId === session?.user.id)
+      )
+        return;
+      activeId = session?.user.id;
       clearTimeout(timer);
       revision++;
       setIds([]);
@@ -104,7 +120,9 @@ export function SavedProvider({ children }: { children: ReactNode }) {
       wait(false);
     }
   }
-  return <Context.Provider value={{ ids, busy, toggle }}>{children}</Context.Provider>;
+  return (
+    <Context.Provider value={{ name, rename, ids, busy, toggle }}>{children}</Context.Provider>
+  );
 }
 export function SaveHeart({ id }: { id: string }) {
   const { ids, busy, toggle } = useContext(Context),
@@ -122,7 +140,7 @@ export function SaveHeart({ id }: { id: string }) {
     </button>
   );
 }
-export function SavedList() {
+export function SavedList({ limit }: { limit?: number }) {
   const { ids, busy } = useContext(Context);
   const [items, set] = useState<PublicProperty[]>([]),
     [loading, wait] = useState(true),
@@ -166,7 +184,7 @@ export function SavedList() {
     );
   return (
     <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {items.map((p) => (
+      {items.slice(0, limit).map((p) => (
         <PropertyCard key={p.id} p={p} />
       ))}
     </div>

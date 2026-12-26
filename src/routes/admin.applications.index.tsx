@@ -1,3 +1,4 @@
+import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
@@ -63,6 +64,7 @@ function Applications() {
           </select>
         </label>
       </header>
+      <ListingUpdates />
 
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Loading applications…</p>
@@ -121,4 +123,3 @@ function Applications() {
     </AdminShell>
   );
 }
-

@@ -2,6 +2,7 @@ import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { SavedList } from "@/components/public/Saved";
+import { useSaved } from "@/components/public/saved-context";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,10 +11,16 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database, Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 export const Route = createFileRoute("/buyer/dashboard")({
+  validateSearch: (s): { section?: string | undefined } => ({
+    section: typeof s["section"] === "string" ? s["section"] : undefined,
+  }),
   component: Dashboard,
   head: () => ({ meta: [{ title: "Buyer dashboard | Nimra Properties" }] }),
 });
 function Dashboard() {
+  const { section } = Route.useSearch();
+  const home = !["profile", "password", "enquiries"].includes(section || "");
+  const { ids, rename } = useSaved();
   const [profile, set] = useState<Tables<"buyer_profiles"> | null>(null),
     [leads, history] = useState<Database["public"]["Functions"]["my_enquiries"]["Returns"]>([]);
   const [locked, lock] = useState(false),
@@ -87,22 +94,58 @@ function Dashboard() {
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
         <header className="flex flex-wrap items-center justify-between gap-4">
           <h1 className="text-3xl font-semibold text-primary">
-            {locked ? "Change temporary password" : "Buyer dashboard"}
+            {locked
+              ? "Change temporary password"
+              : home
+                ? profile
+                  ? "Welcome, " + profile.full_name
+                  : "My Dashboard"
+                : section === "enquiries"
+                  ? "My Enquiries"
+                  : section === "profile"
+                    ? "My Profile"
+                    : "Change Password"}
           </h1>
-          <Button variant="outline" onClick={signOut}>
-            Sign out
-          </Button>
+          {locked ? (
+            <Button variant="outline" onClick={signOut}>
+              Sign out
+            </Button>
+          ) : (
+            <Button asChild>
+              <Link to="/properties">Browse Properties</Link>
+            </Button>
+          )}
         </header>
         {failed && <p role="alert">Unable to load your account. Refresh or sign in again.</p>}
         {!locked && !profile && !failed && <p>Loading account…</p>}
-        {profile && !locked && (
+        {profile && !locked && (home || section === "enquiries") && (
           <>
+            {home && (
+              <section>
+                <div className="mb-7 grid grid-cols-2 gap-4">
+                  {[
+                    ["Saved properties", ids.length],
+                    ["Enquiries", leads.length],
+                  ].map(([title, n], i) => (
+                    <Link
+                      key={title}
+                      to={i ? "/buyer/dashboard" : "/saved"}
+                      search={i ? { section: "enquiries" } : {}}
+                      className="rounded-xl border bg-card p-5 text-primary"
+                    >
+                      {title}
+                      <strong className="block text-3xl">{n}</strong>
+                    </Link>
+                  ))}
+                </div>
+                <h2 className="mb-4 text-xl font-semibold">Saved properties</h2>
+                <SavedList limit={3} />
+              </section>
+            )}
             <section>
-              <h2 className="mb-4 text-xl font-semibold">Saved properties</h2>
-              <SavedList />
-            </section>
-            <section>
-              <h2 className="mb-4 text-xl font-semibold">My enquiries</h2>
+              <h2 className="mb-4 text-xl font-semibold">
+                {home ? "Recent enquiries" : "My enquiries"}
+              </h2>
               {!leads.length && (
                 <p>
                   No enquiries yet.{" "}
@@ -111,7 +154,7 @@ function Dashboard() {
                   </Link>
                 </p>
               )}
-              {leads.map((l) => (
+              {leads.slice(0, home ? 3 : undefined).map((l) => (
                 <article key={l.id} className="mb-2 rounded-xl border bg-card p-4">
                   <span className="float-right rounded bg-secondary px-2 capitalize">
                     {l.status}
@@ -129,7 +172,7 @@ function Dashboard() {
           </>
         )}
         <div className="grid gap-5 md:grid-cols-2">
-          {profile && !locked && (
+          {profile && !locked && section === "profile" && (
             <form
               className="grid gap-3 rounded-xl border bg-card p-5"
               onSubmit={async (e) => {
@@ -151,6 +194,7 @@ function Dashboard() {
                 if (result.error) toast.error("Unable to save profile.");
                 else {
                   set(result.data);
+                  rename(result.data.full_name);
                   toast.success("Profile updated.");
                 }
               }}
@@ -168,7 +212,7 @@ function Dashboard() {
               <Button disabled={busy}>Save profile</Button>
             </form>
           )}
-          {(locked || profile) && (
+          {(locked || (profile && section === "password")) && (
             <form
               className="grid gap-3 rounded-xl border bg-card p-5"
               onSubmit={async (e) => {

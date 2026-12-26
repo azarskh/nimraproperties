@@ -68,3 +68,10 @@ export function termsPayload({ values: f, visits }: Terms, category: string, pur
     visit_availability: visits,
   };
 }
+
+export function areaError(terms: Terms, category: string, carpet: unknown) {
+  const built = terms.values["builtup_area"];
+  return category !== "plot" && built && Number(built) < Number(carpet)
+    ? "Built-up area cannot be smaller than carpet area."
+    : "";
+}

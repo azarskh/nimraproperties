@@ -1,3 +1,4 @@
+import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
@@ -74,6 +75,7 @@ function AdminDashboard() {
           Review seller listings, manage properties, and follow buyer interest.
         </p>
       </div>
+      <ListingUpdates compact />
       {error && (
         <p
           role="alert"
