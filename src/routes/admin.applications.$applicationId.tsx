@@ -45,6 +45,7 @@ function ApplicationDetail() {
       .eq("id", applicationId)
       .maybeSingle();
     if (error) toast.error("Could not load this application.");
+    setRemovedPhotoPaths([]);
     setApplication(data);
     setNote(data?.admin_notes ?? "");
     if (data?.photo_paths?.length) {
@@ -52,13 +53,23 @@ function ApplicationDetail() {
         .from("property-photos")
         .createSignedUrls(data.photo_paths, 3600);
       if (photoError) toast.error("Could not load application photos.");
-      setPhotoUrls((signed ?? []).flatMap((item) =>
-        item.path && item.signedUrl ? [{ path: item.path, url: item.signedUrl }] : [],
-      ));
+      setPhotoUrls(
+        data.photo_paths.map((path) => ({
+          path,
+          url: signed?.find((p) => p.path === path)?.signedUrl ?? "",
+        })),
+      );
+      if (signed?.some((p) => !p.signedUrl))
+        toast.error("Some previews are unavailable. Their files have been kept.");
       const detailValues = (data.details ?? {}) as Detail;
-      setPhotoCategories(Object.fromEntries(
-        parsePhotoMetadata(detailValues["photo_metadata"], data.photo_paths).map((photo) => [photo.path, photo.category]),
-      ));
+      setPhotoCategories(
+        Object.fromEntries(
+          parsePhotoMetadata(detailValues["photo_metadata"], data.photo_paths).map((photo) => [
+            photo.path,
+            photo.category,
+          ]),
+        ),
+      );
     } else {
       setPhotoUrls([]);
       setPhotoCategories({});
@@ -69,8 +80,20 @@ function ApplicationDetail() {
     void load();
   }, [load]);
 
+  function pendingPhotos() {
+    if (!application) return false;
+    const prior = parsePhotoMetadata(
+      (application.details as Detail | null)?.["photo_metadata"],
+      application.photo_paths ?? [],
+    );
+    const changed =
+      prior.length !== photoUrls.length ||
+      prior.some((p, i) => p.path !== photoUrls[i]?.path || p.category !== photoCategories[p.path]);
+    if (changed) toast.error("Save photo changes before continuing.");
+    return changed;
+  }
   async function updateStatus(status: string) {
-    if (!application) return;
+    if (!application || pendingPhotos()) return;
     setBusy(true);
     const { error } = await supabase
       .from("seller_applications")
@@ -90,7 +113,7 @@ function ApplicationDetail() {
   }
 
   async function createDraft() {
-    if (!application) return;
+    if (!application || pendingPhotos()) return;
     if (application.property_id) {
       toast.error("This application already has a property record.");
       return;
@@ -123,7 +146,10 @@ function ApplicationDetail() {
         bhk: details.bhk ?? null,
         price: application.expected_price ?? 0,
         photos: application.photo_paths ?? [],
-        photo_metadata: parsePhotoMetadata(details["photo_metadata"], application.photo_paths ?? []).map((photo, position) => ({
+        photo_metadata: parsePhotoMetadata(
+          details["photo_metadata"],
+          application.photo_paths ?? [],
+        ).map((photo, position) => ({
           ...photo,
           category: photoCategories[photo.path] ?? photo.category,
           position,
@@ -175,13 +201,20 @@ function ApplicationDetail() {
     const { error } = await supabase
       .from("seller_applications")
       .update({ photo_paths: orderedPaths, details: { ...details, photo_metadata } })
-      .eq("id", application.id);
+      .eq("id", application.id)
+      .eq("updated_at", application.updated_at)
+      .is("property_id", null)
+      .select("id")
+      .single();
     setBusy(false);
-    if (error) toast.error("Could not save photo categories.");
+    if (error) toast.error("Could not save photos. Refresh the application before retrying.");
     else {
       if (removedPhotoPaths.length) {
-        const { error: storageError } = await supabase.storage.from("property-photos").remove(removedPhotoPaths);
-        if (storageError) toast.error("Changes were saved, but one or more removed files could not be deleted.");
+        const { error: storageError } = await supabase.storage
+          .from("property-photos")
+          .remove(removedPhotoPaths);
+        if (storageError)
+          toast.error("Changes were saved, but one or more removed files could not be deleted.");
         setRemovedPhotoPaths([]);
       }
       toast.success("Photo categories saved.");
@@ -274,7 +307,7 @@ function ApplicationDetail() {
           )}
           <div className="rounded-xl border bg-card p-5">
             <h2 className="text-lg font-semibold text-primary">Uploaded photos</h2>
-            {photoUrls.length ? (
+            {photoUrls.length || removedPhotoPaths.length ? (
               <>
                 <div className="mt-4">
                   <PhotoPreviewGrid
@@ -284,15 +317,19 @@ function ApplicationDetail() {
                       src: photo.url,
                       category: photoCategories[photo.path] ?? "Other",
                     }))}
-                    onCategoryChange={(path, category) => setPhotoCategories((current) => ({ ...current, [path]: category }))}
-                    onMove={(path, direction) => setPhotoUrls((current) => {
-                      const from = current.findIndex((photo) => photo.path === path);
-                      const to = from + direction;
-                      if (from < 0 || to < 0 || to >= current.length) return current;
-                      const next = [...current];
-                      [next[from], next[to]] = [next[to]!, next[from]!];
-                      return next;
-                    })}
+                    onCategoryChange={(path, category) =>
+                      setPhotoCategories((current) => ({ ...current, [path]: category }))
+                    }
+                    onMove={(path, direction) =>
+                      setPhotoUrls((current) => {
+                        const from = current.findIndex((photo) => photo.path === path);
+                        const to = from + direction;
+                        if (from < 0 || to < 0 || to >= current.length) return current;
+                        const next = [...current];
+                        [next[from], next[to]] = [next[to]!, next[from]!];
+                        return next;
+                      })
+                    }
                     onRemove={(path) => {
                       setPhotoUrls((current) => current.filter((photo) => photo.path !== path));
                       setRemovedPhotoPaths((current) => [...current, path]);
@@ -304,8 +341,13 @@ function ApplicationDetail() {
                     }}
                   />
                 </div>
-                <Button className="mt-4" variant="outline" disabled={busy} onClick={() => void savePhotoCategories()}>
-                  Save photo categories
+                <Button
+                  className="mt-4"
+                  variant="outline"
+                  disabled={busy || !!application.property_id}
+                  onClick={() => void savePhotoCategories()}
+                >
+                  Save photo changes
                 </Button>
               </>
             ) : (

@@ -1,3 +1,6 @@
+import { PropertyEditor } from "@/components/property/PropertyEditor";
+import { AmenityDisplay } from "@/components/property/AmenityDisplay";
+import { parsePhotoMetadata } from "@/lib/property-listing";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ImageOff, LoaderCircle } from "lucide-react";
@@ -17,6 +20,8 @@ function PropertyDetail() {
   const { propertyId } = Route.useParams();
   const [property, setProperty] = useState<Tables<"properties"> | null>(null);
   const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
+  const [editing, setEditing] = useState(false);
+  const [history, setHistory] = useState<Tables<"activity_logs">[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const load = useCallback(async () => {
@@ -27,12 +32,25 @@ function PropertyDetail() {
       .maybeSingle();
     if (error) toast.error("Could not load property details.");
     setProperty(data);
+    const logs = await supabase
+      .from("activity_logs")
+      .select("*")
+      .eq("entity_type", "properties")
+      .eq("entity_id", propertyId)
+      .order("created_at", { ascending: false })
+      .limit(30);
+    if (logs.error) toast.error("Could not load history.");
+    setHistory(logs.data ?? []);
     if (data?.photos?.length) {
       const { data: signed, error: photoError } = await supabase.storage
         .from("property-photos")
         .createSignedUrls(data.photos, 3600);
       if (photoError) toast.error("Could not load property photos.");
-      setPhotoUrls((signed ?? []).flatMap((photo) => photo.path && photo.signedUrl ? [{ path: photo.path, url: photo.signedUrl }] : []));
+      setPhotoUrls(
+        (signed ?? []).flatMap((photo) =>
+          photo.path && photo.signedUrl ? [{ path: photo.path, url: photo.signedUrl }] : [],
+        ),
+      );
     } else {
       setPhotoUrls([]);
     }
@@ -41,20 +59,30 @@ function PropertyDetail() {
   useEffect(() => {
     void load();
   }, [load]);
-  async function setPublished(publish: boolean) {
-    if (!property) return;
+  async function change(status: string, trash = false) {
+    if (!property || busy) return;
+    if (
+      !window.confirm(
+        trash
+          ? "Move this property to trash? It will be hidden from buyers. You can restore it as a draft."
+          : "Change this listing to " + status + "?",
+      )
+    )
+      return;
     setBusy(true);
     const { error } = await supabase
       .from("properties")
-      .update({ status: publish ? "published" : "draft" })
-      .eq("id", property.id);
-    setBusy(false);
-    if (error) {
-      toast.error("Could not update listing status.");
-      return;
+      .update({ status, deleted_at: trash ? new Date().toISOString() : null })
+      .eq("id", property.id)
+      .eq("updated_at", property.updated_at)
+      .select("id")
+      .single();
+    if (error) toast.error("Status change failed. Refresh and try again.");
+    else {
+      toast.success("Listing status updated.");
+      await load();
     }
-    toast.success(publish ? "Property is now live on the public portal." : "Property unpublished.");
-    await load();
+    setBusy(false);
   }
   if (loading)
     return (
@@ -75,10 +103,33 @@ function PropertyDetail() {
         <p className="mt-6">Property not found.</p>
       </AdminShell>
     );
+  if (editing)
+    return (
+      <AdminShell>
+        <PropertyEditor
+          key={property.id}
+          listing={property}
+          urls={photoUrls}
+          close={() => setEditing(false)}
+          saved={() => {
+            setEditing(false);
+            void load();
+          }}
+        />
+      </AdminShell>
+    );
+  const metadata = parsePhotoMetadata(property.photo_metadata, property.photos);
   const fields: [string, string][] = [
     ["Category", property.category],
     ["Purpose", property.purpose],
     ["Property type", property.property_type],
+    ["Built-up area", property.builtup_area ? property.builtup_area + " sq ft" : "Not provided"],
+    [
+      "Negotiated price",
+      property.negotiated_price == null
+        ? "Not provided"
+        : "₹" + property.negotiated_price.toLocaleString("en-IN"),
+    ],
     ["Price", `₹${Number(property.price).toLocaleString("en-IN")}`],
     ["Carpet area", property.carpet_area ? `${property.carpet_area} sq ft` : "Not provided"],
     ["Bedrooms / configuration", property.bhk || "Not provided"],
@@ -109,7 +160,7 @@ function PropertyDetail() {
           </p>
         </div>
         <Badge variant={property.status === "published" ? "default" : "secondary"}>
-          {property.status}
+          {property.deleted_at ? "In trash" : property.status}
         </Badge>
       </header>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]">
@@ -128,6 +179,9 @@ function PropertyDetail() {
                     className="aspect-[4/3] w-full rounded-lg object-cover"
                     loading="lazy"
                   />
+                  <span className="text-xs">
+                    {metadata.find((m) => m.path === photo.path)?.category}
+                  </span>
                 </a>
               ))}
             </div>
@@ -149,24 +203,64 @@ function PropertyDetail() {
               </div>
             ))}
           </dl>
+          <AmenityDisplay selected={property.amenities} />
+          <h2 className="font-semibold">Recent activity</h2>
+          {history.map((h) => {
+            const d = h.details as { fields?: string[]; from?: string; to?: string } | null;
+            return (
+              <article key={h.id} className="border-t pt-2 text-sm">
+                <strong>{h.action.replaceAll("_", " ")}</strong> {d?.to && d.from + " → " + d.to}
+                <p>{d?.fields?.join(", ").replaceAll("_", " ")}</p>
+                <p className="break-words text-muted-foreground">
+                  {h.actor_email ?? "System"} · {new Date(h.created_at).toLocaleString("en-IN")}
+                </p>
+              </article>
+            );
+          })}
         </section>
         <aside className="h-fit rounded-xl border bg-card p-5">
           <h2 className="text-lg font-semibold text-primary">Listing actions</h2>
-          <p className="mt-2 text-sm text-muted-foreground">
-            {property.status === "published"
-              ? "This property is visible on the public website."
-              : "This property is saved as a draft and is not public yet."}
-          </p>
           <div className="mt-4 grid gap-2">
-            {property.status === "draft" ? (
-              <Button disabled={busy} onClick={() => void setPublished(true)}>
-                {busy && <LoaderCircle className="mr-2 h-4 w-4 animate-spin" />}Publish property
+            {property.deleted_at ? (
+              <Button disabled={busy} onClick={() => change("draft")}>
+                Restore as draft
               </Button>
-            ) : property.status === "published" ? (
-              <Button variant="outline" disabled={busy} onClick={() => void setPublished(false)}>
-                Unpublish
-              </Button>
-            ) : null}
+            ) : (
+              <>
+                <Button disabled={busy} onClick={() => setEditing(true)}>
+                  Edit property
+                </Button>
+                {Object.entries({
+                  draft: property.status === "published" ? "Unpublish" : "Return to draft",
+                  published: "Publish property",
+                  sold: "Mark sold",
+                  rented: "Mark rented",
+                  archived: "Archive",
+                })
+                  .filter(
+                    ([status]) =>
+                      status !== property.status &&
+                      (property.status !== "archived" || status === "draft"),
+                  )
+                  .map(([status, label]) => (
+                    <Button
+                      variant="outline"
+                      disabled={busy}
+                      key={status}
+                      onClick={() => change(status)}
+                    >
+                      {label}
+                    </Button>
+                  ))}
+                <Button
+                  variant="destructive"
+                  disabled={busy}
+                  onClick={() => change("archived", true)}
+                >
+                  Delete property
+                </Button>
+              </>
+            )}
             {property.status === "published" && property.slug && (
               <Button asChild variant="outline">
                 <Link to="/properties/$slug" params={{ slug: property.slug }}>

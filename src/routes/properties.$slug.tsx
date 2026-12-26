@@ -336,7 +336,6 @@ function PropertyDetail() {
               </TabsContent>
               <TabsContent value="location" className="mt-5 space-y-3">
                 <p className="text-sm">
-                  {prop.address ? `${prop.address}, ` : ""}
                   {prop.locality}, {prop.city}
                 </p>
                 {prop.latitude != null && prop.longitude != null ? (
@@ -446,4 +445,3 @@ function PropertyDetail() {
     </PublicLayout>
   );
 }
-

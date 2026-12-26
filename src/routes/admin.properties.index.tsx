@@ -90,7 +90,7 @@ function AdminProperties() {
                     </td>
                     <td className="px-4 py-4">
                       <Badge variant={property.status === "published" ? "default" : "secondary"}>
-                        {property.status}
+                        {property.deleted_at ? "In trash" : property.status}
                       </Badge>
                     </td>
                   </tr>
@@ -103,4 +103,3 @@ function AdminProperties() {
     </AdminShell>
   );
 }
-

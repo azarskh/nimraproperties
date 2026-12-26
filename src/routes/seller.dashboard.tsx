@@ -65,7 +65,18 @@ type Property = Pick<
 function statusLabel(app: Application, property?: Property) {
   if (app.status === "rejected") return "Not approved";
   if (app.status === "changes_requested") return "Changes requested";
-  if (property?.status === "published") return "Published";
+  if (property)
+    return (
+      (
+        {
+          published: "Published",
+          archived: "Archived",
+          sold: "Sold",
+          rented: "Rented",
+          draft: "Approved – not live",
+        } as Record<string, string>
+      )[property.status] ?? property.status
+    );
   if (property) return "Approved · awaiting publication";
   const labels: Record<string, string> = {
     pending_review: "Under review",
@@ -601,6 +612,25 @@ function SellerApplicationDetails({ application }: { application: Application })
     application.details && typeof application.details === "object"
       ? (application.details as Record<string, unknown>)
       : {};
+  const [urls, setUrls] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let active = true;
+    if (application.photo_paths?.length)
+      void supabase.storage
+        .from("property-photos")
+        .createSignedUrls(application.photo_paths, 3600)
+        .then(({ data }) => {
+          if (active)
+            setUrls(
+              Object.fromEntries(
+                (data ?? []).flatMap((p) => (p.path && p.signedUrl ? [[p.path, p.signedUrl]] : [])),
+              ),
+            );
+        });
+    return () => {
+      active = false;
+    };
+  }, [application.photo_paths]);
   const photos = Array.isArray(application.photo_paths)
     ? application.photo_paths.filter((path): path is string => typeof path === "string")
     : [];
@@ -627,7 +657,7 @@ function SellerApplicationDetails({ application }: { application: Application })
           {photos.map((path) => (
             <img
               key={path}
-              src={supabase.storage.from("property-photos").getPublicUrl(path).data.publicUrl}
+              src={urls[path]}
               alt={`Uploaded property photo for ${application.title}`}
               className="aspect-[4/3] w-full rounded-lg object-cover"
               loading="lazy"

@@ -14,6 +14,5 @@ export function propertyDetailFieldCopy(category: string): PropertyDetailFieldCo
     return { label: "Plot dimensions", placeholder: "For example: 30 × 40 ft" };
   }
 
-  return { label: "Configuration", placeholder: "Choose the home layout" };
+  return { label: "Home layout (RK / BHK)", placeholder: "Choose the home layout" };
 }
-

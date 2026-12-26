@@ -10,7 +10,8 @@ function publicClient() {
     global: {
       fetch: (input, init) => {
         const h = new Headers(init?.headers);
-        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`) h.delete("Authorization");
+        if (key.startsWith("sb_") && h.get("Authorization") === `Bearer ${key}`)
+          h.delete("Authorization");
         h.set("apikey", key);
         return fetch(input, { ...init, headers: h });
       },
@@ -19,7 +20,7 @@ function publicClient() {
 }
 
 const PUBLIC_COLS =
-  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, address, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
+  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
 
 export type PublicProperty = {
   id: string;
@@ -34,7 +35,7 @@ export type PublicProperty = {
   description: string | null;
   city: string;
   locality: string;
-  address: string | null;
+
   latitude: number | null;
   longitude: number | null;
   carpet_area: number | null;
@@ -68,7 +69,9 @@ async function withSignedPhotos(
   firstOnly = false,
 ): Promise<PublicProperty[]> {
   const paths = Array.from(
-    new Set(rows.flatMap((r) => ((r["photos"] as string[]) ?? []).slice(0, firstOnly ? 1 : undefined))),
+    new Set(
+      rows.flatMap((r) => ((r["photos"] as string[]) ?? []).slice(0, firstOnly ? 1 : undefined)),
+    ),
   );
   const map = new Map<string, string>();
   if (paths.length) {
@@ -77,16 +80,22 @@ async function withSignedPhotos(
   }
   return rows.map((r) => ({
     ...(r as unknown as PublicProperty),
+    photos: ((r["photos"] as string[]) ?? []).filter((p) => map.has(p)),
     landmarks: Array.isArray(r["landmarks"]) ? (r["landmarks"] as PublicProperty["landmarks"]) : [],
-    photo_urls: ((r["photos"] as string[]) ?? []).map((p) => map.get(p)).filter(Boolean) as string[],
+    photo_urls: ((r["photos"] as string[]) ?? [])
+      .map((p) => map.get(p))
+      .filter(Boolean) as string[],
   }));
 }
 
 const filterSchema = z.object({
   q: z.string().max(100).optional(),
   purpose: z.enum(["sell", "rent", "lease"]).optional(),
-  categories: z.array(z.enum(["residential", "commercial", "plot"])).max(3).optional(),
-  types: z.array(z.string().max(40)).max(20).optional(),
+  categories: z
+    .array(z.enum(["residential", "commercial", "plot"]))
+    .max(3)
+    .optional(),
+  types: z.array(z.string().max(40)).max(30).optional(),
   bhk: z.array(z.string().max(20)).max(10).optional(),
   minPrice: z.number().min(0).optional(),
   maxPrice: z.number().min(0).optional(),
@@ -100,7 +109,7 @@ const filterSchema = z.object({
 export type PropertyFilters = z.infer<typeof filterSchema>;
 
 export const listPublicProperties = createServerFn({ method: "POST" })
-  .inputValidator((d: unknown) => filterSchema.parse(d ?? {}))
+  .validator((d: unknown) => filterSchema.parse(d ?? {}))
   .handler(async ({ data: f }) => {
     const sb = publicClient();
     const page = f.page ?? 1;
@@ -108,7 +117,10 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     let q = sb.from("properties").select(PUBLIC_COLS, { count: "exact" }).eq("status", "published");
     if (f.q) {
       const s = f.q.replace(/[%,()]/g, " ").trim();
-      if (s) q = q.or(`locality.ilike.%${s}%,city.ilike.%${s}%,title.ilike.%${s}%,project_name.ilike.%${s}%`);
+      if (s)
+        q = q.or(
+          `locality.ilike.%${s}%,city.ilike.%${s}%,title.ilike.%${s}%,project_name.ilike.%${s}%`,
+        );
     }
     if (f.purpose) q = q.eq("purpose", f.purpose);
     if (f.categories?.length) q = q.in("category", f.categories);
@@ -143,7 +155,7 @@ export const listPublicProperties = createServerFn({ method: "POST" })
   });
 
 export const getPublicProperty = createServerFn({ method: "GET" })
-  .inputValidator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
+  .validator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
     const sb = publicClient();
     const { data: row } = await sb

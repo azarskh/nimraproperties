@@ -358,6 +358,8 @@ export type Database = {
           photos: string[];
           possession_status: string | null;
           price: number;
+          negotiated_price: number | null;
+          deleted_at: string | null;
           price_negotiable: boolean;
           project_name: string | null;
           property_age: string | null;
@@ -406,6 +408,8 @@ export type Database = {
           photos?: string[];
           possession_status?: string | null;
           price?: number;
+          negotiated_price?: number | null;
+          deleted_at?: string | null;
           price_negotiable?: boolean;
           project_name?: string | null;
           property_age?: string | null;
@@ -454,6 +458,8 @@ export type Database = {
           photos?: string[];
           possession_status?: string | null;
           price?: number;
+          negotiated_price?: number | null;
+          deleted_at?: string | null;
           price_negotiable?: boolean;
           project_name?: string | null;
           property_age?: string | null;

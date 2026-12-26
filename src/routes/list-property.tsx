@@ -102,14 +102,19 @@ function ListProperty() {
       setF((s) => ({ ...s, [k]: e.target.value }));
 
   useEffect(() => {
-    const previews = Object.fromEntries(photos.map(({ id, file }) => [id, URL.createObjectURL(file)]));
+    const previews = Object.fromEntries(
+      photos.map(({ id, file }) => [id, URL.createObjectURL(file)]),
+    );
     setPhotoPreviews(previews);
     return () => Object.values(previews).forEach((url) => URL.revokeObjectURL(url));
   }, [photos]);
 
   function chooseFiles(e: React.ChangeEvent<HTMLInputElement>) {
     const selected = Array.from(e.target.files ?? []);
-    const next = [...photos, ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const }))];
+    const next = [
+      ...photos,
+      ...selected.map((file) => ({ id: crypto.randomUUID(), file, category: "Other" as const })),
+    ];
     if (next.length > 8) {
       toast.error("You can add up to 8 photos.");
       e.target.value = "";
@@ -213,7 +218,7 @@ function ListProperty() {
         if (error) throw error;
         if (!data.session || !data.user) {
           setConfirmationMessage(
-            "Supabase requires email confirmation for new accounts. No email provider is configured, so the account cannot continue yet. Ask the administrator to check the Supabase email-confirmation setting before retrying.",
+            "Check your email to confirm your account. Keep this tab open, then sign in here to send your listing.",
           );
           return;
         }
@@ -328,12 +333,21 @@ function ListProperty() {
         {f.category === "residential" ? (
           <select id="bedrooms" className={sel} value={f.bhk} onChange={set("bhk")}>
             <option value="">Select configuration</option>
-            {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map((option) => (
-              <option key={option} value={option}>{option}</option>
-            ))}
+            {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map(
+              (option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
+              ),
+            )}
           </select>
         ) : (
-          <Input id="bedrooms" value={f.bhk} onChange={set("bhk")} placeholder={detailField.placeholder} />
+          <Input
+            id="bedrooms"
+            value={f.bhk}
+            onChange={set("bhk")}
+            placeholder={detailField.placeholder}
+          />
         )}
       </div>
       <div className="space-y-1.5 md:col-span-2">
@@ -353,7 +367,9 @@ function ListProperty() {
       </div>
       <div className="space-y-2 md:col-span-2">
         <Label>Amenities</Label>
-        <p className="text-xs text-muted-foreground">Select every feature available at this property.</p>
+        <p className="text-xs text-muted-foreground">
+          Select every feature available at this property.
+        </p>
         <AmenitySelector value={amenities} onChange={setAmenities} />
       </div>
       <div className="space-y-2 md:col-span-2">
@@ -373,8 +389,17 @@ function ListProperty() {
           onChange={chooseFiles}
         />
         <PhotoPreviewGrid
-          photos={photos.map((photo) => ({ id: photo.id, name: photo.file.name, src: photoPreviews[photo.id] ?? "", category: photo.category }))}
-          onCategoryChange={(id, category) => setPhotos((current) => current.map((photo) => photo.id === id ? { ...photo, category } : photo))}
+          photos={photos.map((photo) => ({
+            id: photo.id,
+            name: photo.file.name,
+            src: photoPreviews[photo.id] ?? "",
+            category: photo.category,
+          }))}
+          onCategoryChange={(id, category) =>
+            setPhotos((current) =>
+              current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
+            )
+          }
           onRemove={(id) => setPhotos((current) => current.filter((photo) => photo.id !== id))}
         />
       </div>
@@ -568,4 +593,3 @@ function ListProperty() {
     </PublicLayout>
   );
 }
-

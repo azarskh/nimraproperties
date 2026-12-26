@@ -1,4 +1,8 @@
-import { AMENITY_CATEGORIES, PROPERTY_PHOTO_CATEGORIES, PROPERTY_TYPES_BY_CATEGORY } from "@/lib/constants";
+import {
+  AMENITY_CATEGORIES,
+  PROPERTY_PHOTO_CATEGORIES,
+  PROPERTY_TYPES_BY_CATEGORY,
+} from "@/lib/constants";
 
 export type PropertyCategory = keyof typeof PROPERTY_TYPES_BY_CATEGORY;
 export type PhotoCategory = (typeof PROPERTY_PHOTO_CATEGORIES)[number];
@@ -10,7 +14,10 @@ export type PhotoMetadata = {
 };
 
 export function propertyTypesFor(category: string): readonly string[] {
-  return PROPERTY_TYPES_BY_CATEGORY[category as PropertyCategory] ?? PROPERTY_TYPES_BY_CATEGORY.residential;
+  return (
+    PROPERTY_TYPES_BY_CATEGORY[category as PropertyCategory] ??
+    PROPERTY_TYPES_BY_CATEGORY.residential
+  );
 }
 
 export function amenitiesByCategory(selected: readonly string[]) {
@@ -33,6 +40,6 @@ export function parsePhotoMetadata(value: unknown, paths: readonly string[]): Ph
     const category = PROPERTY_PHOTO_CATEGORIES.includes(item?.category as PhotoCategory)
       ? (item?.category as PhotoCategory)
       : "Other";
-    return { path, category, position, is_cover: item?.is_cover === true || position === 0 };
+    return { path, category, position, is_cover: position === 0 };
   });
 }

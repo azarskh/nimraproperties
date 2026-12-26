@@ -1,4 +1,9 @@
-import { Accordion, AccordionContent, AccordionItem, AccordionTrigger } from "@/components/ui/accordion";
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+} from "@/components/ui/accordion";
 import { Checkbox } from "@/components/ui/checkbox";
 import { AMENITY_CATEGORIES } from "@/lib/constants";
 
@@ -10,7 +15,20 @@ export function AmenitySelector({
   onChange: (next: string[]) => void;
 }) {
   function toggle(item: string) {
-    onChange(value.includes(item) ? value.filter((current) => current !== item) : [...value, item]);
+    if (value.includes(item)) return onChange(value.filter((x) => x !== item));
+    const furnishing = ["Furnished", "Semi-Furnished", "Unfurnished"];
+    const parking = AMENITY_CATEGORIES.find((g) => g.label === "Parking")!
+      .items as readonly string[];
+    const keep = value.filter(
+      (x) =>
+        !(furnishing.includes(item) && furnishing.includes(x)) &&
+        !(
+          parking.includes(item) &&
+          parking.includes(x) &&
+          [item, x].includes("No Parking Available")
+        ),
+    );
+    onChange([...keep, item]);
   }
 
   return (
@@ -32,7 +50,10 @@ export function AmenitySelector({
                 <div className="grid gap-x-4 gap-y-3 sm:grid-cols-2">
                   {group.items.map((item) => (
                     <label key={item} className="flex cursor-pointer items-center gap-2 text-sm">
-                      <Checkbox checked={value.includes(item)} onCheckedChange={() => toggle(item)} />
+                      <Checkbox
+                        checked={value.includes(item)}
+                        onCheckedChange={() => toggle(item)}
+                      />
                       {item}
                     </label>
                   ))}
