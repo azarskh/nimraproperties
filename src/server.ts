@@ -51,6 +51,10 @@ export default {
       const redirect = canonicalPage(request, process.env["VERCEL_ENV"]);
       if (redirect) return redirect;
       const { pathname } = new URL(request.url);
+      if (pathname === "/api/workbooks") {
+        const { workbookExport } = await import("./lib/workbooks.server");
+        return workbookExport(request);
+      }
       if (pathname === "/sitemap.xml") {
         const paths = ["/", "/about", "/contact", "/properties", "/list-property"];
         const endpoint = new URL("/rest/v1/properties", process.env["SUPABASE_URL"]);

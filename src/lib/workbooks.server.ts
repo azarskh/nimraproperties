@@ -1,0 +1,176 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import { createRemoteJWKSet, jwtVerify } from "jose";
+import { supabaseAdmin } from "../integrations/supabase/client.server";
+
+const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
+type Row = Record<string, string | number | null>;
+const profiles = "user_id,full_name,phone,email,created_at";
+const columns = {
+  user_roles: "user_id",
+  seller_profiles: profiles,
+  buyer_profiles: profiles,
+  seller_contacts: "id,auth_user_id,full_name,phone,email,created_at",
+  properties:
+    "id,ref_code,title,seller_user_id,seller_contact_id,property_type,purpose,locality,price,status,created_at",
+  seller_applications:
+    "id,ref_code,property_id,title,owner_user_id,seller_contact_id,owner_name,owner_phone,owner_email,property_type,purpose,locality,expected_price,status,created_at",
+  enquiries:
+    "id,ref_code,buyer_id,name,phone,email,kind,property_id,property_ref,status,message,notes,created_at",
+  appointments:
+    "id,kind,visit_id,shoot_id,property_id,buyer,seller,status,slot,preferences,notes,created_at",
+  site_visits: "id,ref_code,name,phone,email",
+  photo_shoots: "id,ref_code,application_id,contact_name,contact_phone,charge,payment_status",
+};
+type Table = keyof typeof columns;
+type Snapshot = Record<Table, Row[]>;
+
+async function read(table: Table) {
+  const rows: Row[] = [];
+  for (;;) {
+    const { data, error } = await (supabaseAdmin as unknown as SupabaseClient)
+      .from(table)
+      .select(columns[table])
+      .order(columns[table].split(",")[0]!)
+      .range(rows.length, rows.length + 499);
+    if (error || !data) throw Error("Database read failed");
+    rows.push(...(data as unknown as Row[]));
+    if (data.length < 500) return rows;
+  }
+}
+
+export function workbooks(db: Snapshot) {
+  const staff = new Set(db.user_roles.map((r) => r["user_id"]));
+  const index = (rows: Row[]) => new Map(rows.map((r) => [r["id"], r]));
+  const properties = index(db.properties),
+    visits = index(db.site_visits),
+    shoots = index(db.photo_shoots);
+  function grid(
+    table: Table,
+    rows = db[table],
+    extra: string[] = [],
+    append?: (row: Row) => (Row[string] | undefined)[],
+  ) {
+    const fields = columns[table].split(",");
+    return [
+      [...fields, ...extra],
+      ...rows.map((r) => [...fields.map((k) => r[k]), ...(append?.(r) ?? [])]),
+    ];
+  }
+  const code = (r: Row) =>
+    r["property_ref"] || properties.get(r["property_id"])?.["ref_code"] || null;
+  const appointments = (visit: boolean) =>
+    grid(
+      "appointments",
+      db.appointments.filter((r) =>
+        visit ? r["kind"] === "visit" : r["kind"] === "shoot" || r["kind"] === "assistance",
+      ),
+      [
+        "property_code",
+        "request_code",
+        "contact",
+        "phone",
+        ...(visit ? ["email"] : ["application_id", "charge", "payment_status"]),
+      ],
+      (r) => {
+        const a = visit ? visits.get(r["visit_id"]) : shoots.get(r["shoot_id"]);
+        return [
+          code(r),
+          a?.["ref_code"],
+          a?.["name"] ?? a?.["contact_name"],
+          a?.["phone"] ?? a?.["contact_phone"],
+          ...(visit
+            ? [a?.["email"]]
+            : [a?.["application_id"], a?.["charge"], a?.["payment_status"]]),
+        ];
+      },
+    );
+  return [
+    {
+      Sellers: grid(
+        "seller_profiles",
+        db.seller_profiles.filter((r) => !staff.has(r["user_id"])),
+      ),
+      Contacts: grid(
+        "seller_contacts",
+        db.seller_contacts.filter((r) => !staff.has(r["auth_user_id"])),
+      ),
+      Properties: grid("properties"),
+      Applications: grid("seller_applications", db.seller_applications, ["property_code"], (r) => [
+        code(r),
+      ]),
+      Assistance: appointments(false),
+    },
+    {
+      Buyers: grid(
+        "buyer_profiles",
+        db.buyer_profiles.filter((r) => !staff.has(r["user_id"])),
+      ),
+      Leads: grid(
+        "enquiries",
+        db.enquiries,
+        ["property_code", "title", "property_type", "locality", "price", "visit_status"],
+        (r) => {
+          const p = properties.get(r["property_id"]);
+          const linked = db.appointments.filter(
+            (a) =>
+              a["kind"] === "visit" &&
+              a["property_id"] === r["property_id"] &&
+              r["buyer_id"] &&
+              a["buyer"] === r["buyer_id"],
+          );
+          return [
+            code(r),
+            p?.["title"],
+            p?.["property_type"],
+            p?.["locality"],
+            p?.["price"],
+            linked.map((a) => a["status"]).join(", "),
+          ];
+        },
+      ),
+      Visits: appointments(true),
+    },
+  ] as const;
+}
+
+export async function workbookExport(request: Request) {
+  // Public OAuth audience for the owner-only Apps Script project.
+  const audience =
+    process.env["NIMRA_SCRIPT_CLIENT_ID"] ||
+    "107930473458-6as4f3nj11pi9ta6v071ujia6jhch500.apps.googleusercontent.com";
+  const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
+  const deny = () => new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
+  if (
+    request.method !== "POST" ||
+    !token ||
+    !audience ||
+    process.env["VERCEL_ENV"] !== "production"
+  )
+    return deny();
+  try {
+    const { payload } = await jwtVerify(token, keys, {
+      issuer: ["accounts.google.com", "https://accounts.google.com"],
+      audience,
+      algorithms: ["RS256"],
+      requiredClaims: ["exp", "sub", "iat"],
+    });
+    if (
+      payload["email"] !== "azarshaikh48@gmail.com" ||
+      payload["email_verified"] !== true ||
+      payload.aud !== audience
+    )
+      return deny();
+  } catch {
+    return deny();
+  }
+  try {
+    const pairs = await Promise.all(
+      (Object.keys(columns) as Table[]).map(async (t) => [t, await read(t)]),
+    );
+    return Response.json(workbooks(Object.fromEntries(pairs) as Snapshot), {
+      headers: { "Cache-Control": "private, no-store" },
+    });
+  } catch {
+    return new Response(null, { status: 503 });
+  }
+}

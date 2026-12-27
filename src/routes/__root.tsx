@@ -1,3 +1,5 @@
+import { Analytics } from "@vercel/analytics/react";
+import { publicPage } from "../lib/public-page";
 import { SavedProvider } from "@/components/public/Saved";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import {
@@ -134,6 +136,7 @@ function RootComponent() {
       <SavedProvider>
         <Outlet />
       </SavedProvider>
+      <Analytics beforeSend={publicPage} />
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );
