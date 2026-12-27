@@ -248,26 +248,34 @@ function PropertiesPage() {
     s.amax != null,
   );
   const { data, isLoading } = useQuery({
-    queryKey: ["properties", s, view === "map" ? bounds : undefined],
+    queryKey: ["properties", s, bounds],
     placeholderData: keepPreviousData,
-    queryFn: () =>
-      listPublicProperties({
-        data: {
-          q: s.q,
-          purpose: s.purpose,
-          categories: s.cat,
-          types: s.type,
-          bhk: s.bhk,
-          minPrice: s.min,
-          maxPrice: s.max,
-          minArea: s.amin,
-          maxArea: s.amax,
-          sort: s.sort,
-          page,
-          bounds: view === "map" ? bounds : undefined,
-          pageSize: view === "map" ? 100 : PAGE_SIZE,
-        },
-      }),
+    queryFn: async () => {
+      const filters = {
+        q: s.q,
+        purpose: s.purpose,
+        categories: s.cat,
+        types: s.type,
+        bhk: s.bhk,
+        minPrice: s.min,
+        maxPrice: s.max,
+        minArea: s.amin,
+        maxArea: s.amax,
+        sort: s.sort,
+        page,
+        bounds: bounds,
+        pageSize: view === "map" ? 100 : PAGE_SIZE,
+      };
+      const result = await listPublicProperties({ data: filters });
+      if (view === "map") {
+        for (let next = 2; next <= Math.ceil(result.total / 100); next++) {
+          const extra = await listPublicProperties({ data: { ...filters, page: next } });
+          if (extra.error) throw Error(extra.error);
+          result.items.push(...extra.items);
+        }
+      }
+      return result;
+    },
   });
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -277,6 +285,7 @@ function PropertiesPage() {
     setSheet(false);
   };
   const clear = () => {
+    setBounds(undefined);
     navigate({ search: {} });
     setSheet(false);
   };
@@ -329,6 +338,18 @@ function PropertiesPage() {
         </Sheet>
 
         <div>
+          {bounds && view === "grid" && (
+            <Button
+              className="mb-3"
+              variant="outline"
+              onClick={() => {
+                setBounds(undefined);
+                void update({ page: undefined });
+              }}
+            >
+              Clear map area
+            </Button>
+          )}
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <h2 className="mr-auto text-lg font-semibold text-primary md:text-xl">
               {total} {total === 1 ? "Property" : "Properties"} in Pune
@@ -368,7 +389,7 @@ function PropertiesPage() {
             </Link>
             <div className="flex overflow-hidden rounded-md border bg-card">
               <button
-                onClick={() => update({ view: undefined })}
+                onClick={() => update({ view: undefined, page: undefined })}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-2 text-sm",
                   view === "grid" && "bg-primary text-primary-foreground",
@@ -393,9 +414,19 @@ function PropertiesPage() {
               <div className="overflow-hidden rounded-xl border">
                 <LeafletMap
                   markers={markers}
+                  initialBounds={bounds}
+                  zoom={11}
                   onBoundsChange={setBounds}
                   className="h-[520px] w-full"
                 />
+              </div>
+              <p className="text-xs text-muted-foreground">
+                Approximate locations · Pan or zoom to update results.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-2">
+                {data?.items.map((p) => (
+                  <PropertyCard key={p.id} p={p} />
+                ))}
               </div>
               {data && markers.length < data.items.length && (
                 <p className="text-xs text-muted-foreground">

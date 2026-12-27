@@ -139,3 +139,5 @@
   font-weight: 600;
   color: var(--color-primary);
 }
+
+select:not([multiple]) { padding-inline-end: 2.25rem; min-height: 2.5rem; }

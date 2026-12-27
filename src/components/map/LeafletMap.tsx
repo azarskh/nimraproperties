@@ -19,11 +19,13 @@ export function LeafletMap({
   pin,
   onPinChange,
   onBoundsChange,
+  initialBounds,
   className,
   zoom = 12,
 }: {
   markers?: MapMarker[];
   pin?: { lat: number; lng: number } | null;
+  initialBounds?: [number, number, number, number] | undefined;
   onBoundsChange?: (bounds: [number, number, number, number]) => void;
   onPinChange?: (p: { lat: number; lng: number }) => void;
   className?: string;
@@ -48,7 +50,17 @@ export function LeafletMap({
       if (cancelled || !el.current || mapRef.current) return;
       libRef.current = lib;
       const center = pin ? [pin.lat, pin.lng] : PUNE_CENTER;
-      const map = lib.map(el.current).setView(center as [number, number], zoom);
+      const map = lib.map(el.current, { minZoom: 6 }).setView(center as [number, number], zoom);
+      if (initialBounds) {
+        const [south, west, north, east] = initialBounds;
+        map.fitBounds(
+          [
+            [south, west],
+            [north, east],
+          ],
+          { animate: false },
+        );
+      }
       lib
         .tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
           attribution: "&copy; OpenStreetMap contributors",
@@ -84,6 +96,7 @@ export function LeafletMap({
       cancelled = true;
       mapRef.current?.remove();
       mapRef.current = null;
+      pinRef.current = null;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
@@ -138,7 +151,12 @@ export function LeafletMap({
         }
         lib
           .marker([first.lat, first.lng], {
-            icon: lib.divIcon({ html: badge, className: "", iconSize: [0, 0] }),
+            icon: lib.divIcon({
+              html: badge,
+              className: "text-center",
+              iconSize: [88, 30],
+              iconAnchor: [44, 15],
+            }),
           })
           .addTo(layerRef.current)
           .bindPopup(popup, { autoPan: false });

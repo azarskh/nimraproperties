@@ -66,6 +66,7 @@ export const Route = createFileRoute("/properties/$slug")({
       ],
       meta: [
         { property: "og:image", content: p.photo_urls[0] ?? productionOrigin + "/favicon.png" },
+        ...(p.slug.startsWith("demo-") ? [{ name: "robots", content: "noindex,nofollow" }] : []),
         { title },
         { name: "description", content: desc },
         { property: "og:title", content: title },
@@ -388,6 +389,11 @@ function PropertyDetail() {
 
           <aside className="space-y-4">
             <TermsSummary data={prop} publicOnly />
+            {prop.slug.startsWith("demo-") && (
+              <p className="mb-3 rounded-xl bg-secondary p-4 font-semibold">
+                Fictional demonstration property. All requests are for testing only.
+              </p>
+            )}
             <div id="interest-card" className="rounded-xl border bg-card p-5 shadow-card">
               <h2 className="text-section-title">I'm Interested</h2>
               <p className="mb-4 text-xs text-muted-foreground">

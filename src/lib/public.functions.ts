@@ -163,7 +163,7 @@ export const listPublicProperties = createServerFn({ method: "POST" })
       default:
         q = q.order("published_at", { ascending: false, nullsFirst: false });
     }
-    q = q.range((page - 1) * size, page * size - 1);
+    q = q.order("id").range((page - 1) * size, page * size - 1);
     const { data, count, error } = await q;
     if (error) {
       console.error(error);

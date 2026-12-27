@@ -40,6 +40,11 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
               <ImageOff className="h-8 w-8" />
             </div>
           )}
+          {p.slug.startsWith("demo-") && (
+            <span className="absolute bottom-2 left-2 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-white">
+              Sample · Unavailable
+            </span>
+          )}
           {p.featured && (
             <span className="absolute left-3 top-3 rounded-md bg-gold px-2 py-0.5 text-xs font-medium text-primary-foreground">
               Featured

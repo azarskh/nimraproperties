@@ -17,7 +17,22 @@ import { cn } from "@/lib/utils";
 export const Route = createFileRoute("/")({
   head: () => ({
     links: [{ rel: "canonical", href: productionOrigin + "/" }],
+    scripts: [
+      {
+        type: "application/ld+json",
+        children: JSON.stringify({
+          "@context": "https://schema.org",
+          "@type": "RealEstateAgent",
+          name: "Nimra Properties",
+          url: productionOrigin,
+          areaServed: "Pune, Maharashtra, India",
+          logo: productionOrigin + "/favicon.png",
+        }),
+      },
+    ],
     meta: [
+      { property: "og:url", content: productionOrigin },
+      { property: "og:image", content: productionOrigin + "/favicon.png" },
       { title: "Nimra Properties — Find a property that feels right in Pune" },
       {
         name: "description",
