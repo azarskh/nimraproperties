@@ -1,3 +1,4 @@
+import { Appointments } from "@/components/Appointments";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { PublicLayout } from "@/components/public/PublicLayout";
@@ -19,7 +20,7 @@ export const Route = createFileRoute("/buyer/dashboard")({
 });
 function Dashboard() {
   const { section } = Route.useSearch();
-  const home = !["profile", "password", "enquiries"].includes(section || "");
+  const home = !["profile", "password", "visits", "enquiries"].includes(section || "");
   const { ids, rename } = useSaved();
   const [profile, set] = useState<Tables<"buyer_profiles"> | null>(null),
     [leads, history] = useState<Database["public"]["Functions"]["my_enquiries"]["Returns"]>([]);
@@ -100,11 +101,13 @@ function Dashboard() {
                 ? profile
                   ? "Welcome, " + profile.full_name
                   : "My Dashboard"
-                : section === "enquiries"
-                  ? "My Enquiries"
-                  : section === "profile"
-                    ? "My Profile"
-                    : "Change Password"}
+                : section === "visits"
+                  ? "Appointments"
+                  : section === "enquiries"
+                    ? "My Enquiries"
+                    : section === "profile"
+                      ? "My Profile"
+                      : "Change Password"}
           </h1>
           {locked ? (
             <Button variant="outline" onClick={signOut}>
@@ -116,6 +119,7 @@ function Dashboard() {
             </Button>
           )}
         </header>
+        {profile && !locked && section === "visits" && <Appointments role="buyer" />}
         {failed && <p role="alert">Unable to load your account. Refresh or sign in again.</p>}
         {!locked && !profile && !failed && <p>Loading account…</p>}
         {profile && !locked && (home || section === "enquiries") && (

@@ -1,3 +1,4 @@
+import { productionOrigin } from "@/lib/production-url";
 import { useSaved } from "@/components/public/saved-context";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
@@ -54,6 +55,7 @@ type S = z.infer<typeof searchSchema>;
 export const Route = createFileRoute("/properties/")({
   validateSearch: searchSchema,
   head: () => ({
+    links: [{ rel: "canonical", href: productionOrigin + "/properties" }],
     meta: [
       { title: "Properties in Pune — Buy, Rent & Lease | Nimra Properties" },
       {
@@ -231,6 +233,7 @@ function PropertiesPage() {
   const [sheet, setSheet] = useState(false);
   useEffect(() => setDraft(s), [s]);
 
+  const [bounds, setBounds] = useState<[number, number, number, number]>();
   const page = s.page ?? 1;
   const view = s.view ?? "grid";
   const hasActiveFilters = Boolean(
@@ -245,7 +248,7 @@ function PropertiesPage() {
     s.amax != null,
   );
   const { data, isLoading } = useQuery({
-    queryKey: ["properties", s],
+    queryKey: ["properties", s, view === "map" ? bounds : undefined],
     placeholderData: keepPreviousData,
     queryFn: () =>
       listPublicProperties({
@@ -261,6 +264,7 @@ function PropertiesPage() {
           maxArea: s.amax,
           sort: s.sort,
           page,
+          bounds: view === "map" ? bounds : undefined,
           pageSize: view === "map" ? 100 : PAGE_SIZE,
         },
       }),
@@ -283,7 +287,9 @@ function PropertiesPage() {
       id: p.id,
       lat: p.latitude!,
       lng: p.longitude!,
-      label: `${formatPrice(p.price, p.purpose, p.listing_terms)} · ${p.title}`,
+      label: p.title,
+      price: formatPrice(p.price, p.purpose, p.listing_terms),
+      image: p.photo_urls[0] ?? "",
       href: `/properties/${p.slug}`,
     }));
 
@@ -385,7 +391,11 @@ function PropertiesPage() {
           {view === "map" ? (
             <div className="space-y-4">
               <div className="overflow-hidden rounded-xl border">
-                <LeafletMap markers={markers} className="h-[520px] w-full" />
+                <LeafletMap
+                  markers={markers}
+                  onBoundsChange={setBounds}
+                  className="h-[520px] w-full"
+                />
               </div>
               {data && markers.length < data.items.length && (
                 <p className="text-xs text-muted-foreground">

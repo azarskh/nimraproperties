@@ -60,7 +60,21 @@ function SellerDetail() {
         .eq("seller_contact_id", sellerId),
     ]);
     if (s.error || a.error || p.error) toast.error("Could not load seller details.");
-    setSeller((s.data ?? []).find((item) => item.id === sellerId) ?? null);
+    const contact = s.data?.find((item) => item.id === sellerId);
+    if (contact) setSeller(contact);
+    else {
+      const profile = await supabase
+        .from("seller_profiles")
+        .select("*")
+        .eq("user_id", sellerId)
+        .maybeSingle();
+      const roles = await supabase.from("user_roles").select("user_id").eq("user_id", sellerId);
+      setSeller(
+        profile.data && roles.data?.length === 0
+          ? { ...profile.data, id: sellerId, auth_user_id: sellerId, listing_count: 0 }
+          : null,
+      );
+    }
     setApps(a.data ?? []);
     setProperties(p.data ?? []);
     setLoading(false);

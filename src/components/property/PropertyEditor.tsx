@@ -1,3 +1,4 @@
+import { MapPicker } from "@/components/map/MapPicker";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { useState, useEffect } from "react";
@@ -26,6 +27,9 @@ export function PropertyEditor({
   close: () => void;
   saved: () => void;
 }) {
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(
+    p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null,
+  );
   const [terms, setTerms] = useState(() => readTerms(p));
   const [purpose, setPurpose] = useState<string>(p.purpose);
   const [category, setCategory] = useState(p.category);
@@ -117,6 +121,8 @@ export function PropertyEditor({
           city: value("city"),
           locality: value("locality"),
           address: value("address") || null,
+          latitude: pin?.lat ?? null,
+          longitude: pin?.lng ?? null,
           carpet_area: number("carpet"),
           ...termsPayload(terms, category, purpose),
           amenities,
@@ -254,6 +260,11 @@ export function PropertyEditor({
             </label>
           ))}
         {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
+        <section className="col-span-full space-y-2">
+          <h3 className="text-sm font-semibold">Property map location</h3>
+          <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
+          <MapPicker value={pin} onChange={setPin} />
+        </section>
         <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
         <label>
           City

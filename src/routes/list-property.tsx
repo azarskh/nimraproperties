@@ -1,3 +1,4 @@
+import { productionOrigin } from "@/lib/production-url";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
@@ -24,6 +25,7 @@ import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 
 export const Route = createFileRoute("/list-property")({
   head: () => ({
+    links: [{ rel: "canonical", href: productionOrigin + "/list-property" }],
     meta: [
       { title: "List Your Property in Pune | Nimra Properties" },
       {

@@ -1,3 +1,4 @@
+import { MapPicker } from "@/components/map/MapPicker";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
@@ -27,6 +28,7 @@ function NewProperty() {
   const [files, setFiles] = useState<{ id: string; file: File; category: PhotoCategory }[]>([]);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [pin, setPin] = useState<{ lat: number; lng: number } | null>(null);
   const [terms, setTerms] = useState(() => readTerms());
   const [purpose, setPurpose] = useState("sell");
   const [category, setCategory] = useState("residential");
@@ -128,6 +130,8 @@ function NewProperty() {
           purpose: String(form.get("purpose") ?? "sell") as "sell" | "rent" | "lease",
           property_type: String(form.get("property_type") ?? "Apartment"),
           locality,
+          latitude: pin?.lat ?? null,
+          longitude: pin?.lng ?? null,
           city: "Pune",
           price,
           ...termsPayload(terms, category, purpose),
@@ -271,6 +275,11 @@ function NewProperty() {
           Negotiated price (₹) · Admin only
           <Input type="number" min="0" name="negotiated" />
         </label>
+        <section className="col-span-full space-y-2">
+          <h3 className="text-sm font-semibold">Property map location</h3>
+          <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
+          <MapPicker value={pin} onChange={setPin} />
+        </section>
         <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
         <div className="space-y-1.5 md:col-span-2">
           <Label htmlFor="address">Address</Label>

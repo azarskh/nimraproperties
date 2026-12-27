@@ -20,7 +20,7 @@ function publicClient() {
 }
 
 const PUBLIC_COLS =
-  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, latitude, longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, listing_terms, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
+  "id, ref_code, slug, title, category, purpose, property_type, bhk, project_name, description, city, locality, latitude:public_latitude, longitude:public_longitude, carpet_area, builtup_area, total_floors, floor_number, property_age, parking, facing, possession_status, furnishing, price, price_negotiable, listing_terms, maintenance, deposit, amenities, landmarks, photos, photo_metadata, video_url, featured, interest_count, published_at, created_at";
 
 export type PublicProperty = {
   id: string;
@@ -106,6 +106,14 @@ const filterSchema = z.object({
   sort: z.enum(["newest", "price_asc", "price_desc", "popular"]).optional(),
   page: z.number().int().min(1).max(500).optional(),
   pageSize: z.number().int().min(1).max(100).optional(),
+  bounds: z
+    .tuple([
+      z.number().min(-90).max(90),
+      z.number().min(-180).max(180),
+      z.number().min(-90).max(90),
+      z.number().min(-180).max(180),
+    ])
+    .optional(),
   featuredFirst: z.boolean().optional(),
 });
 export type PropertyFilters = z.infer<typeof filterSchema>;
@@ -117,6 +125,14 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     const page = f.page ?? 1;
     const size = f.pageSize ?? 12;
     let q = sb.from("properties").select(PUBLIC_COLS, { count: "exact" }).eq("status", "published");
+    if (f.bounds) {
+      const [south, west, north, east] = f.bounds;
+      q = q
+        .gte("public_latitude", south)
+        .lte("public_latitude", north)
+        .gte("public_longitude", west)
+        .lte("public_longitude", east);
+    }
     if (f.ids) q = q.in("id", f.ids);
     if (f.q) {
       const s = f.q.replace(/[%,()]/g, " ").trim();

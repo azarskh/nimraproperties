@@ -71,6 +71,34 @@
       "when": 1797206400005,
       "tag": "0009_listing_revisions",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797206400006,
+      "tag": "0010_public_map_coordinates",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797206400007,
+      "tag": "0011_appointments",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797206400008,
+      "tag": "0012_private_coordinates",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797206400009,
+      "tag": "0013_metrics",
+      "breakpoints": true
     }
   ]
 }

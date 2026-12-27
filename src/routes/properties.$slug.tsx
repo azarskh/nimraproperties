@@ -1,3 +1,5 @@
+import { productionOrigin } from "@/lib/production-url";
+import { Engagement, shared } from "@/components/property/Engagement";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { SaveHeart } from "@/components/public/Saved";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
@@ -47,7 +49,23 @@ export const Route = createFileRoute("/properties/$slug")({
     const title = `${p.title} — ${formatPrice(p.price, p.purpose, p.listing_terms)} | Nimra Properties`;
     const desc = (p.description ?? `${p.property_type} in ${p.locality}, ${p.city}`).slice(0, 155);
     return {
+      links: [
+        { rel: "canonical", href: productionOrigin + "/properties/" + encodeURIComponent(p.slug) },
+      ],
+      scripts: [
+        {
+          type: "application/ld+json",
+          children: JSON.stringify({
+            "@context": "https://schema.org",
+            "@type": "RealEstateListing",
+            name: p.title,
+            description: desc,
+            url: productionOrigin + "/properties/" + encodeURIComponent(p.slug),
+          }).replaceAll("<", "\\u003c"),
+        },
+      ],
       meta: [
+        { property: "og:image", content: p.photo_urls[0] ?? productionOrigin + "/favicon.png" },
         { title },
         { name: "description", content: desc },
         { property: "og:title", content: title },
@@ -101,6 +119,7 @@ function PropertyDetail() {
         await navigator.clipboard.writeText(url);
         toast.success("Link copied");
       }
+      shared(prop.id);
     } catch {
       /* cancelled */
     }
@@ -223,9 +242,7 @@ function PropertyDetail() {
                   {prop.locality}, {prop.city}
                 </p>
               </div>
-              <span className="self-center text-sm text-muted-foreground">
-                {prop.interest_count} {prop.interest_count === 1 ? "person" : "people"} interested
-              </span>{" "}
+              <Engagement id={prop.id} publicPage />{" "}
               <Button variant="outline" onClick={share}>
                 <Share2 className="h-4 w-4" /> Share
               </Button>

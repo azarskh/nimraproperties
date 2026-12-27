@@ -1,3 +1,4 @@
+import { Appointments } from "@/components/Appointments";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -162,6 +163,7 @@ function AdminDashboard() {
           </div>
         </section>
       </div>
+      <Appointments role="admin" />
     </AdminShell>
   );
 }

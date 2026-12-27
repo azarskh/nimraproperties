@@ -1,3 +1,5 @@
+import { Engagement } from "@/components/property/Engagement";
+import { Appointments } from "@/components/Appointments";
 import { TermsSummary, SellerAvailability } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { authMessage } from "@/lib/seller-auth";
@@ -504,6 +506,7 @@ function SellerDashboard() {
                 </p>
               </div>
             </section>
+            <Appointments role="seller" properties={properties} />
             <section className="mt-8">
               <div className="mb-4 flex items-center justify-between">
                 <div>
@@ -727,6 +730,7 @@ function SellerDashboard() {
                   {statusLabel(selectedApplication, selectedProperty)}
                 </DialogDescription>
               </DialogHeader>
+              {selectedProperty && <Engagement id={selectedProperty.id} />}
               {actions(selectedProperty)}
               <SellerApplicationDetails application={selectedApplication} />
               <TermsSummary

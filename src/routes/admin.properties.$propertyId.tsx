@@ -1,3 +1,4 @@
+import { Engagement } from "@/components/property/Engagement";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { PropertyEditor } from "@/components/property/PropertyEditor";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
@@ -204,6 +205,7 @@ function PropertyDetail() {
               </div>
             ))}
           </dl>
+          <Engagement id={property.id} />
           <TermsSummary data={property} />
           <AmenityDisplay selected={property.amenities} />
           <h2 className="font-semibold">Recent activity</h2>

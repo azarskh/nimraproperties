@@ -133,6 +133,7 @@ export function PublicHeader() {
                     "My Dashboard",
                     "Saved Properties",
                     "My Enquiries",
+                    "My Visits",
                     "My Profile",
                     "Change Password",
                   ].map((label, i) => (
@@ -142,13 +143,18 @@ export function PublicHeader() {
                       ) : (
                         <Link
                           to="/buyer/dashboard"
-                          search={{ section: ["home", "", "enquiries", "profile", "password"][i] }}
+                          search={{
+                            section: ["home", "", "enquiries", "visits", "profile", "password"][i],
+                          }}
                         >
                           {label}
                         </Link>
                       )}
                     </DropdownMenuItem>
                   ))}
+                  <DropdownMenuItem onSelect={() => void supabase.auth.signOut({ scope: "local" })}>
+                    Sign Out
+                  </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
               <Button

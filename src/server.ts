@@ -1,4 +1,4 @@
-import { canonicalPage } from "./lib/production-url";
+import { canonicalPage, productionOrigin } from "./lib/production-url";
 import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
@@ -50,8 +50,40 @@ export default {
     try {
       const redirect = canonicalPage(request, process.env["VERCEL_ENV"]);
       if (redirect) return redirect;
+      const { pathname } = new URL(request.url);
+      if (pathname === "/sitemap.xml") {
+        const paths = ["/", "/about", "/contact", "/properties", "/list-property"];
+        const endpoint = new URL("/rest/v1/properties", process.env["SUPABASE_URL"]);
+        endpoint.searchParams.set("select", "slug");
+        endpoint.searchParams.set("status", "eq.published");
+        endpoint.searchParams.set("order", "slug.asc");
+        for (let offset = 0; ; offset += 500) {
+          endpoint.searchParams.set("offset", String(offset));
+          endpoint.searchParams.set("limit", "500");
+          const result = await fetch(endpoint, {
+            headers: { apikey: process.env["SUPABASE_PUBLISHABLE_KEY"]! },
+          });
+          if (!result.ok) return new Response("Sitemap unavailable", { status: 503 });
+          const rows = (await result.json()) as { slug: string }[];
+          for (const row of rows)
+            if (!row.slug.startsWith("demo-"))
+              paths.push("/properties/" + encodeURIComponent(row.slug));
+          if (rows.length < 500) break;
+        }
+        return new Response(
+          '<?xml version="1.0" encoding="UTF-8"?><urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">' +
+            paths.map((path) => "<url><loc>" + productionOrigin + path + "</loc></url>").join("") +
+            "</urlset>",
+          { headers: { "content-type": "application/xml", "cache-control": "public,max-age=300" } },
+        );
+      }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
+      if (
+        process.env["VERCEL_ENV"] === "preview" ||
+        /^\/(admin|seller|buyer|saved)(\/|$)|^\/properties\/demo-/.test(pathname)
+      )
+        response.headers.set("X-Robots-Tag", "noindex, nofollow");
       return await normalizeCatastrophicSsrResponse(response);
     } catch (error) {
       console.error(error);

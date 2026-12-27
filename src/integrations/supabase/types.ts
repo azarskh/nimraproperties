@@ -373,6 +373,8 @@ export type Database = {
           id: string;
           interest_count: number;
           landmarks: Json;
+          public_latitude: number | null;
+          public_longitude: number | null;
           latitude: number | null;
           locality: string;
           longitude: number | null;
@@ -827,6 +829,12 @@ export type Database = {
         Args: { pid: string; expected: string; decision: string; note: string };
         Returns: undefined;
       };
+      property_activity: {
+        Args: { pid: string; event_type?: string; token?: string };
+        Returns: Json;
+      };
+      calendar_items: { Args: never; Returns: Json };
+      calendar_action: { Args: { payload: Json }; Returns: undefined };
       my_listings: { Args: never; Returns: Json };
       my_enquiries: {
         Args: never;
