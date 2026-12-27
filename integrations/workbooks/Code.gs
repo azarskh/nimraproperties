@@ -12,23 +12,28 @@ function startNimraSync() {
 function syncNimra() {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
+  let stage='connect';
   try {
     const response = UrlFetchApp.fetch('https://nimraproperties.vercel.app/api/workbooks', {
       method: 'post', followRedirects: false, muteHttpExceptions: true,
       headers: {Authorization: 'Bearer ' + ScriptApp.getIdentityToken()}
     });
+    stage = 'HTTP '+response.getResponseCode();
     if (response.getResponseCode() !== 200) throw Error('Export unavailable');
     const data = JSON.parse(response.getContentText());
     const ids = ['1I5DdIwMnA_PlAoCb9msJSdD-Wg1cmCKAYh88HRSxJh4','1umds6GxfM2JCCiHzDXx4glwA7J-AnQj5g1IF2-SHRGM'];
     ids.forEach((id,i) => {
+      stage='open '+i;
       const book = SpreadsheetApp.openById(id);
-      if (book.getOwner().getEmail() !== 'azarshaikh48@gmail.com' || book.getEditors().some(u=>u.getEmail() !== book.getOwner().getEmail()) || book.getViewers().length) throw Error('Check workbook privacy');
+      stage='permission '+i;
+      if (book.getOwner().getEmail() !== 'azarshaikh48@gmail.com' || book.getEditors().some(u=>u.getEmail() !== book.getOwner().getEmail()) || book.getViewers().some(u=>u.getEmail() !== book.getOwner().getEmail())) throw Error('Check workbook privacy');
+      stage='write '+i;
       Object.entries(data[i]).forEach(([name,rows]) => mirror_(book,name,rows));
       mirror_(book,'Sync',[['latest_success'],[new Date().toISOString()]]);
     });
     SpreadsheetApp.flush();
   } catch (_) {
-    throw Error('Nimra sync failed. Check authorization and workbook access. Scheduled sync retries every 15 minutes.');
+    throw Error(stage+' Nimra sync failed. Check authorization and workbook access. Scheduled sync retries every 15 minutes.');
   } finally { lock.releaseLock(); }
 }
 function mirror_(book,name,rows) {
