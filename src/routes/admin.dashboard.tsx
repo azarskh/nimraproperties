@@ -12,6 +12,7 @@ import {
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { notificationPath } from "@/lib/admin-notifications";
 
 export const Route = createFileRoute("/admin/dashboard")({
   head: () => ({ meta: [{ title: "Admin dashboard | Nimra Properties" }] }),
@@ -32,28 +33,47 @@ function AdminDashboard() {
     published: number;
     visits: number;
     shoots: number;
+    revisions: number;
+    newLeads: number;
+    unpaidShoots: number;
     upcoming: { id: string; kind: string; title: string; start: string }[];
   } | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [recent, setRecent] = useState<Tables<"seller_applications">[]>([]);
+  const [notifications, setNotifications] = useState<Tables<"admin_notifications">[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [summary, apps, buyers, published, calendar] = await Promise.all([
-        supabase.rpc("admin_seller_counts"),
-        supabase
-          .from("seller_applications")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(6),
-        supabase.from("buyer_profiles").select("user_id", { count: "exact", head: true }),
-        supabase
-          .from("properties")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "published"),
-        supabase.rpc("calendar_items"),
-      ]);
+      const [summary, apps, buyers, published, calendar, revisions, leads, unpaid, activity] =
+        await Promise.all([
+          supabase.rpc("admin_seller_counts"),
+          supabase
+            .from("seller_applications")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(6),
+          supabase.from("buyer_profiles").select("user_id", { count: "exact", head: true }),
+          supabase
+            .from("properties")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "published"),
+          supabase.rpc("calendar_items"),
+          supabase.rpc("pending_revisions"),
+          supabase
+            .from("enquiries")
+            .select("id", { count: "exact", head: true })
+            .eq("status", "new"),
+          supabase
+            .from("photo_shoots")
+            .select("id", { count: "exact", head: true })
+            .eq("payment_status", "unpaid"),
+          supabase
+            .from("admin_notifications")
+            .select("*")
+            .order("created_at", { ascending: false })
+            .limit(5),
+        ]);
       if (!active) return;
       if (summary.error || apps.error) {
         setError(true);
@@ -61,6 +81,7 @@ function AdminDashboard() {
       }
       setCounts(summary.data?.[0] ?? null);
       setRecent(apps.data ?? []);
+      setNotifications(activity.data ?? []);
       const events = (calendar.data ?? []) as unknown as {
         id: string;
         kind: string;
@@ -73,6 +94,9 @@ function AdminDashboard() {
         published: published.count ?? 0,
         visits: events.filter((e) => e.kind === "visit" && e.status === "requested").length,
         shoots: events.filter((e) => e.kind === "shoot" && e.status === "requested").length,
+        revisions: Array.isArray(revisions.data) ? revisions.data.length : 0,
+        newLeads: leads.count ?? 0,
+        unpaidShoots: unpaid.count ?? 0,
         upcoming: events
           .filter((e) => e.status === "scheduled" && e.start && new Date(e.start) > new Date())
           .slice(0, 5) as { id: string; kind: string; title: string; start: string }[],
@@ -86,12 +110,15 @@ function AdminDashboard() {
     { label: "Seller contacts", value: counts?.seller_count ?? "—", icon: Users },
     { label: "Properties", value: counts?.listing_count ?? "—", icon: Building2 },
     { label: "Awaiting review", value: counts?.pending_count ?? "—", icon: ClipboardCheck },
+    { label: "Re-review", value: operations?.revisions ?? "—", icon: ClipboardCheck },
     { label: "Buyer enquiries", value: counts?.enquiry_count ?? "—", icon: MessageSquare },
     { label: "Buyer interests", value: counts?.interest_count ?? "—", icon: HandCoins },
     { label: "Registered buyers", value: operations?.buyers ?? "—", icon: Users },
     { label: "Published", value: operations?.published ?? "—", icon: Building2 },
     { label: "Visit requests", value: operations?.visits ?? "—", icon: ClipboardCheck },
     { label: "Photoshoot requests", value: operations?.shoots ?? "—", icon: ClipboardCheck },
+    { label: "New leads", value: operations?.newLeads ?? "—", icon: MessageSquare },
+    { label: "Unpaid photoshoots", value: operations?.unpaidShoots ?? "—", icon: HandCoins },
   ];
   const actions = [
     ["Review applications", "/admin/applications", "Check new seller submissions"],
@@ -109,6 +136,32 @@ function AdminDashboard() {
         </p>
       </div>
       <ListingUpdates compact />
+      <section className="mt-6 rounded-xl border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
+          <Link to="/admin/notifications" className="text-sm text-primary underline">
+            All notifications
+          </Link>
+        </div>
+        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+          <Link to="/admin/properties" className="rounded-lg border p-3 hover:bg-secondary">
+            <strong className="block text-2xl">{counts?.pending_count ?? "—"}</strong>
+            <span className="text-sm">Applications awaiting review</span>
+          </Link>
+          <Link to="/admin/properties" className="rounded-lg border p-3 hover:bg-secondary">
+            <strong className="block text-2xl">{operations?.revisions ?? "—"}</strong>
+            <span className="text-sm">Property updates for re-review</span>
+          </Link>
+          <Link to="/admin/enquiries" className="rounded-lg border p-3 hover:bg-secondary">
+            <strong className="block text-2xl">{operations?.newLeads ?? "—"}</strong>
+            <span className="text-sm">New enquiries and interests</span>
+          </Link>
+          <Link to="/admin/visits" className="rounded-lg border p-3 hover:bg-secondary">
+            <strong className="block text-2xl">{operations?.visits ?? "—"}</strong>
+            <span className="text-sm">Visit requests</span>
+          </Link>
+        </div>
+      </section>
       {error && (
         <p
           role="alert"
@@ -150,6 +203,36 @@ function AdminDashboard() {
           ))
         ) : (
           <p className="mt-3 text-sm text-muted-foreground">No upcoming confirmed appointments.</p>
+        )}
+      </section>
+      <section className="mt-7 rounded-xl border bg-card p-5">
+        <div className="flex items-center justify-between gap-3">
+          <h2 className="text-lg font-semibold text-primary">Recent activity</h2>
+          <Link to="/admin/notifications" className="text-sm text-primary underline">
+            View all
+          </Link>
+        </div>
+        {notifications.length ? (
+          <ul className="mt-3 divide-y">
+            {notifications.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
+              >
+                <a
+                  href={notificationPath(item)}
+                  className="font-medium text-primary hover:underline"
+                >
+                  {item.title}
+                </a>
+                <span className="text-xs text-muted-foreground">
+                  {new Date(item.created_at).toLocaleString("en-IN")}
+                </span>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">No recent notifications.</p>
         )}
       </section>
       <div className="mt-7 grid gap-5 lg:grid-cols-[1.5fr_1fr]">

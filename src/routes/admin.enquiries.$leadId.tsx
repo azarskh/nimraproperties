@@ -6,17 +6,25 @@ import type { Tables } from "@/integrations/supabase/types";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { StatusBadge } from "@/components/ui/status-badge";
 export const Route = createFileRoute("/admin/enquiries/$leadId")({ component: LeadDetail });
 function LeadDetail() {
   const { leadId } = Route.useParams();
   const [lead, set] = useState<Tables<"enquiries"> | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [busy, setBusy] = useState(false);
   useEffect(() => {
     void supabase
       .from("enquiries")
       .select("*")
       .eq("id", leadId)
       .maybeSingle()
-      .then(({ data }) => set(data));
+      .then(({ data, error }) => {
+        set(data);
+        setFailed(!!error);
+        setLoading(false);
+      });
   }, [leadId]);
   return (
     <AdminShell>
@@ -28,9 +36,15 @@ function LeadDetail() {
           <h1 className="mt-4 text-3xl font-semibold text-primary">
             {lead.ref_code} · {lead.name}
           </h1>
-          <p className="mt-2">
-            {lead.buyer_id ? "Registered buyer" : "Guest"} · {lead.kind} · {lead.status}
-          </p>
+          <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
+            <span>{lead.buyer_id ? "Registered buyer" : "Guest contact"}</span>
+            <span>· {lead.kind === "interest" ? "Interest" : "Enquiry"}</span>
+            <span>
+              · Received{" "}
+              {new Date(lead.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
+            </span>
+            <StatusBadge status={lead.status} />
+          </div>
           <section className="mt-6 rounded-xl border bg-card p-5">
             <h2 className="font-semibold">Contact and property</h2>
             <p>
@@ -43,14 +57,22 @@ function LeadDetail() {
             className="mt-6 space-y-3 rounded-xl border bg-card p-5"
             onSubmit={async (e) => {
               e.preventDefault();
+              if (busy) return;
               const f = new FormData(e.currentTarget);
-              const { error } = await supabase
+              setBusy(true);
+              const { data, error } = await supabase
                 .from("enquiries")
                 .update({ status: String(f.get("status")), notes: String(f.get("notes")) })
                 .eq("id", lead.id)
-                .eq("updated_at", lead.updated_at);
-              if (error) toast.error("Refresh and try again");
-              else toast.success("Follow-up saved");
+                .eq("updated_at", lead.updated_at)
+                .select()
+                .maybeSingle();
+              setBusy(false);
+              if (error || !data) toast.error("This lead changed. Refresh and try again.");
+              else {
+                set(data);
+                toast.success("Follow-up saved");
+              }
             }}
           >
             <label className="block">
@@ -69,11 +91,13 @@ function LeadDetail() {
               Private notes
               <Textarea name="notes" defaultValue={lead.notes ?? ""} />
             </label>
-            <Button>Save follow-up</Button>
+            <Button disabled={busy}>{busy ? "Saving…" : "Save follow-up"}</Button>
           </form>
         </>
       ) : (
-        <p className="mt-6">Loading lead…</p>
+        <p className="mt-6" role={failed ? "alert" : undefined}>
+          {loading ? "Loading lead…" : failed ? "Could not load this lead." : "Lead not found."}
+        </p>
       )}
     </AdminShell>
   );

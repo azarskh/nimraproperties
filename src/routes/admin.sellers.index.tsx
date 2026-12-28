@@ -146,20 +146,20 @@ function Sellers() {
                   <th className="px-4 py-3 font-medium">Email</th>
                   <th className="px-4 py-3 font-medium">Phone</th>
                   <th className="px-4 py-3 font-medium">Properties</th>
-                  <th className="px-4 py-3 font-medium">Portal access</th>
-                  <th className="px-4 py-3 font-medium">Details</th>
+                  <th className="px-4 py-3 font-medium">Registered / Added</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
                 {visible.map((seller) => (
                   <tr key={seller.id} className="transition-colors hover:bg-secondary/30">
                     <td className="px-4 py-4 font-medium">
-                      {seller.full_name || "Seller"}
-                      <small className="block">{seller.id}</small>
-                      <small>
-                        {seller.auth_user_id ? "Registered" : "Added"}{" "}
-                        {new Date(seller.created_at).toLocaleDateString("en-IN")}
-                      </small>
+                      <Link
+                        to="/admin/sellers/$sellerId"
+                        params={{ sellerId: seller.id }}
+                        className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                      >
+                        {seller.full_name || "Seller"}
+                      </Link>
                     </td>
                     <td className="px-4 py-4">{seller.email || "—"}</td>
                     <td className="px-4 py-4">{seller.phone || "—"}</td>
@@ -173,16 +173,7 @@ function Sellers() {
                       </span>
                     </td>
                     <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                      {seller.auth_user_id ? "Seller account" : "Contact only"}
-                    </td>
-                    <td className="px-4 py-4">
-                      <Link
-                        to="/admin/sellers/$sellerId"
-                        params={{ sellerId: seller.id }}
-                        className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        Open seller
-                      </Link>
+                      {new Date(seller.created_at).toLocaleDateString("en-IN")}
                     </td>
                   </tr>
                 ))}

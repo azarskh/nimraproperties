@@ -8,7 +8,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, ImageOff, LoaderCircle } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -169,9 +169,7 @@ function PropertyDetail() {
             {property.source_type === "manual_entry" ? "Nimra managed" : "Seller submission"}
           </p>
         </div>
-        <Badge variant={property.status === "published" ? "default" : "secondary"}>
-          {property.deleted_at ? "In trash" : property.status}
-        </Badge>
+        <StatusBadge status={property.deleted_at ? "archived" : property.status} />
       </header>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]">
         <section className="space-y-6 rounded-xl border bg-card p-5">

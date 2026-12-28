@@ -4,6 +4,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { Link } from "@tanstack/react-router";
+import { StatusBadge } from "@/components/ui/status-badge";
 
 type Item = {
   id: string;
@@ -67,7 +69,7 @@ export function Appointments({
 }: {
   role: "admin" | "buyer" | "seller";
   properties?: { id: string; title: string }[];
-  kind?: "visit" | "shoot";
+  kind?: "visit" | "shoot" | "assistance";
   focusId?: string;
 }) {
   const [items, set] = useState<Item[] | null>(null),
@@ -149,8 +151,7 @@ export function Appointments({
   }
   const visible = items?.filter(
     (i) =>
-      (!kind ||
-        (kind === "shoot" ? i.kind === "shoot" || i.kind === "assistance" : i.kind === kind)) &&
+      (!kind || i.kind === kind || (!!focusId && i.id === focusId)) &&
       (!focusId || i.id === focusId) &&
       (!date || !!(i.start && inPeriod(i.start))),
   );
@@ -172,17 +173,21 @@ export function Appointments({
     <section id="appointments" className="my-6 space-y-4 rounded-xl border bg-card p-5 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
         <h2 className="text-xl font-semibold text-primary">
-          {admin
-            ? "Appointment calendar"
-            : role === "seller"
-              ? "Visits & listing help"
-              : "My Visits"}
+          {focusId
+            ? "Appointment details"
+            : admin
+              ? "Appointment requests"
+              : kind === "shoot"
+                ? "My Photoshoots"
+                : kind === "assistance"
+                  ? "Listing Assistance"
+                  : "My Site Visits"}
         </h2>
         <Button variant="outline" size="sm" onClick={() => refresh((n) => n + 1)}>
           Refresh
         </Button>
       </header>
-      {admin && (
+      {admin && !focusId && (
         <>
           <div className="flex flex-wrap items-end gap-2">
             {(["day", "week", "month"] as const).map((p) => (
@@ -232,16 +237,17 @@ export function Appointments({
               All requests
             </Button>
           </div>
-          <details>
-            <summary className="cursor-pointer">Set admin unavailable</summary>
-            {times("block")}
-          </details>
+          <Link to="/admin/availability" className="text-primary underline">
+            Manage admin availability
+          </Link>
         </>
       )}
-      {role === "seller" && (
+      {role === "seller" && kind !== "visit" && (
         <details>
           <summary className="cursor-pointer font-semibold">
-            Get Help Listing Your Property · Professional Photoshoot ₹999
+            {kind === "shoot"
+              ? "Request Professional Photoshoot · ₹999"
+              : "Get Help Listing Your Property"}
           </summary>
           <form
             className="mt-4 grid gap-3"
@@ -252,8 +258,12 @@ export function Appointments({
             }}
           >
             <select aria-label="Service" name="service" className="h-10 rounded-md border px-3">
-              <option value="assistance">Get Help Listing Your Property</option>
-              <option value="shoot">Request Professional Photoshoot — ₹999</option>
+              {kind !== "shoot" && (
+                <option value="assistance">Get Help Listing Your Property</option>
+              )}
+              {kind !== "assistance" && (
+                <option value="shoot">Request Professional Photoshoot — ₹999</option>
+              )}
             </select>
             <select aria-label="Property" name="property" className="h-10 rounded-md border px-3">
               <option value="">New property</option>
@@ -312,9 +322,7 @@ export function Appointments({
                   }{" "}
                   · {i.title}
                 </strong>
-                <span className="rounded bg-secondary px-2 capitalize">
-                  {i.status.replaceAll("_", " ")}
-                </span>
+                <StatusBadge status={i.status} />
               </div>
               {i.start && i.finish && (
                 <p>

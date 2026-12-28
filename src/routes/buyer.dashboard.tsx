@@ -23,7 +23,8 @@ function Dashboard() {
   const home = !["profile", "password", "visits", "enquiries"].includes(section || "");
   const { ids, rename } = useSaved();
   const [profile, set] = useState<Tables<"buyer_profiles"> | null>(null),
-    [leads, history] = useState<Database["public"]["Functions"]["my_enquiries"]["Returns"]>([]);
+    [leads, history] = useState<Database["public"]["Functions"]["my_enquiries"]["Returns"]>([]),
+    [visits, setVisits] = useState<{ id: string; status: string; kind: string }[]>([]);
   const [locked, lock] = useState(false),
     [busy, wait] = useState(false),
     [failed, fail] = useState(false);
@@ -58,9 +59,10 @@ function Dashboard() {
         await navigate({ to: kind.data === "admin" ? "/admin/dashboard" : "/seller/dashboard" });
         return;
       }
-      const [p, l] = await Promise.all([
+      const [p, l, appointments] = await Promise.all([
         supabase.from("buyer_profiles").select("*").eq("user_id", user.id).single(),
         supabase.rpc("my_enquiries"),
+        supabase.rpc("calendar_items"),
       ]);
       if (!active) return;
       if (p.error || l.error) {
@@ -69,6 +71,12 @@ function Dashboard() {
       }
       set(p.data);
       history(l.data);
+      if (!appointments.error)
+        setVisits(
+          ((appointments.data ?? []) as { id: string; status: string; kind: string }[]).filter(
+            (item) => item.kind === "visit",
+          ),
+        );
     }
     void load();
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -78,6 +86,7 @@ function Dashboard() {
       ) {
         set(null);
         history([]);
+        setVisits([]);
         void navigate({ to: "/buyer/login" });
       }
     });
@@ -113,11 +122,11 @@ function Dashboard() {
             <Button variant="outline" onClick={signOut}>
               Sign out
             </Button>
-          ) : (
+          ) : home ? (
             <Button asChild>
               <Link to="/properties">Browse Properties</Link>
             </Button>
-          )}
+          ) : null}
         </header>
         {profile && !locked && section === "visits" && <Appointments role="buyer" />}
         {failed && <p role="alert">Unable to load your account. Refresh or sign in again.</p>}
@@ -126,15 +135,16 @@ function Dashboard() {
           <>
             {home && (
               <section>
-                <div className="mb-7 grid grid-cols-2 gap-4">
+                <div className="mb-7 grid gap-4 sm:grid-cols-3">
                   {[
                     ["Saved properties", ids.length],
                     ["Enquiries", leads.length],
+                    ["Site visits", visits.length],
                   ].map(([title, n], i) => (
                     <Link
                       key={title}
                       to={i ? "/buyer/dashboard" : "/saved"}
-                      search={i ? { section: "enquiries" } : {}}
+                      search={i ? { section: i === 1 ? "enquiries" : "visits" } : {}}
                       className="rounded-xl border bg-card p-5 text-primary"
                     >
                       {title}
@@ -144,12 +154,21 @@ function Dashboard() {
                 </div>
                 <h2 className="mb-4 text-xl font-semibold">Saved properties</h2>
                 <SavedList limit={3} />
+                {visits.some((item) =>
+                  ["proposed", "awaiting_confirmation"].includes(item.status),
+                ) && (
+                  <Link
+                    to="/buyer/dashboard"
+                    search={{ section: "visits" }}
+                    className="mt-5 block rounded-xl border border-amber-300 bg-amber-50 p-4 font-medium text-primary"
+                  >
+                    A site visit needs your response. Review proposed times →
+                  </Link>
+                )}
               </section>
             )}
             <section>
-              <h2 className="mb-4 text-xl font-semibold">
-                {home ? "Recent enquiries" : "My enquiries"}
-              </h2>
+              {home && <h2 className="mb-4 text-xl font-semibold">Recent enquiries</h2>}
               {!leads.length && (
                 <p>
                   No enquiries yet.{" "}
@@ -203,8 +222,7 @@ function Dashboard() {
                 }
               }}
             >
-              <h2 className="text-lg font-semibold">My profile</h2>
-              <p className="break-all text-sm">{profile.email} · Unverified</p>
+              <p className="break-all text-sm">{profile.email} · Not independently verified</p>
               <label>
                 Full name
                 <Input required name="name" maxLength={100} defaultValue={profile.full_name} />
@@ -241,7 +259,6 @@ function Dashboard() {
                 }
               }}
             >
-              <h2 className="text-lg font-semibold">Change password</h2>
               <p className="text-sm">Use at least 12 characters.</p>
               {["new", "confirm"].map((k) => (
                 <div key={k}>

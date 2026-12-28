@@ -24,6 +24,7 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
+import { AdminNotifications } from "@/components/admin/AdminNotifications";
 
 const NAV = [
   { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
@@ -166,25 +167,31 @@ export function AdminShell({ children }: { children: ReactNode }) {
         <Link to="/admin/dashboard" className="font-semibold text-primary">
           Nimra Properties <span className="text-xs font-normal text-muted-foreground">Admin</span>
         </Link>
-        <Sheet>
-          <SheetTrigger asChild>
-            <Button variant="outline" size="icon" aria-label="Open admin navigation">
-              <Menu className="h-4 w-4" />
-            </Button>
-          </SheetTrigger>
-          <SheetContent side="left" className="flex flex-col">
-            <SheetHeader className="mb-5 text-left">
-              <SheetTitle className="text-primary">Admin workspace</SheetTitle>
-            </SheetHeader>
-            <NavigationLinks mobile />
-            <Button variant="outline" className="mt-auto justify-start" onClick={signOut}>
-              <LogOut className="mr-3 h-4 w-4" />
-              Sign out
-            </Button>
-          </SheetContent>
-        </Sheet>
+        <div className="flex items-center gap-2">
+          <AdminNotifications />
+          <Sheet>
+            <SheetTrigger asChild>
+              <Button variant="outline" size="icon" aria-label="Open admin navigation">
+                <Menu className="h-4 w-4" />
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="left" className="flex flex-col">
+              <SheetHeader className="mb-5 text-left">
+                <SheetTitle className="text-primary">Admin workspace</SheetTitle>
+              </SheetHeader>
+              <NavigationLinks mobile />
+              <Button variant="outline" className="mt-auto justify-start" onClick={signOut}>
+                <LogOut className="mr-3 h-4 w-4" />
+                Sign out
+              </Button>
+            </SheetContent>
+          </Sheet>
+        </div>
       </header>
 
+      <header className="hidden items-center justify-end border-b bg-card px-6 py-2 md:flex">
+        <AdminNotifications />
+      </header>
       <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
     </div>
   );

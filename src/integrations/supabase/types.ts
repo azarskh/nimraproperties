@@ -8,6 +8,34 @@ export type Database = {
   };
   public: {
     Tables: {
+      admin_notifications: {
+        Row: {
+          id: string;
+          recipient_id: string;
+          event_key: string;
+          event_type: string;
+          entity_type: string;
+          entity_id: string;
+          title: string;
+          description: string;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          recipient_id: string;
+          event_key: string;
+          event_type: string;
+          entity_type: string;
+          entity_id: string;
+          title: string;
+          description: string;
+          created_at?: string;
+          read_at?: string | null;
+        };
+        Update: { read_at?: string | null };
+        Relationships: [];
+      };
       activity_logs: {
         Row: {
           action: string;
@@ -835,6 +863,16 @@ export type Database = {
       };
       calendar_items: { Args: never; Returns: Json };
       calendar_action: { Args: { payload: Json }; Returns: undefined };
+      manage_admin_block: {
+        Args: {
+          block_id: string | null;
+          action: string;
+          local_start: string | null;
+          minutes: number | null;
+          reason: string;
+        };
+        Returns: string;
+      };
       my_listings: { Args: never; Returns: Json };
       my_enquiries: {
         Args: never;

@@ -5,6 +5,7 @@ import { ArrowLeft } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/admin/sellers/$sellerId")({
@@ -189,7 +190,7 @@ function SellerDetail() {
                       )}
                     </div>
                     <div className="flex flex-wrap items-center gap-3">
-                      <Badge variant="secondary">{item.status.replaceAll("_", " ")}</Badge>
+                      <StatusBadge status={item.status} />
                       {item.interestCount != null && (
                         <span className="text-xs text-muted-foreground">
                           {item.interestCount} interests

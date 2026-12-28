@@ -3,7 +3,7 @@ import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
@@ -20,7 +20,7 @@ type Application = Tables<"seller_applications">;
 export function Applications() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState("all");
+  const [status, setStatus] = useState("active");
   const [query, setQuery] = useState("");
 
   useEffect(() => {
@@ -37,7 +37,12 @@ export function Applications() {
 
   const filtered = applications.filter(
     (item) =>
-      (status === "all" || item.status === status) &&
+      (status === "all" ||
+        (status === "active" &&
+          !item.property_id &&
+          item.status !== "rejected" &&
+          item.status !== "converted") ||
+        item.status === status) &&
       `${item.ref_code} ${item.title} ${item.owner_name} ${item.locality}`
         .toLowerCase()
         .includes(query.toLowerCase()),
@@ -63,7 +68,8 @@ export function Applications() {
             onChange={(event) => setStatus(event.target.value)}
             className="h-10 min-w-40 rounded-md border bg-background px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
           >
-            <option value="all">All applications</option>
+            <option value="active">Active queue</option>
+            <option value="all">All applications and history</option>
             <option value="pending_review">Pending review</option>
             <option value="under_verification">Under verification</option>
             <option value="changes_requested">Changes requested</option>
@@ -138,9 +144,7 @@ export function Applications() {
                       {new Date(item.created_at).toLocaleDateString()}
                     </td>
                     <td className="px-4 py-4">
-                      <Badge variant={item.status === "rejected" ? "destructive" : "secondary"}>
-                        {item.status.replaceAll("_", " ")}
-                      </Badge>
+                      <StatusBadge status={item.status} />
                     </td>
                   </tr>
                 ))}

@@ -1,10 +1,7 @@
-import { Engagement } from "@/components/property/Engagement";
-import { Appointments } from "@/components/Appointments";
-import { TermsSummary, SellerAvailability } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   ArrowRight,
   Building2,
@@ -18,17 +15,8 @@ import {
 import { toast } from "sonner";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Textarea } from "@/components/ui/textarea";
 import { SellerPropertyForm, type ApplicationInput } from "@/components/seller/SellerPropertyForm";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -41,6 +29,13 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/seller/dashboard")({
+  validateSearch: (
+    search,
+  ): { edit?: string | undefined; editApp?: string | undefined; add?: boolean } => ({
+    edit: typeof search["edit"] === "string" ? search["edit"] : undefined,
+    editApp: typeof search["editApp"] === "string" ? search["editApp"] : undefined,
+    add: search["add"] === true || search["add"] === "true" || search["add"] === "1",
+  }),
   head: () => ({ meta: [{ title: "Seller dashboard | Nimra Properties" }] }),
   component: SellerDashboard,
 });
@@ -112,11 +107,16 @@ function statusLabel(app: Application, property?: Property) {
 }
 
 function SellerDashboard() {
+  const { edit, editApp, add } = Route.useSearch();
+  const handledEdit = useRef<string | null>(null);
   const navigate = useNavigate();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Tables<"seller_profiles"> | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
   const [properties, setProperties] = useState<Property[]>([]);
+  const [appointments, setAppointments] = useState<
+    { id: string; kind: string; status: string; start: string | null }[]
+  >([]);
   const [saving, setSaving] = useState(false);
   const [locked, setLocked] = useState(false);
   const [password1, setPassword1] = useState("");
@@ -124,9 +124,6 @@ function SellerDashboard() {
   const [showAddProperty, setShowAddProperty] = useState(false);
   const [editingLive, editLive] = useState<Property | null>(null);
   const [editingApplication, setEditingApplication] = useState<Application | null>(null);
-  const [profileOpen, setProfileOpen] = useState(false);
-  const [editingProfile, setEditingProfile] = useState(false);
-  const [selectedApplication, setSelectedApplication] = useState<Application | null>(null);
 
   const load = useCallback(async () => {
     const {
@@ -157,6 +154,7 @@ function SellerDashboard() {
       { data: p, error: profileError },
       { data: apps, error: appError },
       { data: ownedProperties, error: propertyError },
+      { data: appointmentRows },
     ] = await Promise.all([
       supabase.from("seller_profiles").select("*").eq("user_id", user.id).maybeSingle(),
       supabase
@@ -165,18 +163,69 @@ function SellerDashboard() {
         .eq("owner_user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase.rpc("my_listings"),
+      supabase.rpc("calendar_items"),
     ]);
     if (profileError || appError || propertyError)
       toast.error("Could not load your seller account. Please try again.");
     setProfile(p);
     setApplications(apps ?? []);
     setProperties((ownedProperties ?? []) as unknown as Property[]);
+    setAppointments(
+      (appointmentRows ?? []) as unknown as {
+        id: string;
+        kind: string;
+        status: string;
+        start: string | null;
+      }[],
+    );
     setLoading(false);
   }, [navigate]);
+
+  const listingInput = useCallback(
+    (p: Property, proposal = false): Application => {
+      const row = (proposal && !p.revision?.stale && p.revision?.proposal) || p;
+      return {
+        id: p.application_id ?? p.id,
+        ref_code: p.ref_code,
+        city: p.city,
+        status: p.status,
+        title: row.title,
+        category: row.category,
+        purpose: row.purpose,
+        property_type: row.property_type,
+        locality: row.locality,
+        expected_price: row.price,
+        photo_paths: row.photos,
+        owner_name: profile?.full_name ?? "",
+        owner_phone: profile?.phone ?? "",
+        admin_notes: p.revision?.remarks || null,
+        details: {
+          description: row.description,
+          address: row.address,
+          bhk: row.bhk,
+          carpet_area: row.carpet_area,
+          builtup_area: row.builtup_area,
+          amenities: row.amenities,
+          photo_metadata: row.photo_metadata,
+          listing_terms: row.listing_terms,
+          private_pricing: row.private_pricing,
+          visit_availability: row.visit_availability,
+          maintenance: row.maintenance,
+          deposit: row.deposit,
+          price_negotiable: row.price_negotiable,
+        },
+      };
+    },
+    [profile],
+  );
 
   useEffect(() => {
     void load();
   }, [load]);
+
+  useEffect(() => {
+    if (add && !loading && profile && !locked) setShowAddProperty(true);
+  }, [add, loading, profile, locked]);
 
   const activeCount = useMemo(() => {
     const inReview = applications.filter((a) =>
@@ -197,28 +246,24 @@ function SellerDashboard() {
     () => new Map(properties.filter((p) => p.application_id).map((p) => [p.application_id!, p])),
     [properties],
   );
-
-  async function updateProfile(e: React.FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    const data = new FormData(e.currentTarget);
-    setSaving(true);
-    const { error } = await supabase
-      .from("seller_profiles")
-      .update({
-        full_name: String(data.get("full_name") ?? "").trim(),
-        phone: String(data.get("phone") ?? "").trim(),
-        alternate_phone: String(data.get("alternate_phone") ?? "").trim() || null,
-        address: String(data.get("address") ?? "").trim() || null,
-      })
-      .eq("user_id", profile?.user_id ?? "");
-    setSaving(false);
-    if (error) {
-      toast.error("Could not save profile.");
-      return;
+  useEffect(() => {
+    const key = edit ? `property:${edit}` : editApp ? `application:${editApp}` : null;
+    if (!key || handledEdit.current === key || loading || !profile) return;
+    if (edit) {
+      const property = properties.find((item) => item.id === edit);
+      if (!property || !["published", "archived"].includes(property.status)) return;
+      handledEdit.current = key;
+      editLive(property);
+      setEditingApplication(listingInput(property, true));
+    } else if (editApp) {
+      const application = applications.find(
+        (item) => item.id === editApp && item.status === "changes_requested",
+      );
+      if (!application) return;
+      handledEdit.current = key;
+      setEditingApplication(application);
     }
-    toast.success("Profile updated.");
-    await load();
-  }
+  }, [edit, editApp, loading, profile, properties, applications, listingInput]);
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -321,40 +366,6 @@ function SellerDashboard() {
       </main>
     );
 
-  function listingInput(p: Property, proposal = false): Application {
-    const row = (proposal && !p.revision?.stale && p.revision?.proposal) || p;
-    return {
-      id: p.application_id ?? p.id,
-      ref_code: p.ref_code,
-      city: p.city,
-      status: p.status,
-      title: row.title,
-      category: row.category,
-      purpose: row.purpose,
-      property_type: row.property_type,
-      locality: row.locality,
-      expected_price: row.price,
-      photo_paths: row.photos,
-      owner_name: profile!.full_name,
-      owner_phone: profile!.phone,
-      admin_notes: p.revision?.remarks || null,
-      details: {
-        description: row.description,
-        address: row.address,
-        bhk: row.bhk,
-        carpet_area: row.carpet_area,
-        builtup_area: row.builtup_area,
-        amenities: row.amenities,
-        photo_metadata: row.photo_metadata,
-        listing_terms: row.listing_terms,
-        private_pricing: row.private_pricing,
-        visit_availability: row.visit_availability,
-        maintenance: row.maintenance,
-        deposit: row.deposit,
-        price_negotiable: row.price_negotiable,
-      },
-    };
-  }
   function actions(p?: Property) {
     if (!p || !["published", "archived"].includes(p.status)) return null;
     const r = p.revision;
@@ -375,7 +386,6 @@ function SellerDashboard() {
           <Button
             size="sm"
             onClick={() => {
-              setSelectedApplication(null);
               editLive(p);
               setEditingApplication(listingInput(p, true));
               window.scrollTo(0, 0);
@@ -386,32 +396,62 @@ function SellerDashboard() {
           </Button>
         )}
         <details className="rounded-md border p-3">
-          <summary className="cursor-pointer font-medium">{p.status === "archived" ? "Request restoration" : "Property availability"}</summary>
-          <form className="mt-3 space-y-2" onSubmit={async e=>{
-            e.preventDefault();
-            const form=new FormData(e.currentTarget);
-            const call=supabase.rpc as unknown as (name:string,args:Record<string,string>)=>Promise<{error:{message:string}|null}>;
-            const {error}=await call("request_property_status",{pid:p.id,requested:String(form.get("requested")),reason:String(form.get("reason"))});
-            if(error) toast.error("Unable to send request. Refresh and try again.");
-            else {toast.success("Request sent to the Nimra team.");window.location.reload()}
-          }}>
-            <select name="requested" className="h-10 w-full rounded-md border bg-background px-3 pr-10">
-              {p.status === "archived" ? <option value="restore">Restore listing</option> : <>
-                <option value="unpublish">Temporarily unpublish</option>
-                <option value="archive">Remove listing</option>
-                <option value={p.purpose === "sell" ? "sold" : "rented"}>Property {p.purpose === "sell" ? "sold" : "rented"}</option>
-              </>}
+          <summary className="cursor-pointer font-medium">
+            {p.status === "archived" ? "Request restoration" : "Property availability"}
+          </summary>
+          <form
+            className="mt-3 space-y-2"
+            onSubmit={async (e) => {
+              e.preventDefault();
+              const form = new FormData(e.currentTarget);
+              const call = supabase.rpc as unknown as (
+                name: string,
+                args: Record<string, string>,
+              ) => Promise<{ error: { message: string } | null }>;
+              const { error } = await call("request_property_status", {
+                pid: p.id,
+                requested: String(form.get("requested")),
+                reason: String(form.get("reason")),
+              });
+              if (error) toast.error("Unable to send request. Refresh and try again.");
+              else {
+                toast.success("Request sent to the Nimra team.");
+                window.location.reload();
+              }
+            }}
+          >
+            <select
+              name="requested"
+              className="h-10 w-full rounded-md border bg-background px-3 pr-10"
+            >
+              {p.status === "archived" ? (
+                <option value="restore">Restore listing</option>
+              ) : (
+                <>
+                  <option value="unpublish">Temporarily unpublish</option>
+                  <option value="archive">Remove listing</option>
+                  <option value={p.purpose === "sell" ? "sold" : "rented"}>
+                    Property {p.purpose === "sell" ? "sold" : "rented"}
+                  </option>
+                </>
+              )}
             </select>
-            <input name="reason" required minLength={5} placeholder="Reason for the request" aria-label="Reason for the request" className="h-10 w-full rounded-md border bg-background px-3"/>
-            <Button type="submit" variant="outline">Send request</Button>
+            <input
+              name="reason"
+              required
+              minLength={5}
+              placeholder="Reason for the request"
+              aria-label="Reason for the request"
+              className="h-10 w-full rounded-md border bg-background px-3"
+            />
+            <Button type="submit" variant="outline">
+              Send request
+            </Button>
           </form>
         </details>
       </div>
     );
   }
-  const selectedProperty = properties.find(
-    (p) => (p.application_id ?? p.id) === selectedApplication?.id,
-  );
   return (
     <main className="min-h-screen bg-background">
       <header className="border-b bg-card">
@@ -432,13 +472,29 @@ function SellerDashboard() {
             <DropdownMenuContent align="end" className="w-52">
               <DropdownMenuLabel>{profile.email}</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <DropdownMenuItem
-                onSelect={() => {
-                  setEditingProfile(false);
-                  setProfileOpen(true);
-                }}
-              >
-                My profile
+              <DropdownMenuItem asChild>
+                <Link to="/seller/dashboard">My Dashboard</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/my-properties">My Properties</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/visits">My Site Visits</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/photoshoots">My Photoshoots</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/assistance">Listing Assistance</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/availability">My Availability</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/profile">My Profile</Link>
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/seller/change-password">Change Password</Link>
               </DropdownMenuItem>
               <DropdownMenuItem onSelect={() => void signOut()}>
                 <LogOut className="mr-2 h-4 w-4" />
@@ -467,11 +523,13 @@ function SellerDashboard() {
               setShowAddProperty(false);
               editLive(null);
               setEditingApplication(null);
+              void navigate({ to: "/seller/dashboard", search: {} });
             }}
             onSubmitted={() => {
               setShowAddProperty(false);
               editLive(null);
               setEditingApplication(null);
+              void navigate({ to: "/seller/dashboard", search: {} });
               void load();
             }}
           />
@@ -500,7 +558,7 @@ function SellerDashboard() {
                 properties do not count.
               </p>
             )}
-            <section className="mt-6 grid gap-4 sm:grid-cols-3">
+            <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-xl border bg-card p-5">
                 <p className="text-sm text-muted-foreground">Active properties</p>
                 <p className="mt-2 text-3xl font-semibold text-primary">
@@ -526,8 +584,56 @@ function SellerDashboard() {
                   )}
                 </p>
               </div>
+              <Link
+                to="/seller/visits"
+                className="rounded-xl border bg-card p-5 hover:bg-secondary"
+              >
+                <p className="text-sm text-muted-foreground">Upcoming site visits</p>
+                <p className="mt-2 text-3xl font-semibold text-primary">
+                  {
+                    appointments.filter(
+                      (item) =>
+                        item.kind === "visit" &&
+                        item.status === "scheduled" &&
+                        item.start &&
+                        new Date(item.start) > new Date(),
+                    ).length
+                  }
+                </p>
+              </Link>
+              <Link
+                to="/seller/photoshoots"
+                className="rounded-xl border bg-card p-5 hover:bg-secondary"
+              >
+                <p className="text-sm text-muted-foreground">Photoshoots needing attention</p>
+                <p className="mt-2 text-3xl font-semibold text-primary">
+                  {
+                    appointments.filter(
+                      (item) =>
+                        item.kind === "shoot" &&
+                        ["requested", "proposed", "awaiting_confirmation"].includes(item.status),
+                    ).length
+                  }
+                </p>
+              </Link>
             </section>
-            <Appointments role="seller" properties={properties} />
+            <section className="mt-6 rounded-xl border bg-card p-5">
+              <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
+              <div className="mt-3 flex flex-wrap gap-3 text-sm">
+                <Link to="/seller/my-properties" className="text-primary underline">
+                  Review property updates
+                </Link>
+                <Link to="/seller/visits" className="text-primary underline">
+                  Respond to site visits
+                </Link>
+                <Link to="/seller/photoshoots" className="text-primary underline">
+                  Manage photoshoots
+                </Link>
+                <Link to="/seller/assistance" className="text-primary underline">
+                  Get help listing
+                </Link>
+              </div>
+            </section>
             <section className="mt-8">
               <div className="mb-4 flex items-center justify-between">
                 <div>
@@ -536,6 +642,12 @@ function SellerDashboard() {
                     Only you and the Nimra review team can see unapproved listings.
                   </p>
                 </div>
+                <Link
+                  to="/seller/my-properties"
+                  className="text-sm font-medium text-primary underline"
+                >
+                  View all properties
+                </Link>
               </div>
               {!applications.length && !properties.length ? (
                 <div className="rounded-xl border border-dashed bg-card p-10 text-center">
@@ -553,21 +665,22 @@ function SellerDashboard() {
                 <div className="grid gap-4 md:grid-cols-2">
                   {properties
                     .filter((p) => !p.application_id)
+                    .slice(0, 3)
                     .map((p) => (
                       <article className="rounded-xl border bg-card p-5" key={p.id}>
                         <h3 className="font-semibold">{p.title}</h3>
                         <p>{p.ref_code}</p>
-                        <Button
-                          variant="link"
-                          onClick={() => setSelectedApplication(listingInput(p))}
+                        <Link
+                          className="text-sm font-medium text-primary underline"
+                          to="/seller/property/$propertyId"
+                          params={{ propertyId: p.id }}
                         >
                           View details
-                        </Button>
+                        </Link>
                         {actions(p)}
-                        <SellerAvailability key={p.updated_at} property={p} refresh={load} />
                       </article>
                     ))}
-                  {applications.map((app) => {
+                  {applications.slice(0, 3).map((app) => {
                     const property = propertyByApplication.get(app.id);
                     return (
                       <article key={app.id} className="rounded-xl border bg-card p-5">
@@ -609,15 +722,13 @@ function SellerDashboard() {
                               app.status.replaceAll("_", " ")
                             )}
                           </span>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setSelectedApplication(property ? listingInput(property) : app)
-                            }
+                          <Link
+                            to="/seller/property/$propertyId"
+                            params={{ propertyId: property?.id ?? app.id }}
                             className="flex items-center gap-1 font-medium text-primary underline-offset-4 hover:underline"
                           >
                             View details <ArrowRight className="h-4 w-4" />
-                          </button>
+                          </Link>
                           {app.status === "changes_requested" && !property && (
                             <Button
                               type="button"
@@ -642,13 +753,6 @@ function SellerDashboard() {
                           )}
                         </div>
                         {actions(property)}
-                        {property && (
-                          <SellerAvailability
-                            property={property}
-                            key={property.updated_at}
-                            refresh={load}
-                          />
-                        )}
                         {!property && app.admin_notes && (
                           <p className="mt-3 rounded-md bg-secondary p-3 text-sm">
                             <strong>Team note:</strong> {app.admin_notes}
@@ -663,198 +767,6 @@ function SellerDashboard() {
           </>
         )}
       </div>
-      <Dialog
-        open={profileOpen}
-        onOpenChange={(open) => {
-          setProfileOpen(open);
-          if (!open) setEditingProfile(false);
-        }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-lg">
-          <DialogHeader>
-            <DialogTitle>My profile</DialogTitle>
-            <DialogDescription>
-              Contact details used for your seller account and property reviews.
-            </DialogDescription>
-          </DialogHeader>
-          {editingProfile ? (
-            <form onSubmit={updateProfile} className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-name">Name</Label>
-                <Input
-                  id="profile-name"
-                  name="full_name"
-                  required
-                  defaultValue={profile.full_name}
-                />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-phone">Phone</Label>
-                <Input id="profile-phone" name="phone" required defaultValue={profile.phone} />
-              </div>
-              <div className="space-y-1.5">
-                <Label htmlFor="profile-alt-phone">Alternate phone</Label>
-                <Input
-                  id="profile-alt-phone"
-                  name="alternate_phone"
-                  defaultValue={profile.alternate_phone ?? ""}
-                />
-              </div>
-              <div className="space-y-1.5 sm:col-span-2">
-                <Label htmlFor="profile-address">Address</Label>
-                <Textarea
-                  id="profile-address"
-                  name="address"
-                  defaultValue={profile.address ?? ""}
-                  rows={2}
-                />
-              </div>
-              <Button type="submit" disabled={saving} className="sm:col-span-2">
-                {saving ? "Saving…" : "Save profile"}
-              </Button>
-              <Button
-                type="button"
-                variant="ghost"
-                className="sm:col-span-2"
-                onClick={() => setEditingProfile(false)}
-              >
-                Cancel
-              </Button>
-            </form>
-          ) : (
-            <div className="space-y-4 text-sm">
-              <ProfileDetail label="Name" value={profile.full_name} />
-              <ProfileDetail label="Email" value={profile.email} />
-              <ProfileDetail label="Phone" value={profile.phone} />
-              <ProfileDetail label="Alternate phone" value={profile.alternate_phone} />
-              <ProfileDetail label="Address" value={profile.address} />
-              <Button className="w-full" onClick={() => setEditingProfile(true)}>
-                Edit profile
-              </Button>
-            </div>
-          )}
-        </DialogContent>
-      </Dialog>
-      <Dialog
-        open={!!selectedApplication}
-        onOpenChange={(open) => {
-          if (!open) setSelectedApplication(null);
-        }}
-      >
-        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
-          {selectedApplication && (
-            <>
-              <DialogHeader>
-                <DialogTitle>{selectedApplication.title}</DialogTitle>
-                <DialogDescription>
-                  {selectedApplication.ref_code ?? "Property submission"} ·{" "}
-                  {statusLabel(selectedApplication, selectedProperty)}
-                </DialogDescription>
-              </DialogHeader>
-              {selectedProperty && <Engagement id={selectedProperty.id} />}
-              {actions(selectedProperty)}
-              <SellerApplicationDetails application={selectedApplication} />
-              <TermsSummary
-                data={
-                  propertyByApplication.get(selectedApplication.id) ?? selectedApplication.details
-                }
-              />
-            </>
-          )}
-        </DialogContent>
-      </Dialog>
     </main>
-  );
-}
-
-function ProfileDetail({ label, value }: { label: string; value: string | null | undefined }) {
-  return (
-    <div className="border-b pb-3">
-      <p className="text-xs text-muted-foreground">{label}</p>
-      <p className="mt-1 break-words font-medium">{value || "Not provided"}</p>
-    </div>
-  );
-}
-
-function SellerApplicationDetails({ application }: { application: Application }) {
-  const details =
-    application.details && typeof application.details === "object"
-      ? (application.details as Record<string, unknown>)
-      : {};
-  const [urls, setUrls] = useState<Record<string, string>>({});
-  useEffect(() => {
-    let active = true;
-    if (application.photo_paths?.length)
-      void supabase.storage
-        .from("property-photos")
-        .createSignedUrls(application.photo_paths, 3600)
-        .then(({ data }) => {
-          if (active)
-            setUrls(
-              Object.fromEntries(
-                (data ?? []).flatMap((p) => (p.path && p.signedUrl ? [[p.path, p.signedUrl]] : [])),
-              ),
-            );
-        });
-    return () => {
-      active = false;
-    };
-  }, [application.photo_paths]);
-  const photos = Array.isArray(application.photo_paths)
-    ? application.photo_paths.filter((path): path is string => typeof path === "string")
-    : [];
-  const fields: [string, unknown][] = [
-    ["Category", application.category],
-    ["Purpose", application.purpose],
-    ["Property type", application.property_type],
-    ["Locality", `${application.locality ?? ""}${application.city ? `, ${application.city}` : ""}`],
-    [
-      "Expected price",
-      application.expected_price == null
-        ? null
-        : `₹${Number(application.expected_price).toLocaleString("en-IN")}`,
-    ],
-    ["Carpet area", details["carpet_area"] ? `${details["carpet_area"]} sq ft` : null],
-    ["Bedrooms / configuration", details["bhk"]],
-    ["Property address", details["address"]],
-    ["Description", details["description"]],
-    ["Amenities", Array.isArray(details["amenities"]) ? details["amenities"].join(", ") : null],
-  ];
-  return (
-    <div className="space-y-4">
-      {photos.length ? (
-        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
-          {photos.map((path) => (
-            <img
-              key={path}
-              src={urls[path]}
-              alt={`Uploaded property photo for ${application.title}`}
-              className="aspect-[4/3] w-full rounded-lg object-cover"
-              loading="lazy"
-            />
-          ))}
-        </div>
-      ) : (
-        <p className="rounded-lg bg-secondary p-4 text-sm text-muted-foreground">
-          No photos were included with this submission.
-        </p>
-      )}
-      <dl className="grid gap-3 sm:grid-cols-2">
-        {fields.map(([label, value]) => (
-          <div key={label} className="rounded-lg bg-secondary/60 p-3">
-            <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 break-words text-sm">
-              {value == null || value === "" ? "Not provided" : String(value)}
-            </dd>
-          </div>
-        ))}
-      </dl>
-      {application.admin_notes && (
-        <div className="rounded-lg border border-gold/40 bg-gold-soft/40 p-3 text-sm">
-          <p className="font-medium">Update from Nimra Properties</p>
-          <p className="mt-1">{application.admin_notes}</p>
-        </div>
-      )}
-    </div>
   );
 }

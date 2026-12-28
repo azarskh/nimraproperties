@@ -1,25 +1,46 @@
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { Badge } from "@/components/ui/badge";
-export const Route = createFileRoute("/admin/enquiries")({ component: Enquiries });
+import { StatusBadge } from "@/components/ui/status-badge";
+import { Input } from "@/components/ui/input";
+export const Route = createFileRoute("/admin/enquiries")({ component: EnquiriesRoute });
+function EnquiriesRoute() {
+  const children = useChildMatches();
+  return children.length ? <Outlet /> : <Enquiries />;
+}
+
 function Enquiries() {
   const [rows, set] = useState<Tables<"enquiries">[]>([]),
     [search, filter] = useState(""),
-    [kind, tab] = useState("all");
+    [kind, tab] = useState("all"),
+    [status, setStatus] = useState("all"),
+    [date, setDate] = useState(""),
+    [properties, setProperties] = useState<Record<string, string>>({}),
+    [loading, setLoading] = useState(true),
+    [failed, setFailed] = useState(false);
   useEffect(() => {
-    void supabase
-      .from("enquiries")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .then(({ data }) => set(data ?? []));
+    void Promise.all([
+      supabase.from("enquiries").select("*").order("created_at", { ascending: false }),
+      supabase.from("properties").select("ref_code,title"),
+    ]).then(([leads, listings]) => {
+      setLoading(false);
+      setFailed(!!leads.error || !!listings.error);
+      set(leads.data ?? []);
+      setProperties(
+        Object.fromEntries((listings.data ?? []).map((item) => [item.ref_code, item.title])),
+      );
+    });
   }, []);
   const visible = rows.filter(
     (r) =>
       (kind === "all" || r.kind === kind) &&
-      `${r.name} ${r.ref_code} ${r.property_ref} ${r.email}`
+      (status === "all" || r.status === status) &&
+      (!date ||
+        new Date(r.created_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }) ===
+          date) &&
+      `${r.name} ${r.ref_code} ${r.property_ref} ${properties[r.property_ref ?? ""] ?? ""} ${r.email}`
         .toLowerCase()
         .includes(search.toLowerCase()),
   );
@@ -32,19 +53,46 @@ function Enquiries() {
           <button
             key={k}
             onClick={() => tab(k)}
+            aria-pressed={kind === k}
             className={`rounded-md px-4 py-2 capitalize ${kind === k ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
           >
             {k}
           </button>
         ))}
-        <input
+        <Input
           aria-label="Search leads"
-          placeholder="Search reference or contact"
-          className="h-10 rounded-md border px-3"
+          placeholder="Search reference, property or contact"
+          className="w-full min-w-64 flex-1"
           value={search}
           onChange={(e) => filter(e.target.value)}
         />
+        <select
+          aria-label="Follow-up status"
+          className="h-10 rounded-md border bg-background px-3 pr-10"
+          value={status}
+          onChange={(event) => setStatus(event.target.value)}
+        >
+          <option value="all">All statuses</option>
+          {["new", "contacted", "qualified", "closed", "spam"].map((value) => (
+            <option key={value} value={value}>
+              {value}
+            </option>
+          ))}
+        </select>
+        <Input
+          type="date"
+          aria-label="Received date"
+          className="w-auto"
+          value={date}
+          onChange={(event) => setDate(event.target.value)}
+        />
       </div>
+      {failed && (
+        <p role="alert" className="mt-4 text-destructive">
+          Could not load all records. Refresh to try again.
+        </p>
+      )}
+      {loading && <p className="mt-4 text-sm text-muted-foreground">Loading enquiries…</p>}
       <p className="my-3 text-sm text-muted-foreground">{visible.length} records</p>
       <div className="overflow-x-auto rounded-xl border bg-card">
         <table className="w-full min-w-[650px] text-left text-sm">
@@ -73,17 +121,26 @@ function Enquiries() {
                   {r.name}
                   <small className="block">{r.buyer_id ? "Registered" : "Guest"}</small>
                 </td>
-                <td className="p-3">{r.property_ref || "General"}</td>
-                <td className="p-3 capitalize">{r.kind}</td>
-                <td className="p-3">{new Date(r.created_at).toLocaleDateString("en-IN")}</td>
                 <td className="p-3">
-                  <Badge>{r.status}</Badge>
+                  {r.property_ref || "General"}
+                  {properties[r.property_ref ?? ""] && (
+                    <small className="block text-muted-foreground">
+                      {properties[r.property_ref ?? ""]}
+                    </small>
+                  )}
+                </td>
+                <td className="p-3 capitalize">{r.kind}</td>
+                <td className="p-3">
+                  {new Date(r.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+                </td>
+                <td className="p-3">
+                  <StatusBadge status={r.status} />
                 </td>
               </tr>
             ))}
           </tbody>
         </table>
-        {!visible.length && <p className="p-6">No matching leads.</p>}
+        {!visible.length && !loading && <p className="p-6">No matching leads.</p>}
       </div>
     </AdminShell>
   );

@@ -29,7 +29,12 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { listPublicProperties } from "@/lib/public.functions";
-import { BHK_OPTIONS, CATEGORIES, PROPERTY_TYPES } from "@/lib/constants";
+import {
+  BHK_OPTIONS,
+  CATEGORIES,
+  PROPERTY_TYPES,
+  PROPERTY_TYPES_BY_CATEGORY,
+} from "@/lib/constants";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -96,10 +101,39 @@ function Filters({
   onClear: () => void;
 }) {
   const num = (v: string) => (v === "" ? undefined : Math.max(0, Number(v)));
+  const availableTypes = draft.cat?.length
+    ? draft.cat.flatMap((category) => [...PROPERTY_TYPES_BY_CATEGORY[category]])
+    : PROPERTY_TYPES;
+  const showConfiguration = !draft.cat?.length || draft.cat.includes("residential");
+  const selectedCount =
+    [draft.q, draft.purpose, draft.min, draft.max, draft.amin, draft.amax].filter(
+      (value) => value != null && value !== "",
+    ).length +
+    (draft.cat?.length ?? 0) +
+    (draft.type?.length ?? 0) +
+    (draft.bhk?.length ?? 0);
+  function chooseCategory(category: (typeof CATEGORIES)[number]["value"]) {
+    const next = toggle(draft.cat, category);
+    const allowed = next?.length
+      ? next.flatMap((value) => [...PROPERTY_TYPES_BY_CATEGORY[value]])
+      : PROPERTY_TYPES;
+    const allowedTypes = new Set<string>(allowed);
+    setDraft({
+      ...draft,
+      cat: next,
+      type: draft.type?.filter((value) => allowedTypes.has(value)),
+      bhk: next?.length && !next.includes("residential") ? undefined : draft.bhk,
+    });
+  }
   return (
     <div className="space-y-5 text-sm">
       <div className="flex items-center justify-between">
-        <h2 className="text-base font-semibold text-primary">Filters</h2>
+        <h2 className="text-base font-semibold text-primary">
+          Filters{" "}
+          {selectedCount > 0 && (
+            <span className="text-sm text-gold">({selectedCount} selected)</span>
+          )}
+        </h2>
         <button onClick={onClear} className="text-xs text-muted-foreground hover:text-primary">
           Clear All
         </button>
@@ -142,82 +176,101 @@ function Filters({
           <label key={c.value} className="flex items-center gap-2 py-1">
             <Checkbox
               checked={draft.cat?.includes(c.value) ?? false}
-              onCheckedChange={() => setDraft({ ...draft, cat: toggle(draft.cat, c.value) })}
+              onCheckedChange={() => chooseCategory(c.value)}
             />
             {c.label}
           </label>
         ))}
       </section>
-      <section>
-        <h3 className="mb-2 font-medium">Property Type</h3>
-        {PROPERTY_TYPES.map((t) => (
-          <label key={t} className="flex items-center gap-2 py-1">
-            <Checkbox
-              checked={draft.type?.includes(t) ?? false}
-              onCheckedChange={() => setDraft({ ...draft, type: toggle(draft.type, t) })}
-            />
-            {t}
-          </label>
-        ))}
-      </section>
-      <section>
-        <h3 className="mb-2 font-medium">Home configuration</h3>
-        {BHKS.map((b) => (
-          <label key={b} className="flex items-center gap-2 py-1">
-            <Checkbox
-              checked={draft.bhk?.includes(b) ?? false}
-              onCheckedChange={() => setDraft({ ...draft, bhk: toggle(draft.bhk, b) })}
-            />
-            {b}
-          </label>
-        ))}
-      </section>
-      <section>
-        <h3 className="mb-2 font-medium">Budget (₹)</h3>
-        <div className="flex items-center gap-2">
-          <Input
-            type="number"
-            min={0}
-            placeholder="Min"
-            value={draft.min ?? ""}
-            onChange={(e) => setDraft({ ...draft, min: num(e.target.value) })}
-          />
-          <span className="text-muted-foreground">to</span>
-          <Input
-            type="number"
-            min={0}
-            placeholder="Max"
-            value={draft.max ?? ""}
-            onChange={(e) => setDraft({ ...draft, max: num(e.target.value) })}
-          />
+      <details open={!!draft.type?.length || undefined} className="group rounded-lg border p-3">
+        <summary className="cursor-pointer font-medium">
+          Property Type{" "}
+          <span className="text-xs text-muted-foreground">({availableTypes.length} options)</span>
+        </summary>
+        <div className="mt-2 max-h-52 overflow-y-auto">
+          {availableTypes.map((t) => (
+            <label key={t} className="flex items-center gap-2 py-1">
+              <Checkbox
+                checked={draft.type?.includes(t) ?? false}
+                onCheckedChange={() => setDraft({ ...draft, type: toggle(draft.type, t) })}
+              />
+              {t}
+            </label>
+          ))}
         </div>
-        {(draft.min || draft.max) && (
-          <p className="mt-1 text-xs text-muted-foreground">
-            {draft.min ? formatPrice(draft.min) : "Any"} –{" "}
-            {draft.max ? formatPrice(draft.max) : "Any"}
-          </p>
-        )}
-      </section>
-      <section>
-        <h3 className="mb-2 font-medium">Area (sq.ft.)</h3>
-        <div className="flex items-center gap-2">
-          <Input
-            type="number"
-            min={0}
-            placeholder="Min"
-            value={draft.amin ?? ""}
-            onChange={(e) => setDraft({ ...draft, amin: num(e.target.value) })}
-          />
-          <span className="text-muted-foreground">to</span>
-          <Input
-            type="number"
-            min={0}
-            placeholder="Max"
-            value={draft.amax ?? ""}
-            onChange={(e) => setDraft({ ...draft, amax: num(e.target.value) })}
-          />
+      </details>
+      {showConfiguration && (
+        <details open={!!draft.bhk?.length || undefined} className="rounded-lg border p-3">
+          <summary className="cursor-pointer font-medium">Home configuration</summary>
+          <div className="mt-2">
+            {BHKS.map((b) => (
+              <label key={b} className="flex items-center gap-2 py-1">
+                <Checkbox
+                  checked={draft.bhk?.includes(b) ?? false}
+                  onCheckedChange={() => setDraft({ ...draft, bhk: toggle(draft.bhk, b) })}
+                />
+                {b}
+              </label>
+            ))}
+          </div>
+        </details>
+      )}
+      <details
+        open={draft.min != null || draft.max != null || undefined}
+        className="rounded-lg border p-3"
+      >
+        <summary className="cursor-pointer font-medium">Budget (₹)</summary>
+        <div className="mt-2">
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              min={0}
+              placeholder="Min"
+              value={draft.min ?? ""}
+              onChange={(e) => setDraft({ ...draft, min: num(e.target.value) })}
+            />
+            <span className="text-muted-foreground">to</span>
+            <Input
+              type="number"
+              min={0}
+              placeholder="Max"
+              value={draft.max ?? ""}
+              onChange={(e) => setDraft({ ...draft, max: num(e.target.value) })}
+            />
+          </div>
+          {(draft.min || draft.max) && (
+            <p className="mt-1 text-xs text-muted-foreground">
+              {draft.min ? formatPrice(draft.min) : "Any"} –{" "}
+              {draft.max ? formatPrice(draft.max) : "Any"}
+            </p>
+          )}
         </div>
-      </section>
+      </details>
+      <details
+        open={draft.amin != null || draft.amax != null || undefined}
+        className="rounded-lg border p-3"
+      >
+        <summary className="cursor-pointer font-medium">Area (sq.ft.)</summary>
+        <div className="mt-2">
+          <div className="flex items-center gap-2">
+            <Input
+              type="number"
+              min={0}
+              placeholder="Min"
+              value={draft.amin ?? ""}
+              onChange={(e) => setDraft({ ...draft, amin: num(e.target.value) })}
+            />
+            <span className="text-muted-foreground">to</span>
+            <Input
+              type="number"
+              min={0}
+              placeholder="Max"
+              value={draft.amax ?? ""}
+              onChange={(e) => setDraft({ ...draft, amax: num(e.target.value) })}
+            />
+          </div>
+        </div>
+      </details>
       <Button className="w-full" onClick={onApply}>
         Apply Filters
       </Button>

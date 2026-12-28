@@ -5,7 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft, Check, Eye, LoaderCircle, X } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
@@ -290,9 +290,7 @@ function ApplicationDetail() {
             {application.owner_name}
           </p>
         </div>
-        <Badge variant={application.status === "rejected" ? "destructive" : "secondary"}>
-          {application.status.replaceAll("_", " ")}
-        </Badge>
+        <StatusBadge status={application.status} />
       </header>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_340px]">
         <section className="space-y-6">

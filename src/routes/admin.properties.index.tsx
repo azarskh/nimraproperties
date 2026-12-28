@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -12,9 +12,12 @@ import { Applications } from "./admin.applications.index";
 export const Route = createFileRoute("/admin/properties/")({
   head: () => ({ meta: [{ title: "Manage properties | Nimra Properties" }] }),
   validateSearch: (s): { tab?: string } => (typeof s["tab"] === "string" ? { tab: s["tab"] } : {}),
-  component: () =>
-    Route.useSearch().tab === "applications" ? <Applications /> : <AdminProperties />,
+  component: AdminPropertiesRoute,
 });
+
+function AdminPropertiesRoute() {
+  return Route.useSearch().tab === "applications" ? <Applications /> : <AdminProperties />;
+}
 
 function AdminProperties() {
   const [properties, setProperties] = useState<Tables<"properties">[]>([]);
@@ -131,9 +134,7 @@ function AdminProperties() {
                       {property.source_type === "manual_entry" ? "Nimra managed" : "Seller"}
                     </td>
                     <td className="px-4 py-4">
-                      <Badge variant={property.status === "published" ? "default" : "secondary"}>
-                        {property.deleted_at ? "In trash" : property.status}
-                      </Badge>
+                      <StatusBadge status={property.deleted_at ? "archived" : property.status} />
                     </td>
                   </tr>
                 ))}
