@@ -7,15 +7,25 @@ import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
+import { Applications } from "./admin.applications.index";
 
 export const Route = createFileRoute("/admin/properties/")({
   head: () => ({ meta: [{ title: "Manage properties | Nimra Properties" }] }),
-  component: AdminProperties,
+  validateSearch: (s): { tab?: string } => (typeof s["tab"] === "string" ? { tab: s["tab"] } : {}),
+  component: () =>
+    Route.useSearch().tab === "applications" ? <Applications /> : <AdminProperties />,
 });
 
 function AdminProperties() {
   const [properties, setProperties] = useState<Tables<"properties">[]>([]);
   const [loading, setLoading] = useState(true);
+  const [query, setQuery] = useState(""),
+    [status, setStatus] = useState("all");
+  const visible = properties.filter(
+    (p) =>
+      (status === "all" || p.status === status) &&
+      `${p.ref_code} ${p.title} ${p.locality}`.toLowerCase().includes(query.toLowerCase()),
+  );
   useEffect(() => {
     void (async () => {
       const { data, error } = await supabase
@@ -44,9 +54,41 @@ function AdminProperties() {
           </Link>
         </Button>
       </header>
+      <nav aria-label="Property sections" className="mt-6 flex gap-4 border-b text-sm font-medium">
+        <Link
+          to="/admin/properties"
+          search={{ tab: "applications" }}
+          className="pb-3 text-muted-foreground hover:text-primary"
+        >
+          Applications
+        </Link>
+        <span className="border-b-2 border-primary pb-3 text-primary">Property Listings</span>
+      </nav>
+      <div className="mt-5 flex flex-wrap items-center gap-3">
+        <input
+          aria-label="Search properties"
+          placeholder="Search code, title or locality"
+          className="h-10 rounded-md border bg-background px-3"
+          value={query}
+          onChange={(e) => setQuery(e.target.value)}
+        />
+        <select
+          aria-label="Property status"
+          value={status}
+          onChange={(e) => setStatus(e.target.value)}
+          className="h-10 rounded-md border bg-background px-3 pr-10"
+        >
+          {["all", "draft", "published", "sold", "rented", "archived"].map((s) => (
+            <option key={s} value={s}>
+              {s === "all" ? "All statuses" : s}
+            </option>
+          ))}
+        </select>
+        <span className="text-sm text-muted-foreground">{visible.length} records</span>
+      </div>
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Loading properties…</p>
-      ) : properties.length === 0 ? (
+      ) : visible.length === 0 ? (
         <div className="mt-7 rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
           No properties yet.
         </div>
@@ -66,7 +108,7 @@ function AdminProperties() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {properties.map((property) => (
+                {visible.map((property) => (
                   <tr key={property.id} className="transition-colors hover:bg-secondary/30">
                     <td className="whitespace-nowrap px-4 py-4">
                       <Link

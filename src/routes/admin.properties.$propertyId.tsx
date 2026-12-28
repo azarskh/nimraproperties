@@ -26,6 +26,9 @@ function PropertyDetail() {
   const [history, setHistory] = useState<Tables<"activity_logs">[]>([]);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
+  const [requests, setRequests] = useState<
+    { id: string; request_type: string; reason: string; created_at: string }[]
+  >([]);
   const load = useCallback(async () => {
     const { data, error } = await supabase
       .from("properties")
@@ -34,6 +37,12 @@ function PropertyDetail() {
       .maybeSingle();
     if (error) toast.error("Could not load property details.");
     setProperty(data);
+    const pending = await supabase
+      .from("property_status_requests" as never)
+      .select("id,request_type,reason,created_at")
+      .eq("property_id", propertyId)
+      .eq("status", "pending");
+    setRequests((pending.data ?? []) as typeof requests);
     const logs = await supabase
       .from("activity_logs")
       .select("*")
@@ -125,7 +134,6 @@ function PropertyDetail() {
     ["Category", property.category],
     ["Purpose", property.purpose],
     ["Property type", property.property_type],
-    ["Built-up area", property.builtup_area ? property.builtup_area + " sq ft" : "Not provided"],
     [
       "Negotiated price",
       property.negotiated_price == null
@@ -223,7 +231,43 @@ function PropertyDetail() {
           })}
         </section>
         <aside className="h-fit rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold text-primary">Listing actions</h2>
+          <h2 className="text-lg font-semibold text-primary">Manage listing</h2>
+          {requests.map((r) => (
+            <section key={r.id} className="mt-3 rounded-md bg-secondary p-3 text-sm">
+              <strong>Seller request · {r.request_type}</strong>
+              <p>{r.reason}</p>
+              <div className="mt-2 flex gap-2">
+                {["approved", "rejected"].map((decision) => (
+                  <Button
+                    key={decision}
+                    size="sm"
+                    variant="outline"
+                    disabled={busy}
+                    onClick={async () => {
+                      const call = supabase.rpc as unknown as (
+                        name: string,
+                        args: Record<string, string>,
+                      ) => Promise<{ error: { message: string } | null }>;
+                      setBusy(true);
+                      const { error } = await call("review_property_status", {
+                        rid: r.id,
+                        decision,
+                        note: "Reviewed in admin workspace",
+                      });
+                      setBusy(false);
+                      if (error) toast.error("Unable to review this request.");
+                      else {
+                        toast.success("Request reviewed.");
+                        await load();
+                      }
+                    }}
+                  >
+                    {decision === "approved" ? "Approve" : "Reject"}
+                  </Button>
+                ))}
+              </div>
+            </section>
+          ))}
           <div className="mt-4 grid gap-2">
             {property.deleted_at ? (
               <Button disabled={busy} onClick={() => change("draft")}>
@@ -234,35 +278,35 @@ function PropertyDetail() {
                 <Button disabled={busy} onClick={() => setEditing(true)}>
                   Edit property
                 </Button>
-                {Object.entries({
-                  draft: property.status === "published" ? "Unpublish" : "Return to draft",
-                  published: "Publish property",
-                  sold: "Mark sold",
-                  rented: "Mark rented",
-                  archived: "Archive",
-                })
-                  .filter(
-                    ([status]) =>
-                      status !== property.status &&
-                      (property.status !== "archived" || status === "draft"),
-                  )
-                  .map(([status, label]) => (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      key={status}
-                      onClick={() => change(status)}
-                    >
-                      {label}
-                    </Button>
-                  ))}
-                <Button
-                  variant="destructive"
-                  disabled={busy}
-                  onClick={() => change("archived", true)}
-                >
-                  Delete property
-                </Button>
+                <details className="rounded-md border p-3">
+                  <summary className="cursor-pointer font-medium">More actions</summary>
+                  <div className="mt-3 grid gap-2">
+                    {Object.entries({
+                      draft: property.status === "published" ? "Unpublish" : "Return to draft",
+                      published: "Publish property",
+                      sold: "Mark sold",
+                      rented: "Mark rented",
+                      archived: "Archive",
+                    })
+                      .filter(
+                        ([status]) =>
+                          status !== property.status &&
+                          (property.status !== "archived" || status === "draft") &&
+                          (status !== "rented" || property.purpose !== "sell") &&
+                          (status !== "sold" || property.purpose === "sell"),
+                      )
+                      .map(([status, label]) => (
+                        <Button
+                          variant="outline"
+                          disabled={busy}
+                          key={status}
+                          onClick={() => change(status)}
+                        >
+                          {label}
+                        </Button>
+                      ))}
+                  </div>
+                </details>
               </>
             )}
             {property.status === "published" && property.slug && (

@@ -24,6 +24,9 @@ it("keeps separate property leads, excludes staff and never exports extra privat
       { id: "2", buyer_id: "u", property_id: "b" },
     ],
     appointments: [{ kind: "visit", property_id: "b", buyer: "u", status: "requested" }],
+    appointment_events: [],
+    property_status_requests: [],
+    activity_logs: [],
   };
   const [s, b] = workbooks(data as Parameters<typeof workbooks>[0]);
   expect(s.Sellers).toHaveLength(2);

@@ -17,7 +17,12 @@ const columns = {
   enquiries:
     "id,ref_code,buyer_id,name,phone,email,kind,property_id,property_ref,status,message,notes,created_at",
   appointments:
-    "id,kind,visit_id,shoot_id,property_id,buyer,seller,status,slot,preferences,notes,created_at",
+    "id,kind,visit_id,shoot_id,property_id,buyer,seller,status,slot,retained_slot,original_slot,reschedule_count,cancelled_by,cancelled_at,cancellation_reason,preferences,notes,created_at",
+  appointment_events: "id,appointment_id,actor_id,actor_role,action,details,created_at",
+  property_status_requests:
+    "id,property_id,seller_id,request_type,reason,status,created_at,reviewed_at,reviewed_by,review_note",
+  activity_logs:
+    "id,actor_id,actor_email,entity_type,entity_id,entity_ref,action,details,created_at",
   site_visits: "id,ref_code,name,phone,email",
   photo_shoots: "id,ref_code,application_id,contact_name,contact_phone,charge,payment_status",
 };
@@ -99,6 +104,14 @@ export function workbooks(db: Snapshot) {
         code(r),
       ]),
       Assistance: appointments(false),
+      "Status Requests": grid("property_status_requests"),
+      "Activity History": grid(
+        "activity_logs",
+        db.activity_logs.filter((r) =>
+          ["properties", "seller_applications", "photo_shoots"].includes(String(r["entity_type"])),
+        ),
+      ),
+      "Appointment History": grid("appointment_events", db.appointment_events),
     },
     {
       Buyers: grid(
@@ -129,6 +142,18 @@ export function workbooks(db: Snapshot) {
         },
       ),
       Visits: appointments(true),
+      "Appointment History": grid(
+        "appointment_events",
+        db.appointment_events.filter((r) =>
+          db.appointments.some((a) => a["id"] === r["appointment_id"] && a["kind"] === "visit"),
+        ),
+      ),
+      "Activity History": grid(
+        "activity_logs",
+        db.activity_logs.filter((r) =>
+          ["enquiries", "site_visits"].includes(String(r["entity_type"])),
+        ),
+      ),
     },
   ] as const;
 }

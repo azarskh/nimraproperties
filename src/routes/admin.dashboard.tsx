@@ -1,4 +1,3 @@
-import { Appointments } from "@/components/Appointments";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -28,19 +27,32 @@ type Counts = {
 };
 
 function AdminDashboard() {
+  const [operations, setOperations] = useState<{
+    buyers: number;
+    published: number;
+    visits: number;
+    shoots: number;
+    upcoming: { id: string; kind: string; title: string; start: string }[];
+  } | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [recent, setRecent] = useState<Tables<"seller_applications">[]>([]);
   const [error, setError] = useState(false);
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [summary, apps] = await Promise.all([
+      const [summary, apps, buyers, published, calendar] = await Promise.all([
         supabase.rpc("admin_seller_counts"),
         supabase
           .from("seller_applications")
           .select("*")
           .order("created_at", { ascending: false })
           .limit(6),
+        supabase.from("buyer_profiles").select("user_id", { count: "exact", head: true }),
+        supabase
+          .from("properties")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "published"),
+        supabase.rpc("calendar_items"),
       ]);
       if (!active) return;
       if (summary.error || apps.error) {
@@ -49,6 +61,22 @@ function AdminDashboard() {
       }
       setCounts(summary.data?.[0] ?? null);
       setRecent(apps.data ?? []);
+      const events = (calendar.data ?? []) as unknown as {
+        id: string;
+        kind: string;
+        status: string;
+        title: string;
+        start: string | null;
+      }[];
+      setOperations({
+        buyers: buyers.count ?? 0,
+        published: published.count ?? 0,
+        visits: events.filter((e) => e.kind === "visit" && e.status === "requested").length,
+        shoots: events.filter((e) => e.kind === "shoot" && e.status === "requested").length,
+        upcoming: events
+          .filter((e) => e.status === "scheduled" && e.start && new Date(e.start) > new Date())
+          .slice(0, 5) as { id: string; kind: string; title: string; start: string }[],
+      });
     })();
     return () => {
       active = false;
@@ -60,6 +88,10 @@ function AdminDashboard() {
     { label: "Awaiting review", value: counts?.pending_count ?? "—", icon: ClipboardCheck },
     { label: "Buyer enquiries", value: counts?.enquiry_count ?? "—", icon: MessageSquare },
     { label: "Buyer interests", value: counts?.interest_count ?? "—", icon: HandCoins },
+    { label: "Registered buyers", value: operations?.buyers ?? "—", icon: Users },
+    { label: "Published", value: operations?.published ?? "—", icon: Building2 },
+    { label: "Visit requests", value: operations?.visits ?? "—", icon: ClipboardCheck },
+    { label: "Photoshoot requests", value: operations?.shoots ?? "—", icon: ClipboardCheck },
   ];
   const actions = [
     ["Review applications", "/admin/applications", "Check new seller submissions"],
@@ -86,7 +118,7 @@ function AdminDashboard() {
           has admin access.
         </p>
       )}
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
         {metrics.map(({ label, value, icon: Icon }) => (
           <article key={label} className="rounded-xl border bg-card p-4">
             <div className="flex items-center justify-between">
@@ -96,6 +128,29 @@ function AdminDashboard() {
             <p className="mt-3 text-3xl font-semibold text-primary">{value}</p>
           </article>
         ))}
+      </section>
+      <section className="mt-7 rounded-xl border bg-card p-5">
+        <div className="flex items-center justify-between">
+          <h2 className="text-lg font-semibold text-primary">Upcoming appointments</h2>
+          <Link to="/admin/visits" className="text-sm text-primary underline">
+            Open calendar
+          </Link>
+        </div>
+        {operations?.upcoming.length ? (
+          operations.upcoming.map((a) => (
+            <Link
+              key={a.id}
+              to={a.kind === "visit" ? "/admin/visits/$visitId" : "/admin/photoshoots/$shootId"}
+              params={a.kind === "visit" ? { visitId: a.id } : { shootId: a.id }}
+              className="mt-3 block border-t pt-3 text-sm text-primary underline"
+            >
+              {a.kind === "visit" ? "Site visit" : "Photoshoot"} · {a.title} ·{" "}
+              {new Date(a.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+            </Link>
+          ))
+        ) : (
+          <p className="mt-3 text-sm text-muted-foreground">No upcoming confirmed appointments.</p>
+        )}
       </section>
       <div className="mt-7 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
         <section className="rounded-xl border bg-card p-5">
@@ -163,7 +218,6 @@ function AdminDashboard() {
           </div>
         </section>
       </div>
-      <Appointments role="admin" />
     </AdminShell>
   );
 }

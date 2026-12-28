@@ -1,5 +1,5 @@
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -8,16 +8,20 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
 
 export const Route = createFileRoute("/admin/applications/")({
+  beforeLoad: () => {
+    throw redirect({ to: "/admin/properties", search: { tab: "applications" } });
+  },
   head: () => ({ meta: [{ title: "Seller applications | Nimra Properties" }] }),
   component: Applications,
 });
 
 type Application = Tables<"seller_applications">;
 
-function Applications() {
+export function Applications() {
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("all");
+  const [query, setQuery] = useState("");
 
   useEffect(() => {
     void (async () => {
@@ -31,8 +35,13 @@ function Applications() {
     })();
   }, []);
 
-  const filtered =
-    status === "all" ? applications : applications.filter((item) => item.status === status);
+  const filtered = applications.filter(
+    (item) =>
+      (status === "all" || item.status === status) &&
+      `${item.ref_code} ${item.title} ${item.owner_name} ${item.locality}`
+        .toLowerCase()
+        .includes(query.toLowerCase()),
+  );
   const pending = applications.filter((item) =>
     ["pending_review", "under_verification", "changes_requested"].includes(item.status),
   ).length;
@@ -64,6 +73,26 @@ function Applications() {
           </select>
         </label>
       </header>
+      <input
+        aria-label="Search applications"
+        placeholder="Search code, seller or property"
+        className="mt-4 h-10 rounded-md border bg-background px-3"
+        value={query}
+        onChange={(e) => setQuery(e.target.value)}
+      />
+      <nav aria-label="Property sections" className="mt-6 flex gap-4 border-b text-sm font-medium">
+        <span className="border-b-2 border-primary pb-3 text-primary">Applications</span>
+        <Link
+          to="/admin/properties"
+          search={{}}
+          className="pb-3 text-muted-foreground hover:text-primary"
+        >
+          Property Listings
+        </Link>
+        <Link to="/admin/properties/new" className="ml-auto pb-3 text-primary">
+          Add Property
+        </Link>
+      </nav>
       <ListingUpdates />
 
       {loading ? (

@@ -3,11 +3,14 @@ import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Building2,
-  ClipboardCheck,
+  CalendarDays,
+  Camera,
+  ChevronLeft,
+  ChevronRight,
+  MessageSquare,
   LayoutDashboard,
   LogOut,
   Menu,
-  Plus,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -24,21 +27,30 @@ import { supabase } from "@/integrations/supabase/client";
 
 const NAV = [
   { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
-  { label: "Applications", to: "/admin/applications", icon: ClipboardCheck },
+  { label: "Properties", to: "/admin/properties", icon: Building2 },
   { label: "Buyers", to: "/admin/buyers", icon: Users },
   { label: "Sellers", to: "/admin/sellers", icon: Users },
-  { label: "Properties", to: "/admin/properties", icon: Building2 },
-  { label: "Add property", to: "/admin/properties/new", icon: Plus },
+  { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
+  { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
+  { label: "Photoshoots", to: "/admin/photoshoots", icon: Camera },
 ] as const;
 
-function NavigationLinks({ mobile = false }: { mobile?: boolean }) {
+function NavigationLinks({
+  mobile = false,
+  collapsed = false,
+}: {
+  mobile?: boolean;
+  collapsed?: boolean;
+}) {
   return (
     <nav aria-label="Admin navigation" className="space-y-1">
       {NAV.map(({ label, to, icon: Icon }) => {
         const link = (
           <Link
             to={to}
-            activeOptions={{ exact: true }}
+            title={collapsed ? label : undefined}
+            aria-label={collapsed ? label : undefined}
+            activeOptions={{ exact: label === "Overview" }}
             activeProps={{
               className:
                 "flex min-h-10 items-center gap-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary",
@@ -47,7 +59,7 @@ function NavigationLinks({ mobile = false }: { mobile?: boolean }) {
             className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
           >
             <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {label}
+            {!collapsed && label}
           </Link>
         );
         return <div key={to}>{mobile ? <SheetClose asChild>{link}</SheetClose> : link}</div>;
@@ -59,6 +71,14 @@ function NavigationLinks({ mobile = false }: { mobile?: boolean }) {
 export function AdminShell({ children }: { children: ReactNode }) {
   const navigate = useNavigate();
   const [ready, setReady] = useState(false);
+  const [collapsed, setCollapsed] = useState(false);
+  useEffect(() => setCollapsed(localStorage.getItem("nimra-admin-sidebar") === "collapsed"), []);
+  function toggleSidebar() {
+    setCollapsed((current) => {
+      localStorage.setItem("nimra-admin-sidebar", current ? "expanded" : "collapsed");
+      return !current;
+    });
+  }
 
   useEffect(() => {
     let active = true;
@@ -97,26 +117,47 @@ export function AdminShell({ children }: { children: ReactNode }) {
     );
 
   return (
-    <div className="min-h-screen bg-background md:pl-64">
-      <aside className="fixed inset-y-0 left-0 z-30 hidden w-64 flex-col border-r bg-card md:flex">
-        <div className="border-b px-5 py-6">
+    <div className={`min-h-screen bg-background ${collapsed ? "md:pl-20" : "md:pl-64"}`}>
+      <aside
+        className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-card md:flex ${collapsed ? "w-20" : "w-64"}`}
+      >
+        <div className="border-b px-3 py-5">
           <Link to="/admin/dashboard" className="text-lg font-semibold text-primary">
-            Nimra Properties
+            {collapsed ? "NP" : "Nimra Properties"}
           </Link>
-          <p className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-            Admin workspace
-          </p>
+          {!collapsed && (
+            <p className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
+              Admin workspace
+            </p>
+          )}
         </div>
         <div className="flex-1 px-3 py-5">
-          <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-            Manage
-          </p>
-          <NavigationLinks />
+          {!collapsed && (
+            <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
+              Manage
+            </p>
+          )}
+          <NavigationLinks collapsed={collapsed} />
         </div>
         <div className="border-t p-3">
-          <Button variant="ghost" className="w-full justify-start" onClick={signOut}>
-            <LogOut className="mr-3 h-4 w-4" />
-            Sign out
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
+            {!collapsed && "Collapse sidebar"}
+          </Button>
+          <Button
+            variant="ghost"
+            className="w-full justify-start"
+            onClick={signOut}
+            title="Sign out"
+            aria-label="Sign out"
+          >
+            <LogOut className="h-4 w-4" />
+            {!collapsed && <span className="ml-3">Sign out</span>}
           </Button>
         </div>
       </aside>

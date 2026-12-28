@@ -356,7 +356,7 @@ function SellerDashboard() {
     };
   }
   function actions(p?: Property) {
-    if (!p || p.status !== "published") return null;
+    if (!p || !["published", "archived"].includes(p.status)) return null;
     const r = p.revision;
     return (
       <div className="mt-4 space-y-2 text-sm">
@@ -385,6 +385,27 @@ function SellerDashboard() {
             Edit Property
           </Button>
         )}
+        <details className="rounded-md border p-3">
+          <summary className="cursor-pointer font-medium">{p.status === "archived" ? "Request restoration" : "Property availability"}</summary>
+          <form className="mt-3 space-y-2" onSubmit={async e=>{
+            e.preventDefault();
+            const form=new FormData(e.currentTarget);
+            const call=supabase.rpc as unknown as (name:string,args:Record<string,string>)=>Promise<{error:{message:string}|null}>;
+            const {error}=await call("request_property_status",{pid:p.id,requested:String(form.get("requested")),reason:String(form.get("reason"))});
+            if(error) toast.error("Unable to send request. Refresh and try again.");
+            else {toast.success("Request sent to the Nimra team.");window.location.reload()}
+          }}>
+            <select name="requested" className="h-10 w-full rounded-md border bg-background px-3 pr-10">
+              {p.status === "archived" ? <option value="restore">Restore listing</option> : <>
+                <option value="unpublish">Temporarily unpublish</option>
+                <option value="archive">Remove listing</option>
+                <option value={p.purpose === "sell" ? "sold" : "rented"}>Property {p.purpose === "sell" ? "sold" : "rented"}</option>
+              </>}
+            </select>
+            <input name="reason" required minLength={5} placeholder="Reason for the request" aria-label="Reason for the request" className="h-10 w-full rounded-md border bg-background px-3"/>
+            <Button type="submit" variant="outline">Send request</Button>
+          </form>
+        </details>
       </div>
     );
   }

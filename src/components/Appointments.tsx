@@ -16,6 +16,8 @@ type Item = {
   buyerConfirmed: string | null;
   sellerConfirmed: string | null;
   payment: string | null;
+  reservation?: string | null;
+  history?: { action: string; at: string; actor: string; details?: string }[];
   preferences: string | null;
   admin?: {
     notes: string;
@@ -60,13 +62,18 @@ function TimeFields() {
 export function Appointments({
   role,
   properties = [],
+  kind,
+  focusId,
 }: {
   role: "admin" | "buyer" | "seller";
   properties?: { id: string; title: string }[];
+  kind?: "visit" | "shoot";
+  focusId?: string;
 }) {
   const [items, set] = useState<Item[] | null>(null),
     [busy, wait] = useState(false),
     [date, filter] = useState(""),
+    [period, setPeriod] = useState<"day" | "week" | "month">("week"),
     [revision, refresh] = useState(0),
     [failed, fail] = useState(false);
   const admin = role === "admin";
@@ -112,11 +119,40 @@ export function Appointments({
       refresh((n) => n + 1);
     }
   }
+  function movePeriod(step: number) {
+    const value = new Date(
+      (date || new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" })) + "T12:00:00Z",
+    );
+    if (period === "month") value.setUTCMonth(value.getUTCMonth() + step);
+    else value.setUTCDate(value.getUTCDate() + step * (period === "week" ? 7 : 1));
+    filter(value.toISOString().slice(0, 10));
+  }
+  function inPeriod(value: string) {
+    if (!date) return true;
+    const day = new Date(
+      new Date(value).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }) + "T12:00:00Z",
+    );
+    const anchor = new Date(date + "T12:00:00Z");
+    if (period === "month")
+      return (
+        day.getUTCMonth() === anchor.getUTCMonth() &&
+        day.getUTCFullYear() === anchor.getUTCFullYear()
+      );
+    if (period === "week") {
+      const start = new Date(anchor);
+      start.setUTCDate(start.getUTCDate() - ((start.getUTCDay() + 6) % 7));
+      const end = new Date(start);
+      end.setUTCDate(end.getUTCDate() + 7);
+      return day >= start && day < end;
+    }
+    return day.getTime() === anchor.getTime();
+  }
   const visible = items?.filter(
     (i) =>
-      !date ||
-      (i.start &&
-        new Date(i.start).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }) === date),
+      (!kind ||
+        (kind === "shoot" ? i.kind === "shoot" || i.kind === "assistance" : i.kind === kind)) &&
+      (!focusId || i.id === focusId) &&
+      (!date || !!(i.start && inPeriod(i.start))),
   );
   function times(action: string, item?: Item) {
     return (
@@ -149,6 +185,45 @@ export function Appointments({
       {admin && (
         <>
           <div className="flex flex-wrap items-end gap-2">
+            {(["day", "week", "month"] as const).map((p) => (
+              <Button
+                key={p}
+                size="sm"
+                variant={period === p ? "default" : "outline"}
+                onClick={() => {
+                  setPeriod(p);
+                  if (!date)
+                    filter(new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }));
+                }}
+              >
+                {p.charAt(0).toUpperCase() + p.slice(1)}
+              </Button>
+            ))}
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => movePeriod(-1)}
+              aria-label="Previous period"
+            >
+              Previous
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                filter(new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }))
+              }
+            >
+              Today
+            </Button>
+            <Button
+              size="sm"
+              variant="outline"
+              onClick={() => movePeriod(1)}
+              aria-label="Next period"
+            >
+              Next
+            </Button>
             <label>
               Calendar date (IST)
               <Input type="date" value={date} onChange={(e) => filter(e.target.value)} />
@@ -243,9 +318,20 @@ export function Appointments({
               </div>
               {i.start && i.finish && (
                 <p>
-                  {timing(i.start)} – {timing(i.finish)} IST
+                  {["proposed", "awaiting_confirmation"].includes(i.status)
+                    ? "Tentative proposal"
+                    : "Appointment"}{" "}
+                  · {timing(i.start)} – {timing(i.finish)} IST
                 </p>
               )}
+              {i.reservation &&
+                ["reschedule_requested", "proposed", "awaiting_confirmation"].includes(
+                  i.status,
+                ) && (
+                  <p className="rounded-md bg-secondary px-3 py-2">
+                    Original appointment still reserved · {timing(i.reservation)} IST
+                  </p>
+                )}
               {i.preferences && <p className="break-words">{i.preferences}</p>}
               {admin && (
                 <>
@@ -272,7 +358,9 @@ export function Appointments({
                     {i.kind === "visit" && "Buyer " + (i.buyerConfirmed || "pending") + " · "}Seller{" "}
                     {i.sellerConfirmed || "pending"}
                   </p>
-                  {admin && times("propose", i)}
+                  {admin &&
+                    ["requested", "reschedule_requested"].includes(i.status) &&
+                    times("propose", i)}
                   <div className="flex flex-wrap gap-2">
                     {proposal &&
                       admin &&
@@ -304,9 +392,22 @@ export function Appointments({
                       <Input
                         required
                         name="note"
-                        placeholder="Alternative dates and times"
-                        aria-label="Alternative dates and times"
+                        placeholder="Reason and alternative dates and times"
+                        aria-label="Reason and alternative dates and times"
                       />
+                      <label className="w-full">
+                        Can you still attend the original appointment if an alternative time is
+                        unavailable?
+                        <select
+                          name="keep_original"
+                          required
+                          className="mt-2 h-10 w-full rounded-md border bg-background px-3 pr-10"
+                        >
+                          <option value="">Choose an option</option>
+                          <option value="yes">Yes, keep my existing appointment for now</option>
+                          <option value="no">No, I am unavailable at the original time</option>
+                        </select>
+                      </label>
                       <Button disabled={busy} variant="outline">
                         Request rescheduling
                       </Button>
@@ -314,7 +415,57 @@ export function Appointments({
                   )}
                 </>
               )}
-              {admin && open && action("cancel", "Cancel appointment")}
+              {open && i.kind !== "blocked" && (
+                <form
+                  className="space-y-2 rounded-md border p-3"
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    void send("cancel", i, e.currentTarget);
+                  }}
+                >
+                  <label className="block">
+                    Cancellation reason
+                    <select
+                      name="reason"
+                      required
+                      className="mt-1 h-10 w-full rounded-md border bg-background px-3 pr-10"
+                    >
+                      <option value="">Choose a reason</option>
+                      {[
+                        "Change in availability",
+                        "No longer interested",
+                        "Property no longer available",
+                        "Personal reasons",
+                        "Scheduling conflict",
+                        "Other",
+                      ].map((r) => (
+                        <option key={r}>{r}</option>
+                      ))}
+                    </select>
+                  </label>
+                  <Input
+                    name="note"
+                    placeholder="Additional remarks (required for Other)"
+                    aria-label="Cancellation remarks"
+                  />
+                  <Button disabled={busy} variant="outline">
+                    Cancel appointment
+                  </Button>
+                </form>
+              )}
+              {admin && i.history && i.history.length > 0 && (
+                <details>
+                  <summary className="cursor-pointer font-medium">Activity history</summary>
+                  <ol className="mt-2 space-y-2">
+                    {i.history.map((h, index) => (
+                      <li className="border-l-2 pl-3 text-xs" key={index}>
+                        {h.action.replaceAll("_", " ")} · {h.actor} · {timing(h.at)}
+                        <p>{h.details}</p>
+                      </li>
+                    ))}
+                  </ol>
+                </details>
+              )}
               {i.kind === "shoot" && (
                 <p>
                   Payment · {i.payment}{" "}

@@ -1,0 +1,16 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { Appointments } from "@/components/Appointments";
+export const Route = createFileRoute("/admin/visits/$visitId")({ component: Visit });
+function Visit() {
+  const { visitId } = Route.useParams();
+  return (
+    <AdminShell>
+      <Link to="/admin/visits" className="text-primary underline">
+        All site visits
+      </Link>
+      <h1 className="mt-4 text-3xl font-semibold text-primary">Site visit details</h1>
+      <Appointments role="admin" kind="visit" focusId={visitId} />
+    </AdminShell>
+  );
+}
