@@ -38,13 +38,18 @@ begin
  if op='block' and who='admin' then insert into public.appointments(kind,status,slot,notes) values('blocked','scheduled',tstzrange(when_at,when_at+make_interval(mins=>mins)),memo);return;end if;
  select * into strict a from public.appointments where id=(payload->>'id')::uuid and version=(payload->>'version')::uuid for update;
  if who<>'admin' and not coalesce((who='buyer' and auth.uid()=a.buyer) or (who='seller' and auth.uid()=a.seller),false) then raise exception 'Access denied';end if;
- if who<>'admin' and op not in ('confirm','reschedule','cancel') then raise exception 'Staff only';end if;
+ if who<>'admin' and op not in ('confirm','reschedule','withdraw_reschedule','cancel') then raise exception 'Staff only';end if;
  old_status:=a.status;old_slot:=a.slot;
  if op='notes' and who='admin' then a.notes:=memo;
  elsif op='paid' and who='admin' and a.shoot_id is not null then
   insert into public.payments(purpose,photo_shoot_id,amount,method,status,paid_on) select 'photo_shoot',id,charge,'offline','verified',current_date from public.photo_shoots where id=a.shoot_id and payment_status='unpaid' returning id into strict pay;
   update public.photo_shoots set payment_id=pay,payment_status='paid' where id=a.shoot_id;
  elsif a.status in ('completed','cancelled','no_show') then raise exception 'Closed';
+ elsif op='withdraw_reschedule' and a.status='reschedule_requested' then
+  if who<>'admin' and (select e.actor_id from public.appointment_events e where e.appointment_id=a.id and e.action='reschedule' order by e.created_at desc limit 1) is distinct from auth.uid() then raise exception 'Only requester can withdraw';end if;
+  if a.original_slot is null or lower(a.original_slot)<=now() or exists(select 1 from public.appointments other where other.id<>a.id and (case when other.status='scheduled' then other.slot else other.retained_slot end) && a.original_slot) then raise exception 'Original appointment is unavailable';end if;
+  a.slot:=a.original_slot;a.status:='proposed';a.buyer_confirmation:=null;a.seller_confirmation:=null;
+  -- Retain any existing reservation until both parties confirm the restored time.
  elsif op='propose' and who='admin' and a.kind<>'blocked' then
   a.slot:=tstzrange(when_at,when_at+make_interval(mins=>mins));
   if exists(select 1 from public.appointments other where other.id<>a.id and (case when other.status='scheduled' then other.slot else other.retained_slot end) && a.slot) then raise exception 'Schedule conflict';end if;

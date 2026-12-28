@@ -413,6 +413,16 @@ export function Appointments({
                       </Button>
                     </form>
                   )}
+                  {i.status === "reschedule_requested" && (
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      disabled={busy}
+                      onClick={() => void send("withdraw_reschedule", i)}
+                    >
+                      Withdraw reschedule request
+                    </Button>
+                  )}
                 </>
               )}
               {open && i.kind !== "blocked" && (
