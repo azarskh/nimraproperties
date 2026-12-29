@@ -1,5 +1,32 @@
 import { expect, it } from "vitest";
 import { areaError, readTerms, termsPayload } from "./listing-terms";
+
+it("round-trips rental conditions and keeps them off sales and commercial listings", () => {
+  const terms = readTerms();
+  Object.assign(terms.values, {
+    occupancy: "Family|Shared occupancy / bachelors",
+    cooking_policy: "No cooking restrictions",
+    pet_policy: "Discuss with owner",
+    smoking_policy: "Not allowed",
+    maximum_occupants: "3",
+    vastu: "Not verified by owner",
+  });
+  const payload = termsPayload(terms, "residential", "rent");
+  expect(readTerms(payload).values).toMatchObject({
+    occupancy: "Family|Shared occupancy / bachelors",
+    cooking_policy: "No cooking restrictions",
+    pet_policy: "Discuss with owner",
+    smoking_policy: "Not allowed",
+    maximum_occupants: "3",
+    vastu: "Not verified by owner",
+  });
+  expect(termsPayload(terms, "residential", "sell").listing_terms).not.toHaveProperty("rental_use");
+  expect(termsPayload(terms, "commercial", "lease").listing_terms).not.toHaveProperty("rental_use");
+  terms.values["occupancy"] = "No preference|Family";
+  expect(
+    termsPayload(terms, "residential", "rent").listing_terms.rental_use?.["occupancy"],
+  ).toEqual(["No preference"]);
+});
 import { formatPrice } from "./format";
 import { guestIds, key } from "./guest-saves";
 

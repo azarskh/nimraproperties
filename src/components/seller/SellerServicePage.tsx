@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { Appointments } from "@/components/Appointments";
 import { SellerAccountShell } from "@/components/seller/SellerAccountShell";
 import { supabase } from "@/integrations/supabase/client";
@@ -7,10 +8,12 @@ export function SellerServicePage({
   kind,
   title,
   description,
+  appointment,
 }: {
   kind: "visit" | "shoot" | "assistance";
   title: string;
   description: string;
+  appointment?: string | undefined;
 }) {
   const [properties, setProperties] = useState<{ id: string; title: string }[]>([]);
   useEffect(() => {
@@ -28,11 +31,37 @@ export function SellerServicePage({
       active = false;
     };
   }, []);
+  const to = kind === "shoot" ? "/seller/photoshoots" : "/seller/visits";
   return (
     <SellerAccountShell>
-      <h1 className="text-3xl font-semibold text-primary">{title}</h1>
+      {appointment && (
+        <Link to={to} search={{}}>
+          Back to {title}
+        </Link>
+      )}
+      <h1 className="text-3xl font-semibold text-primary">
+        {appointment ? (kind === "shoot" ? "Photoshoot Details" : "Site Visit Details") : title}
+      </h1>
       <p className="mt-2 text-muted-foreground">{description}</p>
-      <Appointments role="seller" kind={kind} properties={properties} />
+      <Appointments
+        role="seller"
+        kind={kind}
+        properties={properties}
+        focusId={appointment}
+        detailLink={
+          kind === "assistance"
+            ? undefined
+            : (id) => (
+                <Link
+                  className="font-medium text-primary underline"
+                  to={to}
+                  search={{ appointment: id }}
+                >
+                  View details
+                </Link>
+              )
+        }
+      />
     </SellerAccountShell>
   );
 }

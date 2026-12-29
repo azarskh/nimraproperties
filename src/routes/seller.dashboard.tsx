@@ -47,6 +47,12 @@ type Property = Pick<
   | "amenities"
   | "photo_metadata"
   | "builtup_area"
+  | "facing"
+  | "furnishing"
+  | "floor_number"
+  | "total_floors"
+  | "property_age"
+  | "possession_status"
   | "listing_terms"
   | "private_pricing"
   | "visit_availability"
@@ -205,6 +211,12 @@ function SellerDashboard() {
           bhk: row.bhk,
           carpet_area: row.carpet_area,
           builtup_area: row.builtup_area,
+          facing: row.facing,
+          furnishing: row.furnishing,
+          floor_number: row.floor_number,
+          total_floors: row.total_floors,
+          property_age: row.property_age,
+          possession_status: row.possession_status,
           amenities: row.amenities,
           photo_metadata: row.photo_metadata,
           listing_terms: row.listing_terms,

@@ -1,3 +1,4 @@
+import { TermsSummary } from "@/components/property/ListingTerms";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
@@ -106,11 +107,15 @@ function Review({ row, done }: { row: Update; done: () => void }) {
           .map((k) => (
             <div key={k} className="col-span-full grid grid-cols-2 gap-3 border-t pt-2">
               <h3 className="col-span-full font-semibold capitalize">{k.replaceAll("_", " ")}</h3>
-              {[row.current, row.proposal].map((v, i) => (
-                <p className="break-words" key={i}>
-                  {show(v[k])}
-                </p>
-              ))}
+              {[row.current, row.proposal].map((v, i) =>
+                k === "listing_terms" ? (
+                  <TermsSummary data={v} publicOnly key={i} />
+                ) : (
+                  <p className="break-words" key={i}>
+                    {show(v[k])}
+                  </p>
+                ),
+              )}
             </div>
           ))}
         {[row.current, row.proposal].map((v, i) => (

@@ -115,6 +115,8 @@ const filterSchema = z.object({
     ])
     .optional(),
   featuredFirst: z.boolean().optional(),
+  vastuAligned: z.boolean().optional(),
+  petsAllowed: z.boolean().optional(),
 });
 export type PropertyFilters = z.infer<typeof filterSchema>;
 
@@ -145,6 +147,8 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     if (f.categories?.length) q = q.in("category", f.categories);
     if (f.types?.length) q = q.in("property_type", f.types);
     if (f.bhk?.length) q = q.in("bhk", f.bhk);
+    if (f.vastuAligned) q = q.eq("listing_terms->>vastu", "Owner declares Vastu aligned");
+    if (f.petsAllowed) q = q.eq("listing_terms->rental_use->>pet_policy", "Allowed");
     if (f.minPrice != null) q = q.gte("price", f.minPrice);
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice);
     if (f.minArea != null) q = q.gte("carpet_area", f.minArea);

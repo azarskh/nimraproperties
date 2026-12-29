@@ -1,4 +1,20 @@
-import { days, periods, readTerms, type Terms, type Slots } from "@/lib/listing-terms";
+import {
+  days,
+  periods,
+  readTerms,
+  isResidentialRental,
+  rentalUseKeys,
+  rentalUseLabels,
+  rentalUseOptions,
+  occupancyOptions,
+  vastuOptions,
+  specificationKeys,
+  specificationLabels,
+  existingSpecificationKeys,
+  existingSpecificationLabels,
+  type Terms,
+  type Slots,
+} from "@/lib/listing-terms";
 import { useState } from "react";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
@@ -47,12 +63,39 @@ export function ListingTerms({
         {options ? (
           <select className="h-10 rounded-md border bg-card px-3" {...props}>
             {options.map((o) => (
-              <option key={o}>{o}</option>
+              <option key={o} value={o}>
+                {o || "Not specified"}
+              </option>
             ))}
           </select>
+        ) : key === "available_from" ? (
+          <Input type="date" {...props} />
         ) : (
-          <Input type="number" min={0} step={key.endsWith("months") ? 1 : "any"} {...props} />
+          <Input
+            type="number"
+            min={key === "maximum_occupants" ? 1 : 0}
+            step={
+              key.endsWith("months") ||
+              key === "maximum_occupants" ||
+              ["balconies", "bathrooms", "parking_spaces"].includes(key)
+                ? 1
+                : "any"
+            }
+            {...props}
+          />
         )}
+      </label>
+    );
+  }
+  function note(key: keyof typeof specificationLabels) {
+    return (
+      <label className="grid gap-1 text-sm font-medium">
+        {specificationLabels[key]}
+        <Textarea
+          maxLength={500}
+          value={f[key] || ""}
+          onChange={(event) => onChange({ ...value, values: { ...f, [key]: event.target.value } })}
+        />
       </label>
     );
   }
@@ -78,7 +121,106 @@ export function ListingTerms({
         )}
         {purpose === "lease" &&
           field("lease_frequency", "Lease payment frequency", [...periods, "Upfront"])}
+        {category !== "plot" && field("vastu", "Vastu (owner declared)", ["", ...vastuOptions])}
       </div>
+      <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+        <legend className="px-1 font-semibold text-primary">
+          Property specifications and availability
+        </legend>
+        {category !== "plot" &&
+          (["balconies", "bathrooms", "parking_spaces"] as const).map((key) => (
+            <div key={key}>{field(key, specificationLabels[key])}</div>
+          ))}
+        {field("available_from", specificationLabels.available_from)}
+        {purpose !== "sell" && field("notice_months", specificationLabels.notice_months)}
+        {note("availability_note")}
+        {note("maintenance_note")}
+        {category !== "plot" &&
+          existingSpecificationKeys.map((key) => (
+            <label key={key} className="grid gap-1 text-sm font-medium">
+              {existingSpecificationLabels[key]}
+              {key === "facing" ? (
+                <select
+                  className="h-10 rounded-md border bg-card px-3"
+                  value={f[key] || ""}
+                  onChange={(event) =>
+                    onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                  }
+                >
+                  {Array.from(
+                    new Set([
+                      "",
+                      "North",
+                      "North-East",
+                      "East",
+                      "South-East",
+                      "South",
+                      "South-West",
+                      "West",
+                      "North-West",
+                      f[key] || "",
+                    ]),
+                  ).map((direction) => (
+                    <option key={direction} value={direction}>
+                      {direction || "Not specified"}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <Input
+                  type={key === "floor_number" || key === "total_floors" ? "number" : "text"}
+                  step={1}
+                  min={key === "total_floors" ? 0 : undefined}
+                  maxLength={100}
+                  value={f[key] || ""}
+                  onChange={(event) =>
+                    onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                  }
+                />
+              )}
+            </label>
+          ))}
+      </fieldset>
+      {isResidentialRental(category, purpose) && (
+        <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+          <legend className="px-1 font-semibold text-primary">
+            Owner-declared rental conditions
+          </legend>
+          {rentalUseKeys.map((key) => (
+            <div key={key}>{field(key, rentalUseLabels[key], ["", ...rentalUseOptions[key]])}</div>
+          ))}
+          {field("maximum_occupants", "Maximum occupants")}
+          {note("property_rules")}
+          <fieldset className="col-span-full">
+            <legend className="text-sm font-medium">Preferred occupancy arrangement</legend>
+            <p className="mb-2 text-sm text-muted-foreground">
+              Optional preferences. Anyone can enquire.
+            </p>
+            <div className="flex flex-wrap gap-x-4 gap-y-2">
+              {occupancyOptions.map((option) => {
+                const current = f["occupancy"]?.split("|").filter(Boolean) ?? [];
+                return (
+                  <label key={option} className="flex items-center gap-2">
+                    <input
+                      type="checkbox"
+                      checked={current.includes(option)}
+                      onChange={(event) => {
+                        const selected = event.target.checked
+                          ? option === "No preference"
+                            ? [option]
+                            : [...current.filter((value) => value !== "No preference"), option]
+                          : current.filter((value) => value !== option);
+                        onChange({ ...value, values: { ...f, occupancy: selected.join("|") } });
+                      }}
+                    />
+                    {option}
+                  </label>
+                );
+              })}
+            </div>
+          </fieldset>
+        </fieldset>
+      )}
       <div className="space-y-3 rounded-xl bg-secondary/60 p-4">
         <h3 className="font-semibold text-primary">Private · Seller and Nimra team only</h3>
         {field("minimum", "Minimum acceptable price (₹)")}
@@ -217,6 +359,12 @@ export function TermsSummary({
     ["Agreement", f["agreement_months"] && f["agreement_months"] + " months"],
     ["Lock-in", f["lock_months"] && f["lock_months"] + " months"],
     ["Lease payments", f["lease_frequency"]],
+    ...rentalUseKeys.map((key) => [rentalUseLabels[key], f[key]]),
+    ["Maximum occupants", f["maximum_occupants"]],
+    ["Preferred occupancy", f["occupancy"]?.split("|").join(", ")],
+    ["Vastu (owner declared)", f["vastu"]],
+    ...specificationKeys.map((key) => [specificationLabels[key], f[key]]),
+    ...existingSpecificationKeys.map((key) => [existingSpecificationLabels[key], f[key]]),
   ];
   if (!publicOnly)
     entries.push(

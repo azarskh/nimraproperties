@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -6,6 +7,91 @@ import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
 import { StatusBadge } from "@/components/ui/status-badge";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
+function AppointmentAction({
+  title,
+  description,
+  children,
+}: {
+  title: string;
+  description: string;
+  children: ReactNode;
+}) {
+  return (
+    <Dialog>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          {title}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85dvh] w-[calc(100%-2rem)] overflow-y-auto rounded-lg">
+        <DialogTitle>{title}</DialogTitle>
+        <DialogDescription>{description}</DialogDescription>
+        {children}
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+type Participant = {
+  id: string | null;
+  name: string | null;
+  phone: string | null;
+  email: string | null;
+};
+
+function ParticipantDetails({
+  role,
+  participant,
+}: {
+  role: "buyer" | "seller";
+  participant: Participant | null | undefined;
+}) {
+  return (
+    <section className="rounded-lg border p-4">
+      <h3 className="font-semibold capitalize text-primary">{role} details</h3>
+      <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+        <div>
+          <dt className="font-medium">Name</dt>
+          <dd>{participant?.name || "Not provided"}</dd>
+        </div>
+        <div>
+          <dt className="font-medium">Phone</dt>
+          <dd>{participant?.phone || "Not provided"}</dd>
+        </div>
+        <div className="min-w-0">
+          <dt className="font-medium">Email</dt>
+          <dd className="break-all">{participant?.email || "Not provided"}</dd>
+        </div>
+      </dl>
+      {participant?.id &&
+        (role === "buyer" ? (
+          <Link
+            className="mt-2 inline-block underline"
+            to="/admin/buyers/$buyerId"
+            params={{ buyerId: participant.id }}
+          >
+            Open buyer record
+          </Link>
+        ) : (
+          <Link
+            className="mt-2 inline-block underline"
+            to="/admin/sellers/$sellerId"
+            params={{ sellerId: participant.id }}
+          >
+            Open seller record
+          </Link>
+        ))}
+    </section>
+  );
+}
 
 type Item = {
   id: string;
@@ -13,6 +99,11 @@ type Item = {
   kind: string;
   status: string;
   title: string;
+  reference?: string | null;
+  property?: { reference: string | null; title: string; locality: string | null } | null;
+  serviceCharge?: number | null;
+  requestedDate?: string | null;
+  requestedTime?: string | null;
   start: string | null;
   finish: string | null;
   buyerConfirmed: string | null;
@@ -22,6 +113,8 @@ type Item = {
   history?: { action: string; at: string; actor: string; details?: string }[];
   preferences: string | null;
   admin?: {
+    buyer?: Participant | null;
+    seller?: Participant | null;
     notes: string;
     availability: {
       days?: Record<string, string[]>;
@@ -32,6 +125,46 @@ type Item = {
     contact: string;
   };
 };
+
+function confirmationStatus(item: Item, role: string, proposal: boolean) {
+  const visit = item.kind === "visit";
+  const buyerConfirmed = Boolean(item.buyerConfirmed);
+  const sellerConfirmed = Boolean(item.sellerConfirmed);
+  if (item.status === "scheduled") return "Appointment confirmed.";
+  if (item.status === "reschedule_requested") {
+    const declinedBy =
+      item.buyerConfirmed === "declined"
+        ? "buyer"
+        : item.sellerConfirmed === "declined"
+          ? "seller"
+          : null;
+    if (declinedBy) {
+      if (role === declinedBy) return "You declined the proposed time. Awaiting a new proposal.";
+      return `The ${declinedBy} declined the proposed time. Awaiting a new proposal.`;
+    }
+    return "Awaiting a new appointment time.";
+  }
+  if (!proposal) {
+    if (role === "admin") return "Awaiting scheduling. Confirmation has not been requested.";
+    if (role === "buyer") return "Your request was submitted. Awaiting an appointment proposal.";
+    return "Awaiting an appointment proposal.";
+  }
+  if (role === "admin") {
+    const state = (confirmed: boolean) => (confirmed ? "Confirmed" : "Awaiting confirmation");
+    return [visit && `Buyer: ${state(buyerConfirmed)}`, `Seller: ${state(sellerConfirmed)}`]
+      .filter(Boolean)
+      .join(" · ");
+  }
+  const confirmed = role === "seller" ? sellerConfirmed : buyerConfirmed;
+  if (!confirmed) return "Your confirmation is required.";
+  if (sellerConfirmed && (!visit || buyerConfirmed)) {
+    return "All participants have confirmed. Awaiting Nimra’s final scheduling.";
+  }
+  return role === "seller"
+    ? "You have confirmed. Awaiting buyer confirmation."
+    : "You have confirmed. Awaiting seller confirmation.";
+}
+
 function timing(iso: string) {
   return new Date(iso).toLocaleString("en-IN", {
     dateStyle: "medium",
@@ -66,11 +199,13 @@ export function Appointments({
   properties = [],
   kind,
   focusId,
+  detailLink,
 }: {
   role: "admin" | "buyer" | "seller";
   properties?: { id: string; title: string }[];
   kind?: "visit" | "shoot" | "assistance";
-  focusId?: string;
+  focusId?: string | undefined;
+  detailLink?: ((id: string) => ReactNode) | undefined;
 }) {
   const [items, set] = useState<Item[] | null>(null),
     [busy, wait] = useState(false),
@@ -149,11 +284,27 @@ export function Appointments({
     }
     return day.getTime() === anchor.getTime();
   }
+  const [listFilter, setListFilter] = useState("all");
+  const compact = Boolean(detailLink && !focusId);
+  const isClosed = (item: Item) => ["completed", "no_show", "cancelled"].includes(item.status);
+  const hasProposal = (item: Item) =>
+    ["proposed", "awaiting_confirmation"].includes(item.status) &&
+    Boolean(item.start && item.finish && Date.parse(item.finish) > Date.parse(item.start));
   const visible = items?.filter(
     (i) =>
       (!kind || i.kind === kind || (!!focusId && i.id === focusId)) &&
       (!focusId || i.id === focusId) &&
-      (!date || !!(i.start && inPeriod(i.start))),
+      (!date || !!(i.start && inPeriod(i.start))) &&
+      (!compact ||
+        listFilter === "all" ||
+        (listFilter === "history" && isClosed(i)) ||
+        (listFilter === "upcoming" &&
+          i.status === "scheduled" &&
+          !!i.start &&
+          Date.parse(i.start) > Date.now()) ||
+        (listFilter === "action" &&
+          hasProposal(i) &&
+          !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed))),
   );
   function times(action: string, item?: Item) {
     return (
@@ -172,17 +323,34 @@ export function Appointments({
   return (
     <section id="appointments" className="my-6 space-y-4 rounded-xl border bg-card p-5 text-sm">
       <header className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold text-primary">
-          {focusId
-            ? "Appointment details"
-            : admin
-              ? "Appointment requests"
-              : kind === "shoot"
-                ? "My Photoshoots"
-                : kind === "assistance"
-                  ? "Listing Assistance"
-                  : "My Site Visits"}
-        </h2>
+        {!compact && !focusId && (
+          <h2 className="text-xl font-semibold text-primary">
+            {focusId
+              ? "Appointment details"
+              : admin
+                ? "Appointment requests"
+                : kind === "shoot"
+                  ? "My Photoshoots"
+                  : kind === "assistance"
+                    ? "Listing Assistance"
+                    : "My Site Visits"}
+          </h2>
+        )}
+        {compact && (
+          <label className="flex flex-wrap items-center gap-2">
+            <span>Show appointments</span>
+            <select
+              value={listFilter}
+              onChange={(event) => setListFilter(event.target.value)}
+              className="h-10 rounded-md border bg-background px-3 pr-8"
+            >
+              <option value="all">All</option>
+              <option value="action">Action required</option>
+              <option value="upcoming">Upcoming</option>
+              <option value="history">History</option>
+            </select>
+          </label>
+        )}
         <Button variant="outline" size="sm" onClick={() => refresh((n) => n + 1)}>
           Refresh
         </Button>
@@ -242,7 +410,7 @@ export function Appointments({
           </Link>
         </>
       )}
-      {role === "seller" && kind !== "visit" && (
+      {role === "seller" && !focusId && kind !== "visit" && (
         <details>
           <summary className="cursor-pointer font-semibold">
             {kind === "shoot"
@@ -290,11 +458,53 @@ export function Appointments({
         <p>No appointments or requests {date ? "on this date" : "yet"}.</p>
       ) : (
         visible.map((i) => {
-          const open = !["completed", "no_show", "cancelled"].includes(i.status);
-          const proposal = ["proposed", "awaiting_confirmation"].includes(i.status);
+          const open = !isClosed(i);
+          const proposal = hasProposal(i);
           const ready = i.sellerConfirmed && (i.kind !== "visit" || i.buyerConfirmed);
           const availability = i.admin?.availability;
+          if (compact)
+            return (
+              <article
+                key={i.id}
+                className="grid gap-2 rounded-lg border p-4 sm:grid-cols-[1fr_auto]"
+              >
+                <h3 className="font-semibold text-primary">
+                  {i.title || (i.kind === "shoot" ? "Photoshoot" : "Appointment")}
+                </h3>
+                <div>
+                  <StatusBadge status={i.status} />
+                </div>
+                {i.start && (
+                  <p>
+                    {proposal ? "Proposed time" : "Appointment time"}: {timing(i.start)} IST
+                  </p>
+                )}
+                {open && (
+                  <p className="text-muted-foreground sm:col-span-2">
+                    {confirmationStatus(i, role, proposal)}
+                  </p>
+                )}
+                {i.kind === "shoot" && i.payment && <p>Payment: {i.payment}</p>}
+                <div className="sm:col-span-2">{detailLink?.(i.id)}</div>
+              </article>
+            );
           function action(key: string, label: string) {
+            if (key === "confirm" || key === "schedule" || key === "buyer" || key === "seller") {
+              return (
+                <AppointmentAction
+                  title={label}
+                  description={
+                    i.start
+                      ? `Proposed time: ${timing(i.start)} IST.`
+                      : "Review the appointment before continuing."
+                  }
+                >
+                  <Button disabled={busy} onClick={() => void send(key, i)}>
+                    {label}
+                  </Button>
+                </AppointmentAction>
+              );
+            }
             return (
               <Button
                 size="sm"
@@ -322,15 +532,39 @@ export function Appointments({
                   }{" "}
                   · {i.title}
                 </strong>
-                <StatusBadge status={i.status} />
+                <div className="flex items-center gap-2">
+                  {i.reference && <span className="text-muted-foreground">{i.reference}</span>}
+                  <StatusBadge status={i.status} />
+                </div>
               </div>
-              {i.start && i.finish && (
-                <p>
-                  {["proposed", "awaiting_confirmation"].includes(i.status)
-                    ? "Tentative proposal"
-                    : "Appointment"}{" "}
-                  · {timing(i.start)} – {timing(i.finish)} IST
-                </p>
+              {focusId && (
+                <section className="rounded-lg border p-4">
+                  <h3 className="font-semibold text-primary">Related property</h3>
+                  <p>{i.property?.title || i.title || "No property linked"}</p>
+                  {i.property?.reference && (
+                    <p className="text-muted-foreground">
+                      {i.property.reference} · {i.property.locality}
+                    </p>
+                  )}
+                </section>
+              )}
+              {((i.start && i.finish) || i.requestedDate) && (
+                <section className="rounded-lg border p-4">
+                  <h3 className="font-semibold text-primary">Appointment schedule</h3>
+                  {i.requestedDate && (
+                    <p>
+                      Requested: {i.requestedDate} {i.requestedTime}
+                    </p>
+                  )}
+                  {i.start && i.finish && (
+                    <p>
+                      {["proposed", "awaiting_confirmation"].includes(i.status)
+                        ? "Tentative proposal"
+                        : "Appointment"}{" "}
+                      · {timing(i.start)} – {timing(i.finish)} IST
+                    </p>
+                  )}
+                </section>
               )}
               {i.reservation &&
                 ["reschedule_requested", "proposed", "awaiting_confirmation"].includes(
@@ -340,35 +574,79 @@ export function Appointments({
                     Original appointment still reserved · {timing(i.reservation)} IST
                   </p>
                 )}
-              {i.preferences && <p className="break-words">{i.preferences}</p>}
+              {i.preferences && (
+                <section className="rounded-lg border p-4">
+                  <h3 className="font-semibold text-primary">Request notes and preferences</h3>
+                  <p className="break-words whitespace-pre-line">{i.preferences}</p>
+                </section>
+              )}
               {admin && (
                 <>
-                  <p>{i.admin?.contact}</p>
+                  {i.admin?.buyer || i.admin?.seller ? (
+                    <div className="grid gap-3 lg:grid-cols-2">
+                      {i.kind === "visit" && (
+                        <ParticipantDetails role="buyer" participant={i.admin.buyer} />
+                      )}
+                      <ParticipantDetails role="seller" participant={i.admin.seller} />
+                    </div>
+                  ) : (
+                    i.admin?.contact && (
+                      <section className="rounded-lg border p-4">
+                        <h3 className="font-semibold text-primary">Participant contacts</h3>
+                        <p>{i.admin.contact}</p>
+                      </section>
+                    )
+                  )}
                   {availability && (
-                    <p>
-                      Seller availability ·{" "}
-                      {Object.entries(availability.days ?? {})
-                        .filter(([, v]) => v.length)
-                        .map(([k, v]) => k + " " + v.join(", "))
-                        .join(" · ")}{" "}
-                      {availability.duration && availability.duration + " min"}{" "}
-                      {availability.dates?.length
-                        ? "Unavailable " + availability.dates.join(", ")
-                        : ""}{" "}
-                      {availability.instructions}
-                    </p>
+                    <section className="space-y-2 rounded-lg border p-4">
+                      <h3 className="font-semibold text-primary">Seller availability</h3>
+                      <dl className="grid gap-2 sm:grid-cols-2">
+                        {Object.entries(availability.days ?? {})
+                          .filter(([, slots]) => slots.length)
+                          .map(([day, slots]) => (
+                            <div key={day}>
+                              <dt className="font-medium capitalize">{day}</dt>
+                              <dd>{slots.join(", ")}</dd>
+                            </div>
+                          ))}
+                        {availability.duration && (
+                          <div>
+                            <dt className="font-medium">Preferred duration</dt>
+                            <dd>{availability.duration} min</dd>
+                          </div>
+                        )}
+                        {!!availability.dates?.length && (
+                          <div>
+                            <dt className="font-medium">Unavailable dates</dt>
+                            <dd>{availability.dates.join(", ")}</dd>
+                          </div>
+                        )}
+                      </dl>
+                      {availability.instructions && (
+                        <p className="whitespace-pre-line">{availability.instructions}</p>
+                      )}
+                    </section>
                   )}
                 </>
               )}
               {i.kind !== "blocked" && open && (
                 <>
-                  <p>
-                    {i.kind === "visit" && "Buyer " + (i.buyerConfirmed || "pending") + " · "}Seller{" "}
-                    {i.sellerConfirmed || "pending"}
-                  </p>
-                  {admin &&
-                    ["requested", "reschedule_requested"].includes(i.status) &&
-                    times("propose", i)}
+                  <p>{confirmationStatus(i, role, proposal)}</p>
+                  {admin && ["requested", "reschedule_requested"].includes(i.status) && (
+                    <AppointmentAction
+                      title={
+                        i.status === "reschedule_requested"
+                          ? "Review rescheduling request"
+                          : "Propose appointment"
+                      }
+                      description="Choose a time and duration in IST. Participants will be asked to confirm the proposal."
+                    >
+                      {i.status === "reschedule_requested" && i.preferences && (
+                        <p className="break-words text-sm">{i.preferences}</p>
+                      )}
+                      {times("propose", i)}
+                    </AppointmentAction>
+                  )}
                   <div className="flex flex-wrap gap-2">
                     {proposal &&
                       admin &&
@@ -383,93 +661,129 @@ export function Appointments({
                     {proposal &&
                       !admin &&
                       !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed) &&
-                      action("confirm", "Confirm time")}
+                      action("confirm", "Confirm appointment")}
+                    {proposal &&
+                      !admin &&
+                      i.start &&
+                      Date.parse(i.start) > Date.now() &&
+                      !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed) && (
+                        <AppointmentAction
+                          title="Decline proposed time"
+                          description="Decline this proposal and tell Nimra why. The request stays open for another time. Any original reservation stays as it is."
+                        >
+                          <form
+                            className="space-y-3"
+                            onSubmit={(event) => {
+                              event.preventDefault();
+                              void send("decline", i, event.currentTarget);
+                            }}
+                          >
+                            <label className="block">
+                              Reason
+                              <Textarea name="note" required minLength={5} maxLength={2000} />
+                            </label>
+                            <Button disabled={busy}>Decline proposal</Button>
+                          </form>
+                        </AppointmentAction>
+                      )}
                     {admin &&
                       (i.status === "scheduled" || i.kind === "assistance") &&
                       action("completed", "Complete")}
                     {admin && i.status === "scheduled" && action("no_show", "Mark no-show")}
                   </div>
                   {(proposal || i.status === "scheduled") && (
-                    <form
-                      className="flex flex-wrap gap-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        void send("reschedule", i, e.currentTarget);
-                      }}
+                    <AppointmentAction
+                      title="Request rescheduling"
+                      description="Share alternative times and tell us whether you can still attend the original appointment."
                     >
-                      <Input
-                        required
-                        name="note"
-                        placeholder="Reason and alternative dates and times"
-                        aria-label="Reason and alternative dates and times"
-                      />
-                      <label className="w-full">
-                        Can you still attend the original appointment if an alternative time is
-                        unavailable?
-                        <select
-                          name="keep_original"
+                      <form
+                        className="flex flex-wrap gap-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          void send("reschedule", i, e.currentTarget);
+                        }}
+                      >
+                        <Input
                           required
-                          className="mt-2 h-10 w-full rounded-md border bg-background px-3 pr-10"
-                        >
-                          <option value="">Choose an option</option>
-                          <option value="yes">Yes, keep my existing appointment for now</option>
-                          <option value="no">No, I am unavailable at the original time</option>
-                        </select>
-                      </label>
-                      <Button disabled={busy} variant="outline">
-                        Request rescheduling
+                          name="note"
+                          placeholder="Reason and alternative dates and times"
+                          aria-label="Reason and alternative dates and times"
+                        />
+                        <label className="w-full">
+                          Can you still attend the original appointment if an alternative time is
+                          unavailable?
+                          <select
+                            name="keep_original"
+                            required
+                            className="mt-2 h-10 w-full rounded-md border bg-background px-3 pr-10"
+                          >
+                            <option value="">Choose an option</option>
+                            <option value="yes">Yes, keep my existing appointment for now</option>
+                            <option value="no">No, I am unavailable at the original time</option>
+                          </select>
+                        </label>
+                        <Button disabled={busy} variant="outline">
+                          Request rescheduling
+                        </Button>
+                      </form>
+                    </AppointmentAction>
+                  )}
+                  {i.status === "reschedule_requested" &&
+                    i.buyerConfirmed !== "declined" &&
+                    i.sellerConfirmed !== "declined" && (
+                      <Button
+                        size="sm"
+                        variant="outline"
+                        disabled={busy}
+                        onClick={() => void send("withdraw_reschedule", i)}
+                      >
+                        Withdraw reschedule request
                       </Button>
-                    </form>
-                  )}
-                  {i.status === "reschedule_requested" && (
-                    <Button
-                      size="sm"
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => void send("withdraw_reschedule", i)}
-                    >
-                      Withdraw reschedule request
-                    </Button>
-                  )}
+                    )}
                 </>
               )}
               {open && i.kind !== "blocked" && (
-                <form
-                  className="space-y-2 rounded-md border p-3"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void send("cancel", i, e.currentTarget);
-                  }}
+                <AppointmentAction
+                  title={i.status === "requested" ? "Cancel request" : "Cancel appointment"}
+                  description="Choose a reason. Cancellation releases any reserved time and is recorded in the appointment history."
                 >
-                  <label className="block">
-                    Cancellation reason
-                    <select
-                      name="reason"
-                      required
-                      className="mt-1 h-10 w-full rounded-md border bg-background px-3 pr-10"
-                    >
-                      <option value="">Choose a reason</option>
-                      {[
-                        "Change in availability",
-                        "No longer interested",
-                        "Property no longer available",
-                        "Personal reasons",
-                        "Scheduling conflict",
-                        "Other",
-                      ].map((r) => (
-                        <option key={r}>{r}</option>
-                      ))}
-                    </select>
-                  </label>
-                  <Input
-                    name="note"
-                    placeholder="Additional remarks (required for Other)"
-                    aria-label="Cancellation remarks"
-                  />
-                  <Button disabled={busy} variant="outline">
-                    Cancel appointment
-                  </Button>
-                </form>
+                  <form
+                    className="space-y-2 rounded-md border p-3"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void send("cancel", i, e.currentTarget);
+                    }}
+                  >
+                    <label className="block">
+                      Cancellation reason
+                      <select
+                        name="reason"
+                        required
+                        className="mt-1 h-10 w-full rounded-md border bg-background px-3 pr-10"
+                      >
+                        <option value="">Choose a reason</option>
+                        {[
+                          "Change in availability",
+                          "No longer interested",
+                          "Property no longer available",
+                          "Personal reasons",
+                          "Scheduling conflict",
+                          "Other",
+                        ].map((r) => (
+                          <option key={r}>{r}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <Input
+                      name="note"
+                      placeholder="Additional remarks (required for Other)"
+                      aria-label="Cancellation remarks"
+                    />
+                    <Button disabled={busy} variant="outline">
+                      Confirm cancellation
+                    </Button>
+                  </form>
+                </AppointmentAction>
               )}
               {admin && i.history && i.history.length > 0 && (
                 <details>
@@ -485,38 +799,45 @@ export function Appointments({
                 </details>
               )}
               {i.kind === "shoot" && (
-                <p>
-                  Payment · {i.payment}{" "}
-                  {admin && i.payment === "unpaid" && (
-                    <Button
-                      variant="outline"
-                      disabled={busy}
-                      onClick={() => {
-                        if (window.confirm("Confirm offline payment received?"))
-                          void send("paid", i);
-                      }}
-                    >
-                      Record offline payment
-                    </Button>
+                <section className="space-y-2 rounded-lg border p-4">
+                  <h3 className="font-semibold text-primary">Photoshoot service and payment</h3>
+                  {i.serviceCharge != null && (
+                    <p>Service charge: ₹{i.serviceCharge.toLocaleString("en-IN")}</p>
                   )}
-                </p>
+                  <p>Offline payment: {i.payment || "Not recorded"}</p>
+                  {admin && i.payment === "unpaid" && (
+                    <AppointmentAction
+                      title="Record offline payment"
+                      description="Confirm that Nimra has received the photoshoot payment outside the website."
+                    >
+                      <Button disabled={busy} onClick={() => void send("paid", i)}>
+                        Confirm payment received
+                      </Button>
+                    </AppointmentAction>
+                  )}
+                </section>
               )}
               {admin && (
-                <form
-                  className="space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    void send("notes", i, e.currentTarget);
-                  }}
+                <AppointmentAction
+                  title={i.admin?.notes ? "Edit private admin notes" : "Add private admin notes"}
+                  description="These notes are visible only to administrators."
                 >
-                  <label>
-                    Private outcome and follow-up
-                    <Textarea name="note" defaultValue={i.admin?.notes ?? ""} />
-                  </label>
-                  <Button variant="outline" disabled={busy}>
-                    Save notes
-                  </Button>
-                </form>
+                  <form
+                    className="space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      void send("notes", i, e.currentTarget);
+                    }}
+                  >
+                    <label>
+                      Private outcome and follow-up
+                      <Textarea name="note" defaultValue={i.admin?.notes ?? ""} />
+                    </label>
+                    <Button variant="outline" disabled={busy}>
+                      Save notes
+                    </Button>
+                  </form>
+                </AppointmentAction>
               )}
             </article>
           );

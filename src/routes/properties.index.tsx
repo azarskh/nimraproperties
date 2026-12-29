@@ -47,6 +47,8 @@ const searchSchema = z.object({
     .catch(undefined),
   type: z.array(z.string()).optional().catch(undefined),
   bhk: z.array(z.string()).optional().catch(undefined),
+  vastuAligned: z.boolean().optional().catch(undefined),
+  petsAllowed: z.boolean().optional().catch(undefined),
   min: z.number().optional().catch(undefined),
   max: z.number().optional().catch(undefined),
   amin: z.number().optional().catch(undefined),
@@ -106,9 +108,16 @@ function Filters({
     : PROPERTY_TYPES;
   const showConfiguration = !draft.cat?.length || draft.cat.includes("residential");
   const selectedCount =
-    [draft.q, draft.purpose, draft.min, draft.max, draft.amin, draft.amax].filter(
-      (value) => value != null && value !== "",
-    ).length +
+    [
+      draft.q,
+      draft.purpose,
+      draft.min,
+      draft.max,
+      draft.amin,
+      draft.amax,
+      draft.vastuAligned || undefined,
+      draft.petsAllowed || undefined,
+    ].filter((value) => value != null && value !== "").length +
     (draft.cat?.length ?? 0) +
     (draft.type?.length ?? 0) +
     (draft.bhk?.length ?? 0);
@@ -271,6 +280,33 @@ function Filters({
           </div>
         </div>
       </details>
+      <details className="rounded-lg border p-3">
+        <summary className="cursor-pointer font-medium">
+          Property features and rental conditions
+        </summary>
+        <div className="mt-3 space-y-3 text-sm">
+          <label className="flex items-center gap-2">
+            <Checkbox
+              checked={Boolean(draft.vastuAligned)}
+              onCheckedChange={(checked) =>
+                setDraft({ ...draft, vastuAligned: checked === true || undefined })
+              }
+            />
+            Vastu aligned (owner declared)
+          </label>
+          {draft.purpose !== "sell" && (
+            <label className="flex items-center gap-2">
+              <Checkbox
+                checked={Boolean(draft.petsAllowed)}
+                onCheckedChange={(checked) =>
+                  setDraft({ ...draft, petsAllowed: checked === true || undefined })
+                }
+              />
+              Pets allowed
+            </label>
+          )}
+        </div>
+      </details>
       <Button className="w-full" onClick={onApply}>
         Apply Filters
       </Button>
@@ -295,6 +331,8 @@ function PropertiesPage() {
     s.cat?.length ||
     s.type?.length ||
     s.bhk?.length ||
+    s.vastuAligned ||
+    s.petsAllowed ||
     s.min != null ||
     s.max != null ||
     s.amin != null ||
@@ -310,6 +348,8 @@ function PropertiesPage() {
         categories: s.cat,
         types: s.type,
         bhk: s.bhk,
+        vastuAligned: s.vastuAligned,
+        petsAllowed: s.purpose === "sell" ? undefined : s.petsAllowed,
         minPrice: s.min,
         maxPrice: s.max,
         minArea: s.amin,

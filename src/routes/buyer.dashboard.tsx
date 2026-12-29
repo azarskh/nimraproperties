@@ -12,14 +12,15 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database, Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 export const Route = createFileRoute("/buyer/dashboard")({
-  validateSearch: (s): { section?: string | undefined } => ({
+  validateSearch: (s): { section?: string | undefined; appointment?: string | undefined } => ({
     section: typeof s["section"] === "string" ? s["section"] : undefined,
+    appointment: typeof s["appointment"] === "string" ? s["appointment"] : undefined,
   }),
   component: Dashboard,
   head: () => ({ meta: [{ title: "Buyer dashboard | Nimra Properties" }] }),
 });
 function Dashboard() {
-  const { section } = Route.useSearch();
+  const { section, appointment } = Route.useSearch();
   const home = !["profile", "password", "visits", "enquiries"].includes(section || "");
   const { ids, rename } = useSaved();
   const [profile, set] = useState<Tables<"buyer_profiles"> | null>(null),
@@ -111,7 +112,9 @@ function Dashboard() {
                   ? "Welcome, " + profile.full_name
                   : "My Dashboard"
                 : section === "visits"
-                  ? "Appointments"
+                  ? appointment
+                    ? "Site Visit Details"
+                    : "My Site Visits"
                   : section === "enquiries"
                     ? "My Enquiries"
                     : section === "profile"
@@ -128,7 +131,29 @@ function Dashboard() {
             </Button>
           ) : null}
         </header>
-        {profile && !locked && section === "visits" && <Appointments role="buyer" />}
+        {profile && !locked && section === "visits" && (
+          <>
+            {appointment && (
+              <Link to="/buyer/dashboard" search={{ section: "visits" }}>
+                Back to My Site Visits
+              </Link>
+            )}
+            <Appointments
+              role="buyer"
+              kind="visit"
+              focusId={appointment}
+              detailLink={(id) => (
+                <Link
+                  className="font-medium text-primary underline"
+                  to="/buyer/dashboard"
+                  search={{ section: "visits", appointment: id }}
+                >
+                  View visit details
+                </Link>
+              )}
+            />
+          </>
+        )}
         {failed && <p role="alert">Unable to load your account. Refresh or sign in again.</p>}
         {!locked && !profile && !failed && <p>Loading account…</p>}
         {profile && !locked && (home || section === "enquiries") && (

@@ -1,6 +1,7 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
+import { readTerms, rentalUseKeys, specificationKeys } from "./listing-terms";
 
 const keys = createRemoteJWKSet(new URL("https://www.googleapis.com/oauth2/v3/certs"));
 type Row = Record<string, string | number | null>;
@@ -28,13 +29,15 @@ const columns = {
 };
 type Table = keyof typeof columns;
 type Snapshot = Record<Table, Row[]>;
+const extraPropertyColumns =
+  "listing_terms,facing,parking,maintenance,deposit,possession_status,furnishing,floor_number,total_floors,property_age";
 
 async function read(table: Table) {
   const rows: Row[] = [];
   for (;;) {
     const { data, error } = await (supabaseAdmin as unknown as SupabaseClient)
       .from(table)
-      .select(columns[table])
+      .select(table === "properties" ? columns[table] + "," + extraPropertyColumns : columns[table])
       .order(columns[table].split(",")[0]!)
       .range(rows.length, rows.length + 499);
     if (error || !data) throw Error("Database read failed");
@@ -99,7 +102,45 @@ export function workbooks(db: Snapshot) {
         "seller_contacts",
         db.seller_contacts.filter((r) => !staff.has(r["auth_user_id"])),
       ),
-      Properties: grid("properties"),
+      Properties: grid(
+        "properties",
+        db.properties,
+        [
+          "facing",
+          "parking",
+          "maintenance",
+          "deposit",
+          "possession_status",
+          ...rentalUseKeys,
+          "maximum_occupants",
+          "occupancy",
+          "vastu",
+          ...specificationKeys,
+          "furnishing",
+          "floor_number",
+          "total_floors",
+          "property_age",
+        ],
+        (row) => {
+          const { values } = readTerms(row);
+          return [
+            row["facing"],
+            row["parking"],
+            row["maintenance"],
+            row["deposit"],
+            row["possession_status"],
+            ...rentalUseKeys.map((key) => values[key]),
+            values["maximum_occupants"],
+            values["occupancy"]?.split("|").join(", "),
+            values["vastu"],
+            ...specificationKeys.map((key) => values[key]),
+            row["furnishing"],
+            row["floor_number"],
+            row["total_floors"],
+            row["property_age"],
+          ];
+        },
+      ),
       Applications: grid("seller_applications", db.seller_applications, ["property_code"], (r) => [
         code(r),
       ]),
