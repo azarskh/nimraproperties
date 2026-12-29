@@ -1,4 +1,5 @@
 import { Engagement } from "@/components/property/Engagement";
+import { VisitDistanceVerifier } from "@/components/admin/VisitDistanceVerifier";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { PropertyEditor } from "@/components/property/PropertyEditor";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
@@ -213,6 +214,7 @@ function PropertyDetail() {
           </dl>
           <Engagement id={property.id} />
           <TermsSummary data={property} />
+          <VisitDistanceVerifier key={property.id} propertyId={property.id} />
           <AmenityDisplay selected={property.amenities} />
           <h2 className="font-semibold">Recent activity</h2>
           {history.map((h) => {

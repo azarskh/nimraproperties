@@ -187,9 +187,9 @@ export const getPublicProperty = createServerFn({ method: "GET" })
       .eq("slug", data.slug)
       .eq("status", "published")
       .maybeSingle();
-    if (!row) return { property: null, similar: [] as PublicProperty[] };
+    if (!row) return { property: null, similar: [] as PublicProperty[], visitQuote: null };
     const [property] = await withSignedPhotos(sb, [row as Record<string, unknown>]);
-    if (!property) return { property: null, similar: [] as PublicProperty[] };
+    if (!property) return { property: null, similar: [] as PublicProperty[], visitQuote: null };
     const { data: sim } = await sb
       .from("properties")
       .select(PUBLIC_COLS)
@@ -198,5 +198,12 @@ export const getPublicProperty = createServerFn({ method: "GET" })
       .neq("id", property.id)
       .limit(4);
     const similar = await withSignedPhotos(sb, (sim ?? []) as Record<string, unknown>[], true);
-    return { property, similar };
+    const { data: rawQuote } = await sb.rpc("property_visit_quote", { property: property.id });
+    const quote = z
+      .object({
+        status: z.enum(["unverified", "custom_quote", "priced"]),
+        fee_paise: z.number().int().nonnegative().nullable(),
+      })
+      .safeParse(rawQuote);
+    return { property, similar, visitQuote: quote.success ? quote.data : null };
   });

@@ -862,6 +862,11 @@ export type Database = {
         Returns: Json;
       };
       calendar_items: { Args: never; Returns: Json };
+      property_visit_quote: { Args: { property: string }; Returns: Json };
+      verify_property_distance: {
+        Args: { property: string; kilometres: number; override_paise?: number; reason?: string };
+        Returns: undefined;
+      };
       calendar_action: { Args: { payload: Json }; Returns: undefined };
       manage_admin_block: {
         Args: {

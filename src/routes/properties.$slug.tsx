@@ -102,7 +102,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function PropertyDetail() {
-  const { property: p, similar } = Route.useLoaderData();
+  const { property: p, similar, visitQuote } = Route.useLoaderData();
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const photos = p!.photo_urls;
@@ -286,6 +286,16 @@ function PropertyDetail() {
               )}
             </div>
 
+            <p className="mt-3 text-sm text-muted-foreground">
+              Nimra coordinates all visits.{" "}
+              {visitQuote?.status === "priced" && visitQuote.fee_paise != null
+                ? visitQuote.fee_paise === 0
+                  ? "Verified visit fee: Free."
+                  : `Verified visit fee: ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(visitQuote.fee_paise / 100)}. Nimra will confirm the charge before booking.`
+                : visitQuote?.status === "custom_quote"
+                  ? "Ask Nimra for a visit quotation."
+                  : "Nimra will confirm the visit fee after verifying the distance."}
+            </p>
             {/* Mobile CTA */}
             <div className="mt-5 space-y-2 lg:hidden">
               <Button
