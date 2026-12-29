@@ -12,6 +12,8 @@ import {
   specificationLabels,
   existingSpecificationKeys,
   existingSpecificationLabels,
+  availabilityDateInIndia,
+  propertyAgeOptions,
   type Terms,
   type Slots,
 } from "@/lib/listing-terms";
@@ -51,6 +53,11 @@ export function ListingTerms({
   purpose: string;
 }) {
   const f = value.values;
+  const [customDays, setCustomDays] = useState("");
+  const setAvailableAfter = (days: number) => {
+    if (!Number.isSafeInteger(days) || days < 0 || days > 3650) return;
+    onChange({ ...value, values: { ...f, available_from: availabilityDateInIndia(days) } });
+  };
   function field(key: string, label: string, options?: string[]) {
     const props = {
       value: f[key] || options?.[0] || "",
@@ -132,6 +139,50 @@ export function ListingTerms({
             <div key={key}>{field(key, specificationLabels[key])}</div>
           ))}
         {field("available_from", specificationLabels.available_from)}
+        {purpose !== "sell" && (
+          <div className="col-span-full space-y-2">
+            <p className="text-sm font-medium">Quick move-in dates (IST)</p>
+            <div className="flex flex-wrap gap-2">
+              {[0, 10, 15, 30].map((days) => (
+                <Button
+                  key={days}
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => setAvailableAfter(days)}
+                >
+                  {days === 0 ? "Immediately" : `After ${days} days`}
+                </Button>
+              ))}
+            </div>
+            <div className="flex items-end gap-2">
+              <label className="grid max-w-44 gap-1 text-sm">
+                Custom number of days
+                <Input
+                  type="number"
+                  min={0}
+                  max={3650}
+                  step={1}
+                  value={customDays}
+                  onChange={(event) => setCustomDays(event.target.value)}
+                />
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                disabled={
+                  !customDays ||
+                  !Number.isInteger(Number(customDays)) ||
+                  Number(customDays) < 0 ||
+                  Number(customDays) > 3650
+                }
+                onClick={() => setAvailableAfter(Number(customDays))}
+              >
+                Set date
+              </Button>
+            </div>
+          </div>
+        )}
         {purpose !== "sell" && field("notice_months", specificationLabels.notice_months)}
         {note("availability_note")}
         {note("maintenance_note")}
@@ -139,7 +190,21 @@ export function ListingTerms({
           existingSpecificationKeys.map((key) => (
             <label key={key} className="grid gap-1 text-sm font-medium">
               {existingSpecificationLabels[key]}
-              {key === "facing" ? (
+              {key === "property_age" ? (
+                <select
+                  className="h-10 rounded-md border bg-card px-3"
+                  value={f[key] || ""}
+                  onChange={(event) =>
+                    onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                  }
+                >
+                  {Array.from(new Set(["", ...propertyAgeOptions, f[key] || ""])).map((option) => (
+                    <option key={option} value={option}>
+                      {option || "Not specified"}
+                    </option>
+                  ))}
+                </select>
+              ) : key === "facing" ? (
                 <select
                   className="h-10 rounded-md border bg-card px-3"
                   value={f[key] || ""}

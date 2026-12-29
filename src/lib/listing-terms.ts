@@ -1,5 +1,22 @@
 export const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const periods = ["Monthly", "Quarterly", "Half-yearly", "Yearly"];
+export const propertyAgeOptions = [
+  "Under construction",
+  "Newly constructed",
+  "Less than 1 year",
+  "1–5 years",
+  "5–10 years",
+  "10–15 years",
+  "15–20 years",
+  "20+ years",
+] as const;
+
+export function availabilityDateInIndia(daysFromToday: number, now = new Date()) {
+  const date = now.toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+  const calendarDay = new Date(`${date}T00:00:00Z`);
+  calendarDay.setUTCDate(calendarDay.getUTCDate() + daysFromToday);
+  return calendarDay.toISOString().slice(0, 10);
+}
 export const occupancyOptions = [
   "No preference",
   "Family",

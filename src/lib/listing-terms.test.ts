@@ -1,5 +1,11 @@
 import { expect, it } from "vitest";
-import { areaError, readTerms, termsPayload } from "./listing-terms";
+import { areaError, availabilityDateInIndia, readTerms, termsPayload } from "./listing-terms";
+
+it("uses the IST date at midnight and keeps calendar days across month boundaries", () => {
+  expect(availabilityDateInIndia(0, new Date("2027-01-31T18:29:59Z"))).toBe("2027-01-31");
+  expect(availabilityDateInIndia(0, new Date("2027-01-31T18:30:00Z"))).toBe("2027-02-01");
+  expect(availabilityDateInIndia(30, new Date("2027-01-31T18:30:00Z"))).toBe("2027-03-03");
+});
 
 it("round-trips rental conditions and keeps them off sales and commercial listings", () => {
   const terms = readTerms();
