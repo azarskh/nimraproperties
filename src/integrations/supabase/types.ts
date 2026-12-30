@@ -898,10 +898,10 @@ export type Database = {
       };
       managed_visit_payment_status: { Args: { appointment: string }; Returns: Json };
       submit_managed_visit_payment: {
-        Args: { acceptance: string; reference: string };
+        Args: { acceptance: string; reference: string; screenshot: string };
         Returns: undefined;
       };
-      review_managed_visit_payment: {
+      review_managed_visit_payment_with_evidence: {
         Args: {
           acceptance: string;
           received: boolean;
@@ -909,6 +909,7 @@ export type Database = {
           received_at: string | null;
           note: string;
           cash_exception?: boolean;
+          receipt_checked?: boolean;
         };
         Returns: undefined;
       };

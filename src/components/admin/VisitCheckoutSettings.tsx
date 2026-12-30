@@ -16,6 +16,7 @@ import {
 
 const configSchema = z.object({
   upi_id: z.string().nullable(),
+  upi_mobile: z.string().nullable(),
   payee_name: z.string().nullable(),
   qr_object: z.string().nullable(),
   instructions: z.string().nullable(),
@@ -55,6 +56,7 @@ export function VisitCheckoutSettings() {
       Object.keys(config).map((field) => [field, String(form.get(field) ?? "")]),
     );
     const file = form.get("qr");
+    fields["upi_mobile_verified"] = String(form.get("upi_mobile_verified") ?? "");
     setBusy(true);
     try {
       fields["qr_object"] = form.get("remove_qr") === "on" ? "" : (config.qr_object ?? "");
@@ -77,7 +79,10 @@ export function VisitCheckoutSettings() {
       const result = await supabase.rpc("save_visit_checkout_config", { config: fields });
       if (result.error) {
         toast.error(
-          result.error.message === "Change the agreement version when the wording changes"
+          [
+            "Change the agreement version when the wording changes",
+            "Verify the UPI-linked mobile number before saving",
+          ].includes(result.error.message)
             ? result.error.message
             : "Could not save. Check the UPI details, Maps link and agreement fields.",
         );
@@ -124,6 +129,21 @@ export function VisitCheckoutSettings() {
             <label className="block space-y-1">
               <span>Business UPI ID</span>
               <Input name="upi_id" defaultValue={config.upi_id ?? ""} />
+            </label>
+            <label className="block space-y-1">
+              <span>UPI-linked business mobile number (optional)</span>
+              <Input
+                name="upi_mobile"
+                type="tel"
+                inputMode="numeric"
+                pattern="[6-9][0-9]{9}"
+                maxLength={10}
+                defaultValue={config.upi_mobile ?? ""}
+              />
+            </label>
+            <label className="flex items-start gap-2">
+              <input name="upi_mobile_verified" type="checkbox" className="mt-1" />
+              <span>I checked that this number is linked to the business UPI account.</span>
             </label>
             <label className="block space-y-1">
               <span>UPI display name</span>

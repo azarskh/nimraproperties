@@ -279,10 +279,17 @@ export function ManagedVisitDetails({
           <h4 className="font-medium">Proposal and terms</h4>
           {first.start && <p>Proposed start: {schedule.format(new Date(first.start))} IST</p>}
           <p>Agreed charge: {money.format(terms.fee_paise / 100)}</p>
-          <p className="text-sm">
-            Brokerage on a successful deal is 1% of the final purchase value or one month of agreed
-            base rent. Eligible verified visit and tour fees from the same search are credited
-            against that amount.
+          <div className="space-y-1 rounded-md bg-muted p-3 text-sm">
+            <p className="font-medium">Your eligible visit or tour fees count toward brokerage.</p>
+            <p>
+              If you close a deal through Nimra, we deduct eligible, verified fees from this search
+              from what you owe in brokerage. For example, if your brokerage is ₹20,000 and you
+              already paid ₹500 in eligible visit fees, you pay ₹19,500 at closing.
+            </p>
+            <p>Brokerage is 1% of the final purchase price or one month of agreed base rent.</p>
+          </div>
+          <p className="text-sm font-medium">
+            Agreement {terms.version} · includes cancellation and refund terms
           </p>
           <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded border p-3">
             {terms.text}

@@ -37,3 +37,10 @@ Rollback harness: local isolated PostgreSQL via PGlite, with synthetic Admin, Ow
 - Validate actual sign-in, role isolation, signed media and storage permissions, and Google workbook sync before any production migration or promotion. There is no staging environment today, and the local Docker engine was unavailable.
 
 - Follow-up migrations 0051 and 0052 were rollback-tested for complimentary rebooking eligibility and repeat prevention, historical finance pagination, filtering, and role privacy. The synthetic Apps Script run updated an existing row on the second sync and rejected the production URL and export response.
+
+## Managed checkout release order
+
+- Confirm the hosting plan is eligible and record the current production Git and Vercel deployment IDs. Take a restorable database and Storage backup before changing the live schema. Check actual live objects before applying migrations.
+- Apply missing migrations through 0053 in order. The unreleased 0041 preserves legacy visit inserts during this window. Leave the existing terms and business settings intact. For paid acceptance testing, use configured test payment details and synthetic bookings.
+- Deploy the Batch 1 frontend and check legacy data, free and paid bookings, and Admin receipt review. Verify signed-in Storage access using a different Seeker and an Owner to confirm isolation. Then apply 0054 to require managed checkout. Verify the managed path still works and both legacy roles can no longer insert directly.
+- If the frontend must be rolled back after 0054, restore the previous frontend's exact site visit INSERT grants (`grant insert on public.site_visits to anon, authenticated;`) under the existing RLS policies before rolling back the deployment. Preserve managed payment references and evidence while reconciling any in-flight bookings.

@@ -1,8 +1,7 @@
 begin;
 
--- At Batch 1 cutover, all new requests enter the managed booking path.
--- Existing appointments and staff lifecycle actions remain available.
-revoke insert on public.site_visits from anon, authenticated;
+-- Keep legacy booking compatible with the currently deployed frontend.
+-- Apply 0054 only after the managed booking frontend is serving production.
 
 create function public.visit_operating_policy() returns jsonb
 language sql stable security definer set search_path='' as $$
