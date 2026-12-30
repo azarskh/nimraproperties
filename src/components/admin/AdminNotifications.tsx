@@ -86,7 +86,8 @@ export function AdminNotifications() {
               >
                 <strong>{item.title}</strong>
                 <span className="ml-2 text-xs text-muted-foreground">
-                  {new Date(item.created_at).toLocaleString("en-IN")}
+                  {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{" "}
+                  IST
                 </span>
                 <p className="mt-1 text-muted-foreground">{item.description}</p>
               </a>

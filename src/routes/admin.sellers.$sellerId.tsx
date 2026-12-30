@@ -87,7 +87,7 @@ function SellerDetail() {
   if (loading)
     return (
       <AdminShell>
-        <p className="text-sm text-muted-foreground">Loading seller…</p>
+        <p className="text-sm text-muted-foreground">Loading Owner…</p>
       </AdminShell>
     );
   if (!seller)
@@ -98,9 +98,9 @@ function SellerDetail() {
           className="inline-flex min-h-10 items-center text-sm text-primary"
         >
           <ArrowLeft className="mr-2 h-4 w-4" />
-          Back to sellers
+          Back to Owners
         </Link>
-        <p className="mt-6">Seller contact not found.</p>
+        <p className="mt-6">Owner contact not found.</p>
       </AdminShell>
     );
   const submissions = apps.map((app) => ({
@@ -129,15 +129,13 @@ function SellerDetail() {
         className="inline-flex min-h-10 items-center text-sm font-medium text-primary hover:underline"
       >
         <ArrowLeft className="mr-2 h-4 w-4" />
-        All sellers
+        All Owners
       </Link>
       <header className="mt-4 flex flex-col justify-between gap-3 sm:flex-row sm:items-start">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold">
-            Seller contact
-          </p>
+          <p className="text-xs font-semibold uppercase tracking-widest text-gold">Owner contact</p>
           <h1 className="mt-1 text-3xl font-semibold text-primary">
-            {seller.full_name || "Seller"}
+            {seller.full_name || "Owner"}
           </h1>
           <p className="mt-2 break-all text-sm text-muted-foreground">
             {seller.email || "No email provided"}
@@ -145,7 +143,7 @@ function SellerDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">
-            {seller.auth_user_id ? "Seller account linked" : "Contact only · no login"}
+            {seller.auth_user_id ? "Owner account linked" : "Contact only · no login"}
           </Badge>
           <Badge variant="secondary">
             {seller.listing_count} {seller.listing_count === 1 ? "property" : "properties"}
@@ -162,7 +160,12 @@ function SellerDetail() {
                 ["Phone (unverified)", seller.phone || "Not provided"],
                 ["Alternate phone", seller.alternate_phone || "Not provided"],
                 ["Address", seller.address || "Not provided"],
-                ["Contact added", new Date(seller.created_at).toLocaleDateString()],
+                [
+                  "Contact added",
+                  new Date(seller.created_at).toLocaleDateString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                  }),
+                ],
               ].map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-secondary/50 p-3">
                   <dt className="text-xs text-muted-foreground">{label}</dt>

@@ -373,6 +373,36 @@ function PropertiesPage() {
   const total = data?.total ?? 0;
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
   const update = (patch: Partial<S>) => navigate({ search: (prev) => ({ ...prev, ...patch }) });
+  const applied: { label: string; remove: Partial<S> }[] = [];
+  if (s.q) applied.push({ label: s.q, remove: { q: undefined } });
+  if (s.purpose)
+    applied.push({
+      label: s.purpose === "sell" ? "Buy" : s.purpose === "rent" ? "Rent" : "Lease",
+      remove: { purpose: undefined },
+    });
+  for (const [key, values] of [
+    ["cat", s.cat],
+    ["type", s.type],
+    ["bhk", s.bhk],
+  ] as const) {
+    for (const value of values ?? []) {
+      applied.push({
+        label:
+          value === "plot"
+            ? "Plot & land"
+            : value.replace(/^./, (initial) => initial.toUpperCase()),
+        remove: { [key]: values?.filter((item) => item !== value) },
+      });
+    }
+  }
+  if (s.min != null || s.max != null)
+    applied.push({ label: "Price range", remove: { min: undefined, max: undefined } });
+  if (s.amin != null || s.amax != null)
+    applied.push({ label: "Area range", remove: { amin: undefined, amax: undefined } });
+  if (s.vastuAligned)
+    applied.push({ label: "Owner-declared Vastu", remove: { vastuAligned: undefined } });
+  if (s.petsAllowed && s.purpose !== "sell")
+    applied.push({ label: "Pets allowed", remove: { petsAllowed: undefined } });
   const apply = () => {
     navigate({ search: { ...draft, page: undefined, view: s.view, sort: s.sort } });
     setSheet(false);
@@ -424,7 +454,7 @@ function PropertiesPage() {
           <Filters draft={draft} setDraft={setDraft} onApply={apply} onClear={clear} />
         </aside>
         <Sheet open={sheet} onOpenChange={setSheet}>
-          <SheetContent side="left" className="w-80 overflow-y-auto bg-card">
+          <SheetContent side="left" className="w-[min(22rem,100vw)] overflow-y-auto bg-card">
             <SheetTitle className="sr-only">Filters</SheetTitle>
             <Filters draft={draft} setDraft={setDraft} onApply={apply} onClear={clear} />
           </SheetContent>
@@ -461,7 +491,7 @@ function PropertiesPage() {
                 value={s.sort ?? "newest"}
                 onValueChange={(v) => update({ sort: v as S["sort"], page: undefined })}
               >
-                <SelectTrigger className="h-9 w-40 bg-card">
+                <SelectTrigger aria-label="Sort properties" className="h-10 w-40 bg-card">
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
@@ -483,6 +513,7 @@ function PropertiesPage() {
             <div className="flex overflow-hidden rounded-md border bg-card">
               <button
                 onClick={() => update({ view: undefined, page: undefined })}
+                aria-pressed={view === "grid"}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-2 text-sm",
                   view === "grid" && "bg-primary text-primary-foreground",
@@ -492,6 +523,7 @@ function PropertiesPage() {
               </button>
               <button
                 onClick={() => update({ view: "map", page: undefined })}
+                aria-pressed={view === "map"}
                 className={cn(
                   "flex items-center gap-1.5 px-3 py-2 text-sm",
                   view === "map" && "bg-primary text-primary-foreground",
@@ -501,6 +533,27 @@ function PropertiesPage() {
               </button>
             </div>
           </div>
+          {applied.length > 0 && (
+            <div
+              aria-label="Applied property filters"
+              className="mb-4 flex flex-wrap items-center gap-2 text-sm"
+            >
+              {applied.map(({ label, remove }, index) => (
+                <button
+                  key={`${label}-${index}`}
+                  type="button"
+                  aria-label={`Remove ${label} filter`}
+                  onClick={() => void update({ ...remove, page: undefined })}
+                  className="max-w-full break-words rounded-full bg-accent px-3 py-1.5 text-primary"
+                >
+                  {label} ×
+                </button>
+              ))}
+              <button type="button" onClick={clear} className="min-h-9 px-2 text-primary underline">
+                Clear all
+              </button>
+            </div>
+          )}
 
           {view === "map" ? (
             <div className="space-y-4">

@@ -66,8 +66,41 @@ export function ManagedVisitDetails({
   }
 
   if (!first || !appointment) return null;
+  const closed = ["cancelled", "completed", "no_show"].includes(first.status);
+  const labels = ["Request", "Arrange", "Review & book", "Confirmed"];
+  const stage =
+    first.status === "scheduled" || first.status === "completed"
+      ? 3
+      : terms || accepted
+        ? 2
+        : first.start || first.status === "reschedule_requested"
+          ? 1
+          : 0;
   return (
     <section className="space-y-3 rounded-lg border p-4">
+      {role === "buyer" && !closed && (
+        <ol aria-label="Guided booking progress" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {labels.map((label, index) => (
+            <li
+              key={label}
+              aria-current={index === stage ? "step" : undefined}
+              className={
+                index === stage
+                  ? "rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-primary"
+                  : "rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+              }
+            >
+              {index + 1}. {label}
+            </li>
+          ))}
+        </ol>
+      )}
+      {role === "buyer" && actionable && !accepted && !terms && (
+        <p className="text-sm text-muted-foreground">
+          Nimra is coordinating access and pricing. Your final proposal will appear here when it’s
+          ready to review.
+        </p>
+      )}
       <h3 className="font-semibold text-primary">
         {role === "seller"
           ? "Property access"
@@ -83,7 +116,9 @@ export function ManagedVisitDetails({
             </p>
             <p>
               {stop.locality}
-              {stop.start && ` · ${schedule.format(new Date(stop.start))} IST`}
+              {stop.start &&
+                (role !== "buyer" || terms || accepted || stage === 3) &&
+                ` · ${schedule.format(new Date(stop.start))} IST`}
             </p>
             <p className="text-sm text-muted-foreground">
               {stop.access_status === "confirmed"
@@ -283,17 +318,20 @@ export function ManagedVisitDetails({
             <p className="font-medium">Your eligible visit or tour fees count toward brokerage.</p>
             <p>
               If you close a deal through Nimra, we deduct eligible, verified fees from this search
-              from what you owe in brokerage. For example, if your brokerage is ₹20,000 and you
-              already paid ₹500 in eligible visit fees, you pay ₹19,500 at closing.
+              from what you owe in brokerage. For example, on ₹15,000 total brokerage, a ₹250
+              eligible visit fee leaves ₹14,750 to pay at closing.
             </p>
             <p>Brokerage is 1% of the final purchase price or one month of agreed base rent.</p>
           </div>
           <p className="text-sm font-medium">
             Agreement {terms.version} · includes cancellation and refund terms
           </p>
-          <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded border p-3">
-            {terms.text}
-          </p>
+          <details className="rounded-lg border px-3">
+            <summary className="cursor-pointer py-2 text-sm font-medium">
+              Read the complete agreement
+            </summary>
+            <p className="whitespace-pre-wrap break-words pb-3 text-sm">{terms.text}</p>
+          </details>
           <label className="flex items-start gap-2">
             <input className="mt-1" type="checkbox" required />
             <span>I accept this schedule, the quoted charge and the brokerage terms above.</span>

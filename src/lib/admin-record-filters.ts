@@ -4,6 +4,29 @@ import { appointmentDay } from "./appointment-dates";
 type Filter = { from: string; to: string; oldest: boolean };
 export const emptyRecordFilters: Filter = { from: "", to: "", oldest: false };
 
+export function useRecordPreference(key: string | undefined, initial: string) {
+  const [value, setValue] = useState(initial);
+  const [loaded, setLoaded] = useState(false);
+  useEffect(() => {
+    if (!key) return;
+    try {
+      setValue(sessionStorage.getItem("nimra-record:" + key) ?? initial);
+    } catch {
+      setValue(initial);
+    }
+    setLoaded(true);
+  }, [initial, key]);
+  useEffect(() => {
+    if (!key || !loaded) return;
+    try {
+      sessionStorage.setItem("nimra-record:" + key, value);
+    } catch {
+      // The current view works without session storage.
+    }
+  }, [key, loaded, value]);
+  return [value, setValue] as const;
+}
+
 export function useAdminRecordFilters(key: string) {
   const [value, setValue] = useState<Filter>(emptyRecordFilters);
   const [loaded, setLoaded] = useState(false);
@@ -46,14 +69,16 @@ export function useAdminRecordFilters(key: string) {
   };
 }
 
-export function useRecordPage<T>(rows: T[], size = 30) {
-  const [requested, select] = useState(1);
+export function useRecordPage<T>(rows: T[], size = 30, key?: string) {
+  const [sessionPage, savePage] = useRecordPreference(key ? key + ":page" : undefined, "1");
+  const [requested, selectLocal] = useState(1);
+  const selected = key ? Number(sessionPage) : requested;
   const pages = Math.max(1, Math.ceil(rows.length / size));
-  const page = Math.min(requested, pages);
+  const page = Number.isSafeInteger(selected) ? Math.max(1, Math.min(selected, pages)) : 1;
   return {
     page,
     pages,
-    select,
+    select: (next: number) => (key ? savePage(String(next)) : selectLocal(next)),
     items: rows.slice((page - 1) * size, page * size),
   };
 }

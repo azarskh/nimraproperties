@@ -158,7 +158,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
             </Button>
           ))}
         </div>
-        <div className="flex items-center gap-2">
+        <div className="flex flex-wrap items-center gap-2">
           <Button size="sm" variant="outline" onClick={() => move(-1)} aria-label="Previous period">
             Previous
           </Button>
@@ -288,105 +288,173 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
           })}
         </div>
       ) : (
-        <div className="max-h-[720px] overflow-auto rounded-xl border bg-card">
-          <div className={view === "week" ? "min-w-[760px]" : "min-w-[300px]"}>
-            <div
-              className="grid border-b bg-secondary/50"
-              style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))` }}
-            >
-              <span className="p-2 text-xs">IST</span>
-              {days.map((day) => (
-                <button
-                  key={isoDay(day)}
-                  className="border-l p-2 text-center text-sm font-semibold text-primary"
-                  onClick={() => {
-                    setAnchor(day);
-                    setView("day");
-                  }}
-                >
-                  {format(day, "EEE d MMM")}
-                </button>
-              ))}
-            </div>
-            <div
-              className="grid"
-              style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))` }}
-            >
-              <div className="relative" style={{ height: 1440 }}>
-                {Array.from({ length: 24 }, (_, hour) => (
-                  <span
-                    key={hour}
-                    className="absolute right-2 text-xs text-muted-foreground"
-                    style={{ top: hour * 60 }}
-                  >
-                    {String(hour).padStart(2, "0")}:00
-                  </span>
-                ))}
-              </div>
+        <>
+          {view === "week" && (
+            <div className="space-y-2 lg:hidden" aria-label="Weekly appointments">
               {days.map((day) => {
                 const date = isoDay(day);
-                const dayEvents = events.flatMap((item) => {
-                  const entries: { time: string; retained: boolean }[] = [];
-                  if (item.start && istDate(item.start) === date)
-                    entries.push({ time: item.start, retained: false });
-                  if (
-                    item.reservation &&
-                    istDate(item.reservation) === date &&
-                    item.reservation !== item.start
-                  )
-                    entries.push({ time: item.reservation, retained: true });
-                  return entries.map((entry) => ({ item, ...entry }));
-                });
+                const entries = events
+                  .flatMap((item) => {
+                    const times = [];
+                    if (item.start && istDate(item.start) === date)
+                      times.push({ item, time: item.start, retained: false });
+                    if (
+                      item.reservation &&
+                      item.reservation !== item.start &&
+                      istDate(item.reservation) === date
+                    ) {
+                      times.push({ item, time: item.reservation, retained: true });
+                    }
+                    return times;
+                  })
+                  .sort((a, b) => a.time.localeCompare(b.time));
                 return (
-                  <div
-                    key={date}
-                    className="relative border-l"
-                    style={{
-                      height: 1440,
-                      backgroundImage:
-                        "repeating-linear-gradient(to bottom, transparent 0, transparent 59px, var(--border) 59px, var(--border) 60px)",
-                    }}
-                  >
-                    {dayEvents.map(({ item, time, retained }) => {
-                      const minutes = istMinutes(time);
-                      const length =
-                        item.finish && !retained
-                          ? Math.max(
-                              40,
-                              (new Date(item.finish).getTime() - new Date(time).getTime()) / 60000,
-                            )
-                          : 60;
-                      return (
-                        <div
-                          key={`${item.id}-${retained}`}
-                          className={`absolute inset-x-1 z-10 overflow-hidden rounded-md border px-2 py-1 text-xs shadow-sm ${item.kind === "blocked" ? "bg-slate-100" : retained || item.status !== "scheduled" ? "bg-amber-50" : "bg-emerald-50"}`}
-                          style={{
-                            top: minutes,
-                            minHeight: 40,
-                            height: Math.min(length, 1440 - minutes),
-                          }}
-                        >
-                          <div>
-                            {istTime(time)} ·{" "}
-                            {item.kind === "visit"
-                              ? "Visit"
-                              : item.kind === "blocked"
-                                ? "Blocked"
-                                : item.kind === "assistance"
-                                  ? "Assistance"
-                                  : "Photoshoot"}
-                          </div>
-                          <div className="truncate">{itemLink(item)}</div>
-                          {retained && <span>Original slot retained</span>}
-                        </div>
-                      );
-                    })}
-                  </div>
+                  <section key={date} className="rounded-xl border bg-card p-3">
+                    <button
+                      type="button"
+                      className="flex min-h-9 w-full items-center justify-between gap-3 text-left text-sm font-semibold text-primary"
+                      onClick={() => {
+                        setAnchor(day);
+                        setView("day");
+                      }}
+                    >
+                      {format(day, "EEEE, d MMM")}
+                      <span className="font-normal text-muted-foreground">Day view</span>
+                    </button>
+                    {entries.length > 0 ? (
+                      <ol className="divide-y">
+                        {entries.map(({ item, time, retained }) => (
+                          <li
+                            key={item.id + time}
+                            className="grid grid-cols-[5rem_minmax(0,1fr)] gap-2 py-2 text-sm"
+                          >
+                            <time dateTime={time} className="text-muted-foreground">
+                              {istTime(time)}
+                            </time>
+                            <div className="space-y-1 break-words">
+                              {itemLink(item)}
+                              {retained ? (
+                                <p className="text-xs">Original slot retained</p>
+                              ) : (
+                                <div>
+                                  <StatusBadge status={item.status} />
+                                </div>
+                              )}
+                            </div>
+                          </li>
+                        ))}
+                      </ol>
+                    ) : (
+                      <p className="text-xs text-muted-foreground">No calendar events</p>
+                    )}
+                  </section>
                 );
               })}
             </div>
+          )}
+          <div
+            className={`max-h-[720px] overflow-auto rounded-xl border bg-card ${view === "week" ? "hidden lg:block" : ""}`}
+          >
+            <div className={view === "week" ? "min-w-[760px]" : "min-w-0"}>
+              <div
+                className="grid border-b bg-secondary/50"
+                style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))` }}
+              >
+                <span className="p-2 text-xs">IST</span>
+                {days.map((day) => (
+                  <button
+                    key={isoDay(day)}
+                    className="border-l p-2 text-center text-sm font-semibold text-primary"
+                    onClick={() => {
+                      setAnchor(day);
+                      setView("day");
+                    }}
+                  >
+                    {format(day, "EEE d MMM")}
+                  </button>
+                ))}
+              </div>
+              <div
+                className="grid"
+                style={{ gridTemplateColumns: `4rem repeat(${days.length}, minmax(0, 1fr))` }}
+              >
+                <div className="relative" style={{ height: 1440 }}>
+                  {Array.from({ length: 24 }, (_, hour) => (
+                    <span
+                      key={hour}
+                      className="absolute right-2 text-xs text-muted-foreground"
+                      style={{ top: hour * 60 }}
+                    >
+                      {String(hour).padStart(2, "0")}:00
+                    </span>
+                  ))}
+                </div>
+                {days.map((day) => {
+                  const date = isoDay(day);
+                  const dayEvents = events.flatMap((item) => {
+                    const entries: { time: string; retained: boolean }[] = [];
+                    if (item.start && istDate(item.start) === date)
+                      entries.push({ time: item.start, retained: false });
+                    if (
+                      item.reservation &&
+                      istDate(item.reservation) === date &&
+                      item.reservation !== item.start
+                    )
+                      entries.push({ time: item.reservation, retained: true });
+                    return entries.map((entry) => ({ item, ...entry }));
+                  });
+                  return (
+                    <div
+                      key={date}
+                      className="relative border-l"
+                      style={{
+                        height: 1440,
+                        backgroundImage:
+                          "repeating-linear-gradient(to bottom, transparent 0, transparent 59px, var(--border) 59px, var(--border) 60px)",
+                      }}
+                    >
+                      {dayEvents.map(({ item, time, retained }) => {
+                        const minutes = istMinutes(time);
+                        const length =
+                          item.finish && !retained
+                            ? Math.max(
+                                40,
+                                (new Date(item.finish).getTime() - new Date(time).getTime()) /
+                                  60000,
+                              )
+                            : 60;
+                        return (
+                          <div
+                            key={`${item.id}-${retained}`}
+                            className={`absolute inset-x-1 z-10 overflow-hidden rounded-md border px-2 py-1 text-xs shadow-sm ${item.kind === "blocked" ? "bg-slate-100" : retained || item.status !== "scheduled" ? "bg-amber-50" : "bg-emerald-50"}`}
+                            style={{
+                              top: minutes,
+                              minHeight: 40,
+                              height: Math.min(length, 1440 - minutes),
+                            }}
+                          >
+                            <div>
+                              {istTime(time)} ·{" "}
+                              {item.kind === "visit"
+                                ? "Visit"
+                                : item.kind === "blocked"
+                                  ? "Blocked"
+                                  : item.kind === "assistance"
+                                    ? "Assistance"
+                                    : "Photoshoot"}
+                            </div>
+                            <div className="truncate">{itemLink(item)}</div>
+                            {retained && <span>Original slot retained</span>}
+                          </div>
+                        );
+                      })}
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
           </div>
-        </div>
+        </>
       )}
       {!loading && !error && (
         <section className="rounded-xl border bg-card p-4">

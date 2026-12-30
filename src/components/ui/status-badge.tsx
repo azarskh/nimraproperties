@@ -9,9 +9,20 @@ const labels: Record<string, string> = {
   under_verification: "Being verified",
   no_show: "No-show",
   payment_hold: "Reserved for payment",
+  pending_verification: "Awaiting verification",
+  late_review: "Late payment under review",
+  unknown: "Status unavailable",
 };
 
-const positive = new Set(["published", "approved", "confirmed", "scheduled", "completed", "paid"]);
+const positive = new Set([
+  "published",
+  "approved",
+  "confirmed",
+  "scheduled",
+  "completed",
+  "paid",
+  "verified",
+]);
 const informational = new Set(["new", "requested", "proposed"]);
 const pending = new Set([
   "pending",

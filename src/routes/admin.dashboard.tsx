@@ -1,4 +1,3 @@
-import { FinancialOperations } from "@/components/admin/FinancialOperations";
 import { AdminDailyAgenda } from "@/components/admin/AdminDailyAgenda";
 import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
@@ -141,34 +140,9 @@ function AdminDashboard() {
         <p className="text-xs font-semibold uppercase tracking-widest text-gold">Operations</p>
         <h1 className="mt-1 text-3xl font-semibold text-primary">Admin overview</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          Review seller listings, manage properties, and follow buyer interest.
+          See what needs attention, what is scheduled, and which listings are ready for review.
         </p>
       </div>
-      <div className="mt-4">
-        <FinancialOperations />
-      </div>
-      <AdminDailyAgenda />
-      <AppointmentFollowups />
-      {noShows.length > 0 && (
-        <section className="mt-5 rounded-xl border bg-card p-4">
-          <h2 className="font-semibold text-primary">Repeated free-visit no-shows</h2>
-          <ul className="mt-2 space-y-2">
-            {noShows.map(({ seeker, name, count }) => (
-              <li key={seeker}>
-                <Link
-                  to="/admin/buyers/$buyerId"
-                  params={{ buyerId: seeker }}
-                  className="underline"
-                >
-                  {name || "Property Seeker"}
-                </Link>{" "}
-                · {count} no-shows
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <ListingUpdates compact />
       <section className="mt-6 rounded-xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
@@ -191,7 +165,7 @@ function AdminDashboard() {
           </Link>
           <Link
             to="/admin/visits"
-            search={{ period: "all", from: "", to: "" }}
+            search={{ period: "attention", from: "", to: "" }}
             className="rounded-lg border p-3 hover:bg-secondary"
           >
             <strong className="block text-2xl">{operations?.visits ?? "—"}</strong>
@@ -199,6 +173,28 @@ function AdminDashboard() {
           </Link>
         </div>
       </section>
+      <AdminDailyAgenda />
+      <AppointmentFollowups />
+      {noShows.length > 0 && (
+        <section className="mt-5 rounded-xl border bg-card p-4">
+          <h2 className="font-semibold text-primary">Repeated free-visit no-shows</h2>
+          <ul className="mt-2 space-y-2">
+            {noShows.map(({ seeker, name, count }) => (
+              <li key={seeker}>
+                <Link
+                  to="/admin/buyers/$buyerId"
+                  params={{ buyerId: seeker }}
+                  className="underline"
+                >
+                  {name || "Property Seeker"}
+                </Link>{" "}
+                · {count} no-shows
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
+      <ListingUpdates compact />
       {error && (
         <p
           role="alert"
@@ -241,7 +237,7 @@ function AdminDashboard() {
                   {item.title}
                 </a>
                 <span className="text-xs text-muted-foreground">
-                  {new Date(item.created_at).toLocaleString("en-IN")}
+                  {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
                 </span>
               </li>
             ))}

@@ -19,6 +19,7 @@ import { Route as AdminAvailabilityRouteImport } from './routes/admin.availabili
 import { Route as AdminBuyersRouteImport } from './routes/admin.buyers'
 import { Route as AdminDashboardRouteImport } from './routes/admin.dashboard'
 import { Route as AdminEnquiriesRouteImport } from './routes/admin.enquiries'
+import { Route as AdminFinancesRouteImport } from './routes/admin.finances'
 import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPhotoshootsRouteImport } from './routes/admin.photoshoots'
@@ -100,6 +101,11 @@ const AdminDashboardRoute = AdminDashboardRouteImport.update({
 const AdminEnquiriesRoute = AdminEnquiriesRouteImport.update({
   id: '/admin/enquiries',
   path: '/admin/enquiries',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AdminFinancesRoute = AdminFinancesRouteImport.update({
+  id: '/admin/finances',
+  path: '/admin/finances',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminLoginRoute = AdminLoginRouteImport.update({
@@ -277,6 +283,7 @@ export interface FileRoutesByFullPath {
   '/admin/buyers': typeof AdminBuyersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/enquiries': typeof AdminEnquiriesRouteWithChildren
+  '/admin/finances': typeof AdminFinancesRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/photoshoots': typeof AdminPhotoshootsRouteWithChildren
@@ -320,6 +327,7 @@ export interface FileRoutesByTo {
   '/admin/buyers': typeof AdminBuyersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/enquiries': typeof AdminEnquiriesRouteWithChildren
+  '/admin/finances': typeof AdminFinancesRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/photoshoots': typeof AdminPhotoshootsRouteWithChildren
@@ -363,6 +371,7 @@ export interface FileRoutesById {
   '/admin/buyers': typeof AdminBuyersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
   '/admin/enquiries': typeof AdminEnquiriesRouteWithChildren
+  '/admin/finances': typeof AdminFinancesRoute
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/photoshoots': typeof AdminPhotoshootsRouteWithChildren
@@ -409,6 +418,7 @@ export interface FileRouteTypes {
     | '/admin/buyers'
     | '/admin/dashboard'
     | '/admin/enquiries'
+    | '/admin/finances'
     | '/admin/login'
     | '/admin/notifications'
     | '/admin/photoshoots'
@@ -452,6 +462,7 @@ export interface FileRouteTypes {
     | '/admin/buyers'
     | '/admin/dashboard'
     | '/admin/enquiries'
+    | '/admin/finances'
     | '/admin/login'
     | '/admin/notifications'
     | '/admin/photoshoots'
@@ -494,6 +505,7 @@ export interface FileRouteTypes {
     | '/admin/buyers'
     | '/admin/dashboard'
     | '/admin/enquiries'
+    | '/admin/finances'
     | '/admin/login'
     | '/admin/notifications'
     | '/admin/photoshoots'
@@ -539,6 +551,7 @@ export interface RootRouteChildren {
   AdminBuyersRoute: typeof AdminBuyersRouteWithChildren
   AdminDashboardRoute: typeof AdminDashboardRoute
   AdminEnquiriesRoute: typeof AdminEnquiriesRouteWithChildren
+  AdminFinancesRoute: typeof AdminFinancesRoute
   AdminLoginRoute: typeof AdminLoginRoute
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPhotoshootsRoute: typeof AdminPhotoshootsRouteWithChildren
@@ -632,6 +645,13 @@ declare module '@tanstack/react-router' {
       path: '/admin/enquiries'
       fullPath: '/admin/enquiries'
       preLoaderRoute: typeof AdminEnquiriesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/admin/finances': {
+      id: '/admin/finances'
+      path: '/admin/finances'
+      fullPath: '/admin/finances'
+      preLoaderRoute: typeof AdminFinancesRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/login': {
@@ -962,6 +982,7 @@ const rootRouteChildren: RootRouteChildren = {
   AdminBuyersRoute: AdminBuyersRouteWithChildren,
   AdminDashboardRoute: AdminDashboardRoute,
   AdminEnquiriesRoute: AdminEnquiriesRouteWithChildren,
+  AdminFinancesRoute: AdminFinancesRoute,
   AdminLoginRoute: AdminLoginRoute,
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPhotoshootsRoute: AdminPhotoshootsRouteWithChildren,

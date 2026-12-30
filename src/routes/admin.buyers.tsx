@@ -1,3 +1,5 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
+import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
@@ -23,11 +25,11 @@ function BuyersRoute() {
 
 function Buyers() {
   const dates = useAdminRecordFilters("seekers");
-  const [account, setAccount] = useState("");
+  const [account, setAccount] = useRecordPreference("seekers:account", "");
   const [rows, set] = useState<Tables<"buyer_profiles">[]>([]),
     [counts, add] = useState<Record<string, number>>({}),
     [guests, setGuests] = useState<GuestContact[]>([]),
-    [search, filter] = useState(""),
+    [search, filter] = useRecordPreference("seekers:search", ""),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -79,7 +81,7 @@ function Buyers() {
   const visibleGuests = guests.filter((r) =>
     `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(search.toLowerCase()),
   );
-  const page = useRecordPage(visible);
+  const page = useRecordPage(visible, 30, "seekers");
   return (
     <AdminShell>
       <h1 className="text-3xl font-semibold text-primary">Seekers</h1>
@@ -93,18 +95,35 @@ function Buyers() {
         value={search}
         onChange={(e) => filter(e.target.value)}
       />
-      <select
-        className="mt-3 h-10 rounded border bg-background px-3 pr-8"
-        aria-label="Seeker account status"
-        value={account}
-        onChange={(event) => setAccount(event.target.value)}
-      >
-        <option value="">All account statuses</option>
-        <option value="active">Ready to sign in</option>
-        <option value="locked">Password change required</option>
-      </select>
+
       <div className="my-3">
         <AdminRecordFilters
+          fields={
+            <>
+              <label className="grid gap-1 text-sm">
+                Seeker account status
+                <select
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  aria-label="Seeker account status"
+                  defaultValue={account}
+                  name="account"
+                >
+                  <option value="">All account statuses</option>
+                  <option value="active">Ready to sign in</option>
+                  <option value="locked">Password change required</option>
+                </select>
+              </label>
+            </>
+          }
+          onApply={(form) => {
+            setAccount(String(form.get("account") ?? ""));
+          }}
+          active={[
+            account !== ""
+              ? { label: "Seeker account status · " + account, clear: () => setAccount("") }
+              : null,
+          ].filter((item) => item !== null)}
+
           filters={dates}
           label="Registered"
           onReset={() => {
@@ -121,37 +140,51 @@ function Buyers() {
       {loading && <p className="mt-4 text-sm text-muted-foreground">Loading buyers…</p>}
       <p className="my-3 text-sm text-muted-foreground">{visible.length} registered buyers</p>
       <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full min-w-[580px] text-left text-sm">
-          <thead className="bg-secondary">
-            <tr>
+        <RecordTable labels={["Seeker", "Email", "Phone", "Registered", "Enquiries"]}>
+          <thead role="rowgroup" className="bg-secondary">
+            <tr role="row">
               {["Buyer", "Email", "Phone", "Registered", "Enquiries"].map((h) => (
-                <th className="p-3" key={h}>
+                <th role="columnheader" className="p-3" key={h}>
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {page.items.map((r) => (
-              <tr className="border-t" key={r.user_id}>
-                <td className="p-3">
-                  <Link
-                    className="font-medium text-primary underline"
-                    to="/admin/buyers/$buyerId"
-                    params={{ buyerId: r.user_id }}
-                  >
-                    {r.full_name}
-                  </Link>
+              <tr role="row" className="border-t" key={r.user_id}>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    <Link
+                      className="font-medium text-primary underline"
+                      to="/admin/buyers/$buyerId"
+                      params={{ buyerId: r.user_id }}
+                    >
+                      {r.full_name}
+                    </Link>
+                  </div>
                 </td>
-                <td className="p-3">{r.email}</td>
-                <td className="p-3">{r.phone}</td>
-                <td className="p-3">{new Date(r.created_at).toLocaleDateString("en-IN")}</td>
-                <td className="p-3">{counts[r.user_id] ?? 0}</td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">{r.email}</div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">{r.phone}</div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    {new Date(r.created_at).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
+                  </div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">{counts[r.user_id] ?? 0}</div>
+                </td>
               </tr>
             ))}
           </tbody>
-        </table>
-        {!visible.length && <p className="p-6">No matching buyers.</p>}
+        </RecordTable>
+        {!visible.length && <p className="p-6">No matching Seekers.</p>}
       </div>
       <h2 className="mt-8 text-xl font-semibold text-primary">Guest contacts</h2>
       <p className="mt-1 text-sm text-muted-foreground">
@@ -160,36 +193,46 @@ function Buyers() {
       </p>
       <p className="my-3 text-sm text-muted-foreground">{visibleGuests.length} guest contacts</p>
       <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full min-w-[580px] text-left text-sm">
-          <thead className="bg-secondary">
-            <tr>
+        <RecordTable labels={["Contact", "Email", "Phone", "Enquiries", "Latest enquiry"]}>
+          <thead role="rowgroup" className="bg-secondary">
+            <tr role="row">
               {["Contact", "Email", "Phone", "Enquiries", "Latest enquiry"].map((title) => (
-                <th className="p-3" key={title}>
+                <th role="columnheader" className="p-3" key={title}>
                   {title}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {visibleGuests.map((contact) => (
-              <tr className="border-t" key={contact.key}>
-                <td className="p-3 font-medium">{contact.name}</td>
-                <td className="p-3">{contact.email || "—"}</td>
-                <td className="p-3">{contact.phone || "—"}</td>
-                <td className="p-3">{contact.count}</td>
-                <td className="p-3">
-                  <Link
-                    className="text-primary underline"
-                    to="/admin/enquiries/$leadId"
-                    params={{ leadId: contact.latestId }}
-                  >
-                    View enquiry
-                  </Link>
+              <tr role="row" className="border-t" key={contact.key}>
+                <td role="cell" className="p-3 font-medium">
+                  <div className="min-w-0">{contact.name}</div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">{contact.email || "—"}</div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">{contact.phone || "—"}</div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">{contact.count}</div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    <Link
+                      className="text-primary underline"
+                      to="/admin/enquiries/$leadId"
+                      params={{ leadId: contact.latestId }}
+                    >
+                      View enquiry
+                    </Link>
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </RecordTable>
         {!visibleGuests.length && !loading && (
           <p className="p-6">No guest contacts match this search.</p>
         )}

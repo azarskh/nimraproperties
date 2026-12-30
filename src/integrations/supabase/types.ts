@@ -863,6 +863,7 @@ export type Database = {
       };
       calendar_items: { Args: never; Returns: Json };
       property_visit_quote: { Args: { property: string }; Returns: Json };
+      property_visit_quotes: { Args: { properties: string[] }; Returns: Json };
       verify_property_distance: {
         Args: { property: string; kilometres: number; override_paise?: number; reason?: string };
         Returns: undefined;
@@ -1079,6 +1080,19 @@ export type Database = {
         Args: never;
         Returns: {
           id: string;
+          property_ref: string | null;
+          title: string | null;
+          kind: string;
+          status: string;
+          message: string | null;
+          created_at: string;
+        }[];
+      };
+      seeker_enquiry_history: {
+        Args: never;
+        Returns: {
+          id: string;
+          reference: string | null;
           property_ref: string | null;
           title: string | null;
           kind: string;

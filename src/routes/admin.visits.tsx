@@ -1,11 +1,21 @@
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
+import { SlidersHorizontal } from "lucide-react";
+import { RecordTable } from "@/components/ui/record-table";
 import { useRecordPage } from "@/lib/admin-record-filters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
-import { VisitOperatingPolicy } from "@/components/admin/VisitOperatingPolicy";
-import { VisitCheckoutSettings } from "@/components/admin/VisitCheckoutSettings";
+import { VisitSettings } from "@/components/admin/VisitSettings";
 import { AppointmentCalendar } from "@/components/admin/AppointmentCalendar";
 import { inAppointmentPeriod } from "@/lib/appointment-dates";
 import { AppointmentDateFilter } from "@/components/admin/AppointmentDateFilter";
@@ -31,12 +41,34 @@ type Appointment = {
 };
 export const Route = createFileRoute("/admin/visits")({
   component: VisitsRoute,
-  validateSearch: (input): { period?: string; from?: string; to?: string } => ({
+  validateSearch: (
+    input,
+  ): {
+    period?: string;
+    from?: string;
+    to?: string;
+    query?: string;
+    sort?: string;
+    status?: string;
+    type?: string;
+    payment?: string;
+  } => ({
+    ...(typeof input["query"] === "string" && { query: input["query"].slice(0, 150) }),
+    ...(typeof input["sort"] === "string" &&
+      ["created", "updated", "schedule"].includes(input["sort"]) && { sort: input["sort"] }),
+    ...(typeof input["status"] === "string" &&
+      /^[a-z_]{1,32}$/.test(input["status"]) && { status: input["status"] }),
+    ...(typeof input["type"] === "string" &&
+      ["all", "individual", "tour"].includes(input["type"]) && { type: input["type"] }),
+    ...(typeof input["payment"] === "string" &&
+      /^[a-z_]{1,32}$/.test(input["payment"]) && { payment: input["payment"] }),
     period:
       typeof input["period"] === "string" &&
-      ["today", "tomorrow", "upcoming", "past", "all", "custom"].includes(input["period"])
+      ["attention", "today", "tomorrow", "upcoming", "past", "all", "custom"].includes(
+        input["period"],
+      )
         ? input["period"]
-        : "today",
+        : "attention",
     from:
       typeof input["from"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input["from"])
         ? input["from"]
@@ -51,15 +83,21 @@ function VisitsRoute() {
 }
 
 function Visits() {
-  const { period = "today", from = "", to = "" } = Route.useSearch();
+  const {
+    period = "attention",
+    from = "",
+    to = "",
+    query = "",
+    sort = "schedule",
+    status = "all",
+    type = "all",
+    payment = "all",
+  } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [rows, set] = useState<Appointment[]>([]),
     [view, show] = useState("list"),
-    [query, setQuery] = useState(""),
-    [sort, setSort] = useState("schedule"),
-    [status, filter] = useState("all"),
-    [type, setType] = useState("all"),
-    [payment, setPayment] = useState("all"),
+    [filterOpen, setFilterOpen] = useState(false),
+    [draft, setDraft] = useState({ status: "all", type: "all", payment: "all" }),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -72,7 +110,9 @@ function Visits() {
   const selected = rows
     .filter(
       (row) =>
-        inAppointmentPeriod(row.start, period, from, to) &&
+        (period === "attention"
+          ? !["scheduled", "completed", "cancelled", "no_show"].includes(row.status)
+          : inAppointmentPeriod(row.start, period, from, to)) &&
         [row.title, row.reference, row.owner, row.buyer, row.locality].some((value) =>
           (value ?? "").toLowerCase().includes(query.trim().toLowerCase()),
         ),
@@ -91,19 +131,18 @@ function Visits() {
   const page = useRecordPage(visible);
   return (
     <AdminShell>
-      <h1 className="text-3xl font-semibold text-primary">Site Visits</h1>
-      <p className="mt-2 text-muted-foreground">
-        Review requests, confirmations and scheduled visits.
-      </p>
-      <Link
-        to="/admin/availability"
-        className="mt-3 inline-block text-sm font-medium text-primary underline"
-      >
-        Manage admin availability
-      </Link>
-      <div className="mt-5 flex flex-wrap gap-3">
-        <VisitCheckoutSettings />
-        <VisitOperatingPolicy />
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
+            Site Visits
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Arrange access, review payment and confirm guided visits.
+          </p>
+        </div>
+        <VisitSettings />
+      </div>
+      <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
         <button
           className={`rounded-md border px-4 py-2 ${view === "list" ? "bg-primary text-primary-foreground" : ""}`}
           aria-pressed={view === "list"}
@@ -118,61 +157,125 @@ function Visits() {
         >
           Calendar
         </button>
-        <select
-          aria-label="Visit status"
-          className="h-10 rounded-md border bg-background px-3 pr-10"
-          value={status}
-          onChange={(e) => filter(e.target.value)}
-        >
-          <option value="all">All statuses</option>
-          {[
-            "requested",
-            "proposed",
-            "awaiting_confirmation",
-            "scheduled",
-            "reschedule_requested",
-            "completed",
-            "cancelled",
-            "no_show",
-          ].map((s) => (
-            <option key={s} value={s}>
-              {s.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
         {view === "list" && (
           <>
-            <select
-              aria-label="Visit type"
-              className="h-10 rounded border bg-background px-3 pr-9"
-              value={type}
-              onChange={(event) => setType(event.target.value)}
+            <Input
+              className="w-full sm:max-w-xs"
+              aria-label="Search appointments"
+              placeholder="Search reference, locality or participant"
+              value={query}
+              onChange={(event) => {
+                const value = event.target.value;
+                void navigate({
+                  replace: true,
+                  search: (previous) => ({ ...previous, query: value }),
+                });
+              }}
+            />
+
+            <Sheet
+              open={filterOpen}
+              onOpenChange={(open) => {
+                if (open) setDraft({ status, type, payment });
+                setFilterOpen(open);
+              }}
             >
-              <option value="all">All visit types</option>
-              <option value="individual">Individual visit</option>
-              <option value="tour">Property Tour</option>
-            </select>
-            <select
-              aria-label="Payment status"
-              className="h-10 rounded border bg-background px-3 pr-9"
-              value={payment}
-              onChange={(event) => setPayment(event.target.value)}
-            >
-              <option value="all">All payment statuses</option>
-              {[
-                "awaiting_payment",
-                "pending_verification",
-                "verified",
-                "late_review",
-                "expired",
-                "rejected",
-              ].map((value) => (
-                <option key={value} value={value}>
-                  {value.replaceAll("_", " ")}
-                </option>
-              ))}
-            </select>
+              <SheetTrigger asChild>
+                <Button variant="outline" className="shrink-0">
+                  <SlidersHorizontal aria-hidden="true" /> Filters{" "}
+                  {[status, type, payment].filter((value) => value !== "all").length || ""}
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="overflow-y-auto">
+                <SheetHeader>
+                  <SheetTitle>Filter site visits</SheetTitle>
+                  <SheetDescription>
+                    Find requests by status, visit type or payment.
+                  </SheetDescription>
+                </SheetHeader>
+                <form
+                  className="mt-5 grid gap-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    void navigate({
+                      replace: true,
+                      search: (previous) => ({ ...previous, ...draft }),
+                    });
+                    setFilterOpen(false);
+                  }}
+                >
+                  <select
+                    aria-label="Visit status"
+                    className="h-11 w-full rounded-md border bg-background px-3 pr-10"
+                    value={draft.status}
+                    onChange={(e) => setDraft({ ...draft, status: e.target.value })}
+                  >
+                    <option value="all">All statuses</option>
+                    {[
+                      "requested",
+                      "proposed",
+                      "awaiting_confirmation",
+                      "scheduled",
+                      "reschedule_requested",
+                      "completed",
+                      "cancelled",
+                      "no_show",
+                    ].map((s) => (
+                      <option key={s} value={s}>
+                        {s.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+
+                  <select
+                    aria-label="Visit type"
+                    className="h-10 rounded border bg-background px-3 pr-9"
+                    value={draft.type}
+                    onChange={(event) => setDraft({ ...draft, type: event.target.value })}
+                  >
+                    <option value="all">All visit types</option>
+                    <option value="individual">Individual visit</option>
+                    <option value="tour">Property Tour</option>
+                  </select>
+                  <select
+                    aria-label="Payment status"
+                    className="h-10 rounded border bg-background px-3 pr-9"
+                    value={draft.payment}
+                    onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
+                  >
+                    <option value="all">All payment statuses</option>
+                    {[
+                      "awaiting_payment",
+                      "pending_verification",
+                      "verified",
+                      "late_review",
+                      "expired",
+                      "rejected",
+                    ].map((value) => (
+                      <option key={value} value={value}>
+                        {value.replaceAll("_", " ")}
+                      </option>
+                    ))}
+                  </select>
+
+                  <div className="flex flex-wrap gap-2 pt-2">
+                    <Button type="submit">Apply filters</Button>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => {
+                        setDraft({ status: "all", type: "all", payment: "all" });
+                      }}
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </form>
+              </SheetContent>
+            </Sheet>
+
             <AppointmentDateFilter
+              attention
               value={period}
               from={from}
               to={to}
@@ -186,18 +289,17 @@ function Visits() {
                 void navigate({ search: (previous) => ({ ...previous, to: value }) })
               }
             />
-            <Input
-              className="w-full sm:max-w-xs"
-              aria-label="Search appointments"
-              placeholder="Search reference, locality or participant"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
             <select
               aria-label="Sort appointments"
               className="h-10 rounded-md border bg-background px-3 pr-9"
               value={sort}
-              onChange={(event) => setSort(event.target.value)}
+              onChange={(event) => {
+                const value = event.target.value;
+                void navigate({
+                  replace: true,
+                  search: (previous) => ({ ...previous, sort: value }),
+                });
+              }}
             >
               <option value="created">Newest requests</option>
               <option value="updated">Recently updated</option>
@@ -206,20 +308,57 @@ function Visits() {
           </>
         )}
       </div>
+      {[status, type, payment].some((value) => value !== "all") && view === "list" && (
+        <div aria-label="Active visit filters" className="mt-3 flex flex-wrap gap-2 text-xs">
+          {[
+            ["status", status],
+            ["type", type],
+            ["payment", payment],
+          ].map(([key, value]) =>
+            value && value !== "all" ? (
+              <button
+                key={key}
+                type="button"
+                className="min-h-8 rounded-full bg-accent px-3 text-primary"
+                onClick={() =>
+                  void navigate({
+                    replace: true,
+                    search: (previous) => ({ ...previous, [key!]: "all" }),
+                  })
+                }
+                aria-label={`Remove ${value.replaceAll("_", " ")} filter`}
+              >
+                {value.replaceAll("_", " ")} ×
+              </button>
+            ) : null,
+          )}
+        </div>
+      )}
       {failed && (
         <p role="alert" className="mt-4 text-destructive">
           Could not load site visits. Refresh to try again.
         </p>
       )}
       {loading && <p className="mt-4 text-sm text-muted-foreground">Loading site visits…</p>}
-      <p className="mt-3 text-sm text-muted-foreground">{visible.length} site visits</p>
+      <p className="mt-3 text-sm text-muted-foreground">
+        {visible.length} {visible.length === 1 ? "site visit" : "site visits"}
+      </p>
       {view === "calendar" ? (
         <AppointmentCalendar kind="visit" />
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead className="bg-secondary">
-              <tr>
+          <RecordTable
+            labels={[
+              "Visit",
+              "Timing (IST)",
+              "Seeker confirmation",
+              "Owner confirmation",
+              "Payment",
+              "Status",
+            ]}
+          >
+            <thead role="rowgroup" className="bg-secondary">
+              <tr role="row">
                 {[
                   "Property / request",
                   "Timing (IST)",
@@ -228,46 +367,62 @@ function Visits() {
                   "Payment",
                   "Status",
                 ].map((h) => (
-                  <th className="p-3" key={h}>
+                  <th role="columnheader" className="p-3" key={h}>
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {page.items.map((r) => (
-                <tr key={r.id} className="border-t">
-                  <td className="p-3">
-                    <Link
-                      className="text-primary underline"
-                      to="/admin/visits/$visitId"
-                      params={{ visitId: r.id }}
-                      search={(previous) => previous}
-                    >
-                      {r.reference ? r.reference + " · " : ""}
-                      {r.title || "Site visit request"}
-                    </Link>
-                    {!!r.stops && r.stops > 1 && <p>Property Tour · {r.stops} stops</p>}
-                  </td>
-                  <td className="p-3">
-                    <div className="text-muted-foreground">
-                      Requested{" "}
-                      {new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                <tr role="row" key={r.id} className="border-t">
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      <Link
+                        className="text-primary underline"
+                        to="/admin/visits/$visitId"
+                        params={{ visitId: r.id }}
+                        search={true}
+                      >
+                        {r.reference ? r.reference + " · " : ""}
+                        {r.title || "Site visit request"}
+                      </Link>
+                      {!!r.stops && r.stops > 1 && <p>Property Tour · {r.stops} stops</p>}
                     </div>
-                    {r.start
-                      ? new Date(r.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
-                      : "Awaiting proposal"}
                   </td>
-                  <td className="p-3">{r.buyerConfirmed || "Pending"}</td>
-                  <td className="p-3">{r.sellerConfirmed || "Pending"}</td>
-                  <td className="p-3">{r.payment ? <StatusBadge status={r.payment} /> : "—"}</td>
-                  <td className="p-3">
-                    <StatusBadge status={r.status} />
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      <div className="text-muted-foreground">
+                        Requested{" "}
+                        {new Date(r.created_at).toLocaleString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })}
+                      </div>
+                      {r.start
+                        ? new Date(r.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+                        : "Awaiting proposal"}
+                    </div>
+                  </td>
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">{r.buyerConfirmed || "Pending"}</div>
+                  </td>
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">{r.sellerConfirmed || "Pending"}</div>
+                  </td>
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      {r.payment ? <StatusBadge status={r.payment} /> : "—"}
+                    </div>
+                  </td>
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      <StatusBadge status={r.status} />
+                    </div>
                   </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RecordTable>
           {!visible.length && !loading && <p className="p-6">No visits match this filter.</p>}
         </div>
       )}

@@ -1,3 +1,5 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
+import { RecordTable } from "@/components/ui/record-table";
 import { useRecordPage } from "@/lib/admin-record-filters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
@@ -10,6 +12,15 @@ import { inAppointmentPeriod } from "@/lib/appointment-dates";
 import { AppointmentDateFilter } from "@/components/admin/AppointmentDateFilter";
 import { Input } from "@/components/ui/input";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { Button } from "@/components/ui/button";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 type Appointment = {
   id: string;
   kind: string;
@@ -31,9 +42,11 @@ export const Route = createFileRoute("/admin/photoshoots")({
   validateSearch: (input): { period?: string; from?: string; to?: string } => ({
     period:
       typeof input["period"] === "string" &&
-      ["today", "tomorrow", "upcoming", "past", "all", "custom"].includes(input["period"])
+      ["attention", "today", "tomorrow", "upcoming", "past", "all", "custom"].includes(
+        input["period"],
+      )
         ? input["period"]
-        : "all",
+        : "attention",
     from:
       typeof input["from"] === "string" && /^\d{4}-\d{2}-\d{2}$/.test(input["from"])
         ? input["from"]
@@ -48,14 +61,16 @@ function PhotoshootsRoute() {
 }
 
 function Photoshoots() {
-  const { period = "all", from = "", to = "" } = Route.useSearch();
+  const { period = "attention", from = "", to = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [rows, set] = useState<Appointment[]>([]),
     [view, show] = useState("list"),
-    [query, setQuery] = useState(""),
-    [sort, setSort] = useState("schedule"),
-    [status, setStatus] = useState("all"),
-    [payment, setPayment] = useState("all"),
+    [query, setQuery] = useRecordPreference("photoshoots:query", ""),
+    [sort, setSort] = useRecordPreference("photoshoots:sort", "schedule"),
+    [status, setStatus] = useRecordPreference("photoshoots:status", "all"),
+    [payment, setPayment] = useRecordPreference("photoshoots:payment", "all"),
+    [filterOpen, setFilterOpen] = useState(false),
+    [draft, setDraft] = useState({ status: "all", payment: "all" }),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -73,7 +88,9 @@ function Photoshoots() {
   const selected = rows
     .filter(
       (row) =>
-        inAppointmentPeriod(row.start, period, from, to) &&
+        (period === "attention"
+          ? !["scheduled", "completed", "cancelled", "no_show"].includes(row.status)
+          : inAppointmentPeriod(row.start, period, from, to)) &&
         [row.title, row.reference, row.owner, row.buyer, row.locality].some((value) =>
           (value ?? "").toLowerCase().includes(query.trim().toLowerCase()),
         ),
@@ -89,19 +106,29 @@ function Photoshoots() {
       (payment === "all" ||
         (payment === "unpaid" ? row.payment === "unpaid" : row.payment === "paid")),
   );
-  const page = useRecordPage(visible);
+  const page = useRecordPage(visible, 30, "photoshoots");
   return (
     <AdminShell>
-      <h1 className="text-3xl font-semibold text-primary">Photoshoots</h1>
-      <p className="mt-2 text-muted-foreground">Requests, scheduling and offline payments.</p>
-      <Link
-        to="/admin/availability"
-        className="mt-3 inline-block text-sm font-medium text-primary underline"
-      >
-        Manage admin availability
-      </Link>
-      <OwnerServices admin />
-      <div className="mt-5 flex flex-wrap gap-3">
+      <div className="flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
+            Photoshoots
+          </h1>
+          <p className="mt-2 text-muted-foreground">
+            Review service requests, schedule appointments and verify offline payments.
+          </p>
+        </div>
+        <Button asChild variant="outline">
+          <Link to="/admin/availability">Admin availability</Link>
+        </Button>
+      </div>
+      <details className="mt-5 rounded-xl border bg-card px-4 py-3">
+        <summary className="cursor-pointer text-sm font-semibold">
+          Property services and assistance
+        </summary>
+        <OwnerServices admin />
+      </details>
+      <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
         <button
           className={`rounded-md border px-4 py-2 ${view === "list" ? "bg-primary text-primary-foreground" : ""}`}
           aria-pressed={view === "list"}
@@ -116,40 +143,84 @@ function Photoshoots() {
         >
           Calendar
         </button>
-        <select
-          aria-label="Request status"
-          className="h-10 rounded-md border bg-background px-3 pr-10"
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-        >
-          <option value="all">All statuses</option>
-          {[
-            "requested",
-            "proposed",
-            "awaiting_confirmation",
-            "scheduled",
-            "reschedule_requested",
-            "completed",
-            "cancelled",
-          ].map((value) => (
-            <option key={value} value={value}>
-              {value.replaceAll("_", " ")}
-            </option>
-          ))}
-        </select>
-        <select
-          aria-label="Payment status"
-          className="h-10 rounded-md border bg-background px-3 pr-10"
-          value={payment}
-          onChange={(event) => setPayment(event.target.value)}
-        >
-          <option value="all">All payments</option>
-          <option value="unpaid">Unpaid</option>
-          <option value="paid">Paid</option>
-        </select>
+        {view === "list" && (
+          <Sheet
+            open={filterOpen}
+            onOpenChange={(open) => {
+              if (open) setDraft({ status, payment });
+              setFilterOpen(open);
+            }}
+          >
+            <SheetTrigger asChild>
+              <Button variant="outline">
+                Filters {Number(status !== "all") + Number(payment !== "all") || ""}
+              </Button>
+            </SheetTrigger>
+            <SheetContent side="right" className="overflow-y-auto">
+              <SheetHeader>
+                <SheetTitle>Filter photoshoots</SheetTitle>
+                <SheetDescription>
+                  Find service requests by appointment or payment status.
+                </SheetDescription>
+              </SheetHeader>
+              <form
+                className="mt-5 grid gap-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  setStatus(draft.status);
+                  setPayment(draft.payment);
+                  setFilterOpen(false);
+                }}
+              >
+                <select
+                  aria-label="Request status"
+                  className="h-10 rounded-md border bg-background px-3 pr-10"
+                  value={draft.status}
+                  onChange={(event) => setDraft({ ...draft, status: event.target.value })}
+                >
+                  <option value="all">All statuses</option>
+                  {[
+                    "requested",
+                    "proposed",
+                    "awaiting_confirmation",
+                    "scheduled",
+                    "reschedule_requested",
+                    "completed",
+                    "cancelled",
+                  ].map((value) => (
+                    <option key={value} value={value}>
+                      {value.replaceAll("_", " ")}
+                    </option>
+                  ))}
+                </select>
+                <select
+                  aria-label="Payment status"
+                  className="h-10 rounded-md border bg-background px-3 pr-10"
+                  value={draft.payment}
+                  onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
+                >
+                  <option value="all">All payments</option>
+                  <option value="unpaid">Unpaid</option>
+                  <option value="paid">Paid</option>
+                </select>
+                <div className="flex gap-2">
+                  <Button type="submit">Apply filters</Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => setDraft({ status: "all", payment: "all" })}
+                  >
+                    Reset
+                  </Button>
+                </div>
+              </form>
+            </SheetContent>
+          </Sheet>
+        )}
         {view === "list" && (
           <>
             <AppointmentDateFilter
+              attention
               value={period}
               from={from}
               to={to}
@@ -189,52 +260,64 @@ function Photoshoots() {
         </p>
       )}
       {loading && <p className="mt-4 text-sm text-muted-foreground">Loading service requests…</p>}
-      <p className="mt-3 text-sm text-muted-foreground">{visible.length} requests</p>
+      <p className="mt-3 text-sm text-muted-foreground">
+        {visible.length} {visible.length === 1 ? "request" : "requests"}
+      </p>
       {view === "calendar" ? (
         <AppointmentCalendar kind="shoot" />
       ) : (
         <div className="mt-6 overflow-x-auto rounded-xl border bg-card">
-          <table className="w-full min-w-[600px] text-left text-sm">
-            <thead className="bg-secondary">
-              <tr>
+          <RecordTable labels={["Request", "Timing (IST)", "Status", "Payment"]}>
+            <thead role="rowgroup" className="bg-secondary">
+              <tr role="row">
                 {["Request", "Timing (IST)", "Status", "Payment"].map((h) => (
-                  <th className="p-3" key={h}>
+                  <th role="columnheader" className="p-3" key={h}>
                     {h}
                   </th>
                 ))}
               </tr>
             </thead>
-            <tbody>
+            <tbody role="rowgroup">
               {page.items.map((r) => (
-                <tr key={r.id} className="border-t">
-                  <td className="p-3">
-                    <Link
-                      className="text-primary underline"
-                      to="/admin/photoshoots/$shootId"
-                      params={{ shootId: r.id }}
-                      search={(previous) => previous}
-                    >
-                      {r.reference ? r.reference + " · " : ""}
-                      {r.title || "Listing assistance"}
-                    </Link>
-                  </td>
-                  <td className="p-3">
-                    <div className="text-muted-foreground">
-                      Requested{" "}
-                      {new Date(r.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
+                <tr role="row" key={r.id} className="border-t">
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      <Link
+                        className="text-primary underline"
+                        to="/admin/photoshoots/$shootId"
+                        params={{ shootId: r.id }}
+                        search={(previous) => previous}
+                      >
+                        {r.reference ? r.reference + " · " : ""}
+                        {r.title || "Listing assistance"}
+                      </Link>
                     </div>
-                    {r.start
-                      ? new Date(r.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
-                      : "Awaiting proposal"}
                   </td>
-                  <td className="p-3">
-                    <StatusBadge status={r.service_status ?? r.status} />
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      <div className="text-muted-foreground">
+                        Requested{" "}
+                        {new Date(r.created_at).toLocaleString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })}
+                      </div>
+                      {r.start
+                        ? new Date(r.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
+                        : "Awaiting proposal"}
+                    </div>
                   </td>
-                  <td className="p-3">{r.payment || "Pending"}</td>
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">
+                      <StatusBadge status={r.service_status ?? r.status} />
+                    </div>
+                  </td>
+                  <td role="cell" className="p-3">
+                    <div className="min-w-0">{r.payment || "Pending"}</div>
+                  </td>
                 </tr>
               ))}
             </tbody>
-          </table>
+          </RecordTable>
           {!visible.length && !loading && <p className="p-6">No requests match these filters.</p>}
         </div>
       )}

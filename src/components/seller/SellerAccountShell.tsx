@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { OwnerDock } from "@/components/ui/customer-dock";
 import { useEffect, useState } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { LogOut, UserRound } from "lucide-react";
@@ -62,7 +63,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
         <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <Link to="/seller/dashboard" className="font-semibold text-primary">
             Nimra Properties{" "}
-            <span className="block text-xs font-normal text-muted-foreground">Seller account</span>
+            <span className="block text-xs font-normal text-muted-foreground">Owner account</span>
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -107,7 +108,8 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
           </DropdownMenu>
         </div>
       </header>
-      <div className="mx-auto max-w-6xl px-4 py-8">{children}</div>
+      <div className="mx-auto max-w-6xl px-4 pt-8 pb-24 md:py-8">{children}</div>
+      <OwnerDock />
     </main>
   );
 }

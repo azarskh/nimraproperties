@@ -168,7 +168,7 @@ function PropertyDetail() {
           <h1 className="mt-1 text-3xl font-semibold text-primary">{property.title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">
             {property.locality}, {property.city} ·{" "}
-            {property.source_type === "manual_entry" ? "Nimra managed" : "Seller submission"}
+            {property.source_type === "manual_entry" ? "Nimra managed" : "Owner submission"}
           </p>
         </div>
         <StatusBadge status={property.deleted_at ? "archived" : property.status} />
@@ -226,7 +226,8 @@ function PropertyDetail() {
                 <strong>{h.action.replaceAll("_", " ")}</strong> {d?.to && d.from + " → " + d.to}
                 <p>{d?.fields?.join(", ").replaceAll("_", " ")}</p>
                 <p className="break-words text-muted-foreground">
-                  {h.actor_email ?? "System"} · {new Date(h.created_at).toLocaleString("en-IN")}
+                  {h.actor_email ?? "System"} ·{" "}
+                  {new Date(h.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })} IST
                 </p>
               </article>
             );
@@ -236,7 +237,7 @@ function PropertyDetail() {
           <h2 className="text-lg font-semibold text-primary">Manage listing</h2>
           {requests.map((r) => (
             <section key={r.id} className="mt-3 rounded-md bg-secondary p-3 text-sm">
-              <strong>Seller request · {r.request_type}</strong>
+              <strong>Owner request · {r.request_type.replaceAll("_", " ")}</strong>
               <p>{r.reason}</p>
               <div className="mt-2 flex gap-2">
                 {["approved", "rejected"].map((decision) => (

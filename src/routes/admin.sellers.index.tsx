@@ -1,3 +1,5 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
+import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
@@ -28,9 +30,9 @@ type Seller = {
 function Sellers() {
   const dates = useAdminRecordFilters("owners");
   const [sellers, setSellers] = useState<Seller[]>([]);
-  const [filter, setFilter] = useState("All Owners");
-  const [query, setQuery] = useState("");
-  const [account, setAccount] = useState("");
+  const [filter, setFilter] = useRecordPreference("owners:filter", "All Owners");
+  const [query, setQuery] = useRecordPreference("owners:query", "");
+  const [account, setAccount] = useRecordPreference("owners:account", "");
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     void (async () => {
@@ -123,7 +125,7 @@ function Sellers() {
         ][filters.indexOf(filter)],
     )
     .sort((left, right) => dates.compare(left.created_at, right.created_at));
-  const page = useRecordPage(visible);
+  const page = useRecordPage(visible, 30, "owners");
   return (
     <AdminShell>
       <header>
@@ -133,16 +135,7 @@ function Sellers() {
           Seller contacts and their listings. Contacts can exist without a seller login.
         </p>
       </header>
-      <select
-        aria-label="Filter sellers"
-        className="mt-4 h-10 rounded-md border pl-3 pr-10"
-        value={filter}
-        onChange={(e) => setFilter(e.target.value)}
-      >
-        {filters.map((f) => (
-          <option key={f}>{f}</option>
-        ))}
-      </select>
+
       <div className="mt-3 flex flex-wrap gap-2">
         <input
           aria-label="Search Owners"
@@ -151,19 +144,52 @@ function Sellers() {
           value={query}
           onChange={(event) => setQuery(event.target.value)}
         />
-        <select
-          className="h-10 rounded border bg-background px-3 pr-8"
-          aria-label="Owner account status"
-          value={account}
-          onChange={(event) => setAccount(event.target.value)}
-        >
-          <option value="">All account statuses</option>
-          <option value="registered">Registered Owners</option>
-          <option value="contact">Contact only</option>
-        </select>
       </div>
       <div className="my-3">
         <AdminRecordFilters
+          fields={
+            <>
+              <label className="grid gap-1 text-sm">
+                Filter sellers
+                <select
+                  aria-label="Filter sellers"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={filter}
+                  name="filter"
+                >
+                  {filters.map((f) => (
+                    <option key={f}>{f}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Owner account status
+                <select
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  aria-label="Owner account status"
+                  defaultValue={account}
+                  name="account"
+                >
+                  <option value="">All account statuses</option>
+                  <option value="registered">Registered Owners</option>
+                  <option value="contact">Contact only</option>
+                </select>
+              </label>
+            </>
+          }
+          onApply={(form) => {
+            setFilter(String(form.get("filter") ?? "All Owners"));
+            setAccount(String(form.get("account") ?? ""));
+          }}
+          active={[
+            filter !== "All Owners"
+              ? { label: "Filter sellers · " + filter, clear: () => setFilter("All Owners") }
+              : null,
+            account !== ""
+              ? { label: "Owner account status · " + account, clear: () => setAccount("") }
+              : null,
+          ].filter((item) => item !== null)}
+
           filters={dates}
           label="Registered"
           onReset={() => {
@@ -183,46 +209,75 @@ function Sellers() {
       ) : (
         <div className="mt-6 overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[720px] text-left text-sm">
-              <thead className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Seller</th>
-                  <th className="px-4 py-3 font-medium">Email</th>
-                  <th className="px-4 py-3 font-medium">Phone</th>
-                  <th className="px-4 py-3 font-medium">Properties</th>
-                  <th className="px-4 py-3 font-medium">Registered / Added</th>
+            <RecordTable labels={["Owner", "Email", "Phone", "Properties", "Registered / added"]}>
+              <thead
+                role="rowgroup"
+                className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground"
+              >
+                <tr role="row">
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Seller
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Email
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Phone
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Properties
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Registered / Added
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody role="rowgroup" className="divide-y">
                 {page.items.map((seller) => (
-                  <tr key={seller.id} className="transition-colors hover:bg-secondary/30">
-                    <td className="px-4 py-4 font-medium">
-                      <Link
-                        to="/admin/sellers/$sellerId"
-                        params={{ sellerId: seller.id }}
-                        className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {seller.full_name || "Seller"}
-                      </Link>
+                  <tr
+                    role="row"
+                    key={seller.id}
+                    className="transition-colors hover:bg-secondary/30"
+                  >
+                    <td role="cell" className="px-4 py-4 font-medium">
+                      <div className="min-w-0">
+                        <Link
+                          to="/admin/sellers/$sellerId"
+                          params={{ sellerId: seller.id }}
+                          className="text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {seller.full_name || "Owner"}
+                        </Link>
+                      </div>
                     </td>
-                    <td className="px-4 py-4">{seller.email || "—"}</td>
-                    <td className="px-4 py-4">{seller.phone || "—"}</td>
-                    <td className="px-4 py-4">
-                      <Badge variant="secondary">
-                        {seller.listing_count}{" "}
-                        {seller.listing_count === 1 ? "property" : "properties"}
-                      </Badge>
-                      <span className="block text-xs">
-                        {seller.published} published · {seller.pending} pending
-                      </span>
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">{seller.email || "—"}</div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                      {new Date(seller.created_at).toLocaleDateString("en-IN")}
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">{seller.phone || "—"}</div>
+                    </td>
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">
+                        <Badge variant="secondary">
+                          {seller.listing_count}{" "}
+                          {seller.listing_count === 1 ? "property" : "properties"}
+                        </Badge>
+                        <span className="block text-xs">
+                          {seller.published} published · {seller.pending} pending
+                        </span>
+                      </div>
+                    </td>
+                    <td role="cell" className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                      <div className="min-w-0">
+                        {new Date(seller.created_at).toLocaleDateString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })}
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </RecordTable>
           </div>
         </div>
       )}

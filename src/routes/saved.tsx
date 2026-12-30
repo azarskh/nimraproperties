@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { SavedList } from "@/components/public/Saved";
 import { useSaved } from "@/components/public/saved-context";
 import { PublicLayout } from "@/components/public/PublicLayout";
+import { SeekerDock } from "@/components/ui/customer-dock";
 export const Route = createFileRoute("/saved")({ component: Saved });
 function Saved() {
   const { name } = useSaved();
@@ -20,6 +21,11 @@ function Saved() {
         )}
         <SavedList />
       </section>
+      {name && (
+        <div className="pb-16 md:pb-0">
+          <SeekerDock />
+        </div>
+      )}
     </PublicLayout>
   );
 }

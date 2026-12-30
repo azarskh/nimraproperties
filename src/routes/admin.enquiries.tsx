@@ -1,3 +1,5 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
+import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
@@ -17,9 +19,9 @@ function EnquiriesRoute() {
 function Enquiries() {
   const dates = useAdminRecordFilters("enquiries");
   const [rows, set] = useState<Tables<"enquiries">[]>([]),
-    [search, filter] = useState(""),
-    [kind, tab] = useState("all"),
-    [status, setStatus] = useState("all"),
+    [search, filter] = useRecordPreference("enquiries:search", ""),
+    [kind, tab] = useRecordPreference("enquiries:kind", "all"),
+    [status, setStatus] = useRecordPreference("enquiries:status", "all"),
     [properties, setProperties] = useState<Record<string, string>>({}),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
@@ -52,7 +54,7 @@ function Enquiries() {
           .includes(search.toLowerCase()),
     )
     .sort((left, right) => dates.compare(left.created_at, right.created_at));
-  const page = useRecordPage(visible);
+  const page = useRecordPage(visible, 30, "enquiries");
   return (
     <AdminShell>
       <h1 className="text-3xl font-semibold text-primary">Enquiries & Interests</h1>
@@ -75,22 +77,38 @@ function Enquiries() {
           value={search}
           onChange={(e) => filter(e.target.value)}
         />
-        <select
-          aria-label="Follow-up status"
-          className="h-10 rounded-md border bg-background px-3 pr-10"
-          value={status}
-          onChange={(event) => setStatus(event.target.value)}
-        >
-          <option value="all">All statuses</option>
-          {["new", "contacted", "qualified", "closed", "spam"].map((value) => (
-            <option key={value} value={value}>
-              {value}
-            </option>
-          ))}
-        </select>
       </div>
       <div className="my-3">
         <AdminRecordFilters
+          fields={
+            <>
+              <label className="grid gap-1 text-sm">
+                Follow-up status
+                <select
+                  aria-label="Follow-up status"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={status}
+                  name="status"
+                >
+                  <option value="all">All statuses</option>
+                  {["new", "contacted", "qualified", "closed", "spam"].map((value) => (
+                    <option key={value} value={value}>
+                      {value}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          }
+          onApply={(form) => {
+            setStatus(String(form.get("status") ?? "all"));
+          }}
+          active={[
+            status !== "all"
+              ? { label: "Follow-up status · " + status, clear: () => setStatus("all") }
+              : null,
+          ].filter((item) => item !== null)}
+
           filters={dates}
           label="Received"
           onReset={() => {
@@ -108,51 +126,65 @@ function Enquiries() {
       {loading && <p className="mt-4 text-sm text-muted-foreground">Loading enquiries…</p>}
       <p className="my-3 text-sm text-muted-foreground">{visible.length} records</p>
       <div className="overflow-x-auto rounded-xl border bg-card">
-        <table className="w-full min-w-[650px] text-left text-sm">
-          <thead className="bg-secondary">
-            <tr>
+        <RecordTable labels={["Reference", "Seeker", "Property", "Type", "Received", "Status"]}>
+          <thead role="rowgroup" className="bg-secondary">
+            <tr role="row">
               {["Reference", "Buyer", "Property", "Type", "Received", "Status"].map((h) => (
-                <th key={h} className="p-3">
+                <th role="columnheader" key={h} className="p-3">
                   {h}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody role="rowgroup">
             {page.items.map((r) => (
-              <tr key={r.id} className="border-t">
-                <td className="p-3">
-                  <Link
-                    className="font-medium text-primary underline"
-                    to="/admin/enquiries/$leadId"
-                    params={{ leadId: r.id }}
-                  >
-                    {r.ref_code}
-                  </Link>
+              <tr role="row" key={r.id} className="border-t">
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    <Link
+                      className="font-medium text-primary underline"
+                      to="/admin/enquiries/$leadId"
+                      params={{ leadId: r.id }}
+                    >
+                      {r.ref_code}
+                    </Link>
+                  </div>
                 </td>
-                <td className="p-3">
-                  {r.name}
-                  <small className="block">{r.buyer_id ? "Registered" : "Guest"}</small>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    {r.name}
+                    <small className="block">{r.buyer_id ? "Registered" : "Guest"}</small>
+                  </div>
                 </td>
-                <td className="p-3">
-                  {r.property_ref || "General"}
-                  {properties[r.property_ref ?? ""] && (
-                    <small className="block text-muted-foreground">
-                      {properties[r.property_ref ?? ""]}
-                    </small>
-                  )}
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    {r.property_ref || "General"}
+                    {properties[r.property_ref ?? ""] && (
+                      <small className="block text-muted-foreground">
+                        {properties[r.property_ref ?? ""]}
+                      </small>
+                    )}
+                  </div>
                 </td>
-                <td className="p-3 capitalize">{r.kind}</td>
-                <td className="p-3">
-                  {new Date(r.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+                <td role="cell" className="p-3 capitalize">
+                  <div className="min-w-0">{r.kind}</div>
                 </td>
-                <td className="p-3">
-                  <StatusBadge status={r.status} />
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    {new Date(r.created_at).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}
+                  </div>
+                </td>
+                <td role="cell" className="p-3">
+                  <div className="min-w-0">
+                    <StatusBadge status={r.status} />
+                  </div>
                 </td>
               </tr>
             ))}
           </tbody>
-        </table>
+        </RecordTable>
         {!visible.length && !loading && <p className="p-6">No matching leads.</p>}
       </div>
       <RecordPagination page={page.page} pages={page.pages} select={page.select} />

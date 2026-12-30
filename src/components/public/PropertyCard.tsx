@@ -5,6 +5,12 @@ import type { PublicProperty } from "@/lib/public.functions";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
+const visitMoney = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
+
 export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: boolean }) {
   const img = p.photo_urls[0];
   const CategoryDetailIcon =
@@ -18,7 +24,7 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
         to="/properties/$slug"
         params={{ slug: p.slug }}
         className={cn(
-          "group flex h-full overflow-hidden rounded-xl border bg-card shadow-card transition hover:-translate-y-0.5",
+          "group flex h-full overflow-hidden rounded-xl border bg-card shadow-card transition-shadow hover:shadow-md",
           compact ? "flex-row" : "flex-col",
         )}
       >
@@ -33,7 +39,7 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
               src={img}
               alt={p.title}
               loading="lazy"
-              className="h-full w-full object-cover transition group-hover:scale-105"
+              className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted-foreground">
@@ -46,7 +52,7 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
             </span>
           )}
           {p.featured && (
-            <span className="absolute left-3 top-3 rounded-md bg-gold px-2 py-0.5 text-xs font-medium text-primary-foreground">
+            <span className="absolute left-3 top-3 rounded-full bg-gold-soft px-2.5 py-1 text-xs font-medium text-gold-foreground">
               Featured
             </span>
           )}
@@ -87,6 +93,15 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
           <div className="mt-2 flex items-center gap-1.5 text-xs text-foreground">
             {p.interest_count} {p.interest_count === 1 ? "person" : "people"} interested
           </div>
+          {p.visit_quote && (
+            <p className="text-xs text-muted-foreground">
+              {p.visit_quote.status === "priced" && p.visit_quote.fee_paise !== null
+                ? p.visit_quote.fee_paise === 0
+                  ? "Guided visit: Free"
+                  : `Guided visit: ${visitMoney.format(p.visit_quote.fee_paise / 100)}`
+                : "Guided visit: Quote pending"}
+            </p>
+          )}
         </div>
       </Link>
     </div>

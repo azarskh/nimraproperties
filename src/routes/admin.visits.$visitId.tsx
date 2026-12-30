@@ -8,7 +8,7 @@ function Visit() {
   const { visitId } = Route.useParams();
   return (
     <AdminShell>
-      <Link to="/admin/visits" search={(previous) => previous} className="text-primary underline">
+      <Link to="/admin/visits" search={true} className="text-primary underline">
         All site visits
       </Link>
       <h1 className="mt-4 text-3xl font-semibold text-primary">Site visit details</h1>

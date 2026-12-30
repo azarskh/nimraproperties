@@ -125,7 +125,17 @@ export function AdminDailyAgenda() {
             ],
           ].map(([text, value]) => (
             <div key={text} className="rounded border p-2">
-              <dt>{text}</dt>
+              <dt>
+                {text === "Payment verification" ||
+                text === "Pending refunds" ||
+                text === "Outstanding brokerage" ? (
+                  <Link to="/admin/finances" className="text-primary underline">
+                    {text}
+                  </Link>
+                ) : (
+                  text
+                )}
+              </dt>
               <dd className="font-semibold">{value}</dd>
             </div>
           ))}

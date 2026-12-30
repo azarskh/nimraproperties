@@ -1,3 +1,4 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { appointmentDayAfter } from "@/lib/appointment-dates";
 import { RecordPagination } from "@/components/admin/RecordPagination";
@@ -18,8 +19,8 @@ export const Route = createFileRoute("/admin/notifications")({ component: Notifi
 function Notifications() {
   const dates = useAdminRecordFilters("notifications");
   const [items, setItems] = useState<Notification[]>([]);
-  const [filter, setFilter] = useState("all");
-  const [read, setRead] = useState("");
+  const [filter, setFilter] = useRecordPreference("notifications:filter", "all");
+  const [read, setRead] = useRecordPreference("notifications:read", "");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
   const { from, to, oldest } = dates.value;
@@ -99,23 +100,32 @@ function Notifications() {
           </Button>
         ))}
       </div>
-      <label className="mt-3 block text-sm">
-        Read state
-        <select
-          className="ml-2 h-9 rounded border bg-background px-3 pr-8"
-          value={read}
-          onChange={(event) => {
-            setRead(event.target.value);
-            if (filter === "unread") setFilter("all");
-          }}
-        >
-          <option value="">All</option>
-          <option value="unread">Unread</option>
-          <option value="read">Read</option>
-        </select>
-      </label>
       <div className="my-3">
         <AdminRecordFilters
+          fields={
+            <>
+              <label className="grid gap-1 text-sm">
+                Read state
+                <select
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={read}
+                  name="read"
+                >
+                  <option value="">All</option>
+                  <option value="unread">Unread</option>
+                  <option value="read">Read</option>
+                </select>
+              </label>
+            </>
+          }
+          onApply={(form) => {
+            setRead(String(form.get("read") ?? ""));
+            if (filter === "unread") setFilter("all");
+          }}
+          active={[
+            read !== "" ? { label: "read · " + read, clear: () => setRead("") } : null,
+          ].filter((item) => item !== null)}
+
           filters={dates}
           label="Received"
           onReset={() => {
@@ -152,7 +162,8 @@ function Notifications() {
                   {item.title}
                 </a>
                 <time className="text-xs text-muted-foreground" dateTime={item.created_at}>
-                  {new Date(item.created_at).toLocaleString("en-IN")}
+                  {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{" "}
+                  IST
                 </time>
               </div>
               <p className="mt-1 text-sm text-muted-foreground">{item.description}</p>

@@ -472,7 +472,7 @@ function SellerDashboard() {
             <Link to="/" className="text-sm font-semibold text-primary">
               Nimra Properties
             </Link>
-            <p className="text-xs text-muted-foreground">Seller account</p>
+            <p className="text-xs text-muted-foreground">Owner account</p>
           </div>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
@@ -779,6 +779,10 @@ function SellerDashboard() {
           </>
         )}
       </div>
+      <div className="pb-16 md:pb-0">
+        <OwnerDock />
+      </div>
     </main>
   );
 }
+import { OwnerDock } from "@/components/ui/customer-dock";

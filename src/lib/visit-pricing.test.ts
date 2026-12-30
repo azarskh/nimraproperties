@@ -4,15 +4,17 @@ import { defaultTourFee, defaultVisitFee } from "./visit-pricing";
 describe("default visit and tour fees", () => {
   it.each([
     [0, 0],
-    [10, 0],
-    [10.001, 15000],
-    [15, 15000],
+    [5, 0],
+    [5.001, 15000],
+    [10, 15000],
+    [10.001, 20000],
+    [15, 20000],
     [15.001, 25000],
     [20, 25000],
-    [20.001, 35000],
-    [25, 35000],
-    [25.001, 45000],
-    [30, 45000],
+    [20.001, 30000],
+    [25, 30000],
+    [25.001, 35000],
+    [30, 35000],
   ])("prices %s km at %s paise", (km, paise) =>
     expect(defaultVisitFee(km)).toEqual({ kind: "priced", paise }),
   );
@@ -27,6 +29,15 @@ describe("default visit and tour fees", () => {
       { id: "c", distanceKm: 12 },
     ];
     expect(defaultTourFee(stops)).toEqual({ kind: "priced", paise: 25000 });
+    expect(
+      defaultTourFee([
+        { id: "x", distanceKm: 4 },
+        { id: "y", distanceKm: 5 },
+      ]),
+    ).toEqual({
+      kind: "priced",
+      paise: 0,
+    });
     expect(defaultTourFee([...stops, { id: "d", distanceKm: 4 }])).toEqual({
       kind: "invalid_itinerary",
     });

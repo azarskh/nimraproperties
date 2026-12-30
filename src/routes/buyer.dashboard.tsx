@@ -1,4 +1,6 @@
 import { SeekerBrokerage } from "@/components/SeekerBrokerage";
+import { SeekerDock } from "@/components/ui/customer-dock";
+import { StatusBadge } from "@/components/ui/status-badge";
 import { Appointments } from "@/components/Appointments";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -13,19 +15,39 @@ import { supabase } from "@/integrations/supabase/client";
 import type { Database, Tables } from "@/integrations/supabase/types";
 import { toast } from "sonner";
 export const Route = createFileRoute("/buyer/dashboard")({
-  validateSearch: (s): { section?: string | undefined; appointment?: string | undefined } => ({
+  validateSearch: (
+    s,
+  ): {
+    section?: string | undefined;
+    appointment?: string | undefined;
+    enquiry?: string | undefined;
+  } => ({
     section: typeof s["section"] === "string" ? s["section"] : undefined,
     appointment: typeof s["appointment"] === "string" ? s["appointment"] : undefined,
+    enquiry:
+      typeof s["enquiry"] === "string" && /^[a-f0-9-]{36}$/i.test(s["enquiry"])
+        ? s["enquiry"]
+        : undefined,
   }),
   component: Dashboard,
   head: () => ({ meta: [{ title: "Seeker dashboard | Nimra Properties" }] }),
 });
+async function loadEnquiryHistory() {
+  const result = await supabase.rpc("seeker_enquiry_history");
+  if (result.error?.code !== "PGRST202") return result;
+  // During the schema cutover, the existing projection still exposes only the Seeker's own records.
+  const legacy = await supabase.rpc("my_enquiries");
+  return { error: legacy.error, data: legacy.data?.map((item) => ({ ...item, reference: null })) };
+}
+
 function Dashboard() {
-  const { section, appointment } = Route.useSearch();
+  const { section, appointment, enquiry } = Route.useSearch();
   const home = !["profile", "password", "visits", "enquiries", "brokerage"].includes(section || "");
   const { ids, rename } = useSaved();
   const [profile, set] = useState<Tables<"buyer_profiles"> | null>(null),
-    [leads, history] = useState<Database["public"]["Functions"]["my_enquiries"]["Returns"]>([]),
+    [leads, history] = useState<
+      Database["public"]["Functions"]["seeker_enquiry_history"]["Returns"]
+    >([]),
     [visits, setVisits] = useState<{ id: string; status: string; kind: string }[]>([]);
   const [locked, lock] = useState(false),
     [busy, wait] = useState(false),
@@ -63,11 +85,11 @@ function Dashboard() {
       }
       const [p, l, appointments] = await Promise.all([
         supabase.from("buyer_profiles").select("*").eq("user_id", user.id).single(),
-        supabase.rpc("my_enquiries"),
+        loadEnquiryHistory(),
         supabase.rpc("calendar_items"),
       ]);
       if (!active) return;
-      if (p.error || l.error) {
+      if (p.error || l.error || !l.data) {
         fail(true);
         return;
       }
@@ -117,7 +139,9 @@ function Dashboard() {
                     ? "Site Visit Details"
                     : "My Site Visits"
                   : section === "enquiries"
-                    ? "My Enquiries"
+                    ? enquiry
+                      ? "Enquiry details"
+                      : "My Enquiries"
                     : section === "brokerage"
                       ? "My Brokerage"
                       : section === "profile"
@@ -198,6 +222,18 @@ function Dashboard() {
             )}
             <section>
               {home && <h2 className="mb-4 text-xl font-semibold">Recent enquiries</h2>}
+              {enquiry && (
+                <Link
+                  to="/buyer/dashboard"
+                  search={{ section: "enquiries" }}
+                  className="mb-4 inline-flex text-sm font-medium text-primary underline"
+                >
+                  Back to My Enquiries
+                </Link>
+              )}
+              {enquiry && !leads.some((lead) => lead.id === enquiry) && (
+                <p>We couldn’t find this enquiry in your account.</p>
+              )}
               {!leads.length && (
                 <p>
                   No enquiries yet.{" "}
@@ -206,18 +242,43 @@ function Dashboard() {
                   </Link>
                 </p>
               )}
-              {leads.slice(0, home ? 3 : undefined).map((l) => (
-                <article key={l.id} className="mb-2 rounded-xl border bg-card p-4">
-                  <span className="float-right rounded bg-secondary px-2 capitalize">
-                    {l.status}
-                  </span>
-                  <strong>
+              {(enquiry
+                ? leads.filter((lead) => lead.id === enquiry)
+                : leads.slice(0, home ? 3 : undefined)
+              ).map((l) => (
+                <article key={l.id} className="mb-3 space-y-2 rounded-xl border bg-card p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    {l.reference && (
+                      <span className="text-sm font-medium text-muted-foreground">
+                        {l.reference}
+                      </span>
+                    )}
+                    <StatusBadge status={l.status} />
+                  </div>
+                  <h3 className="font-semibold text-primary">
                     {[l.property_ref, l.title].filter(Boolean).join(" · ") || "General enquiry"}
-                  </strong>
-                  <p className="text-sm">
-                    {new Date(l.created_at).toLocaleDateString()} · {l.kind}
+                  </h3>
+                  <p className="text-sm text-muted-foreground">
+                    {new Date(l.created_at).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                      dateStyle: "medium",
+                    })}{" "}
+                    · {l.kind === "interest" ? "Property interest" : "Enquiry"}
                   </p>
-                  <p>{l.message}</p>
+                  {enquiry ? (
+                    <p className="whitespace-pre-wrap break-words">
+                      {l.message || "No message was included."}
+                    </p>
+                  ) : (
+                    <Link
+                      to="/buyer/dashboard"
+                      search={{ section: "enquiries", enquiry: l.id }}
+                      className="inline-flex min-h-9 items-center text-sm font-medium text-primary underline"
+                    >
+                      View details
+                      <span className="sr-only"> for {l.reference ?? l.title ?? "enquiry"}</span>
+                    </Link>
+                  )}
                 </article>
               ))}
             </section>
@@ -307,6 +368,11 @@ function Dashboard() {
           )}
         </div>
       </div>
+      {profile && !locked && (
+        <div className="pb-16 md:pb-0">
+          <SeekerDock section={section} />
+        </div>
+      )}
     </PublicLayout>
   );
 }

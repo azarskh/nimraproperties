@@ -36,14 +36,18 @@ export function SellerServicePage({
   return (
     <SellerAccountShell>
       {appointment && (
-        <Link to={to} search={{}}>
+        <Link
+          to={to}
+          search={{}}
+          className="mb-3 inline-flex min-h-10 items-center text-sm font-medium text-primary underline"
+        >
           Back to {title}
         </Link>
       )}
       <h1 className="text-3xl font-semibold text-primary">
         {appointment ? (kind === "shoot" ? "Photoshoot Details" : "Site Visit Details") : title}
       </h1>
-      <p className="mt-2 text-muted-foreground">{description}</p>
+      {!appointment && <p className="mt-2 text-muted-foreground">{description}</p>}
       {kind === "assistance" && <OwnerServices properties={properties} />}
       <Appointments
         role="seller"

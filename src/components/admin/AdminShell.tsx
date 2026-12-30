@@ -1,28 +1,21 @@
+import { AccountDock, dockLinkClass } from "@/components/ui/account-dock";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import {
   Building2,
   CalendarDays,
+  Wallet,
   Camera,
   ChevronLeft,
   ChevronRight,
   MessageSquare,
   LayoutDashboard,
   LogOut,
-  Menu,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
-import {
-  Sheet,
-  SheetClose,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetTrigger,
-} from "@/components/ui/sheet";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminNotifications } from "@/components/admin/AdminNotifications";
 
@@ -34,15 +27,10 @@ const NAV = [
   { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
   { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
   { label: "Photoshoots", to: "/admin/photoshoots", icon: Camera },
+  { label: "Finances", to: "/admin/finances", icon: Wallet },
 ] as const;
 
-function NavigationLinks({
-  mobile = false,
-  collapsed = false,
-}: {
-  mobile?: boolean;
-  collapsed?: boolean;
-}) {
+function NavigationLinks({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <nav aria-label="Admin navigation" className="space-y-1">
       {NAV.map(({ label, to, icon: Icon }) => {
@@ -63,7 +51,7 @@ function NavigationLinks({
             {!collapsed && label}
           </Link>
         );
-        return <div key={to}>{mobile ? <SheetClose asChild>{link}</SheetClose> : link}</div>;
+        return <div key={to}>{link}</div>;
       })}
     </nav>
   );
@@ -169,30 +157,41 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </Link>
         <div className="flex items-center gap-2">
           <AdminNotifications />
-          <Sheet>
-            <SheetTrigger asChild>
-              <Button variant="outline" size="icon" aria-label="Open admin navigation">
-                <Menu className="h-4 w-4" />
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="left" className="flex flex-col">
-              <SheetHeader className="mb-5 text-left">
-                <SheetTitle className="text-primary">Admin workspace</SheetTitle>
-              </SheetHeader>
-              <NavigationLinks mobile />
-              <Button variant="outline" className="mt-auto justify-start" onClick={signOut}>
-                <LogOut className="mr-3 h-4 w-4" />
-                Sign out
-              </Button>
-            </SheetContent>
-          </Sheet>
         </div>
       </header>
 
       <header className="hidden items-center justify-end border-b bg-card px-6 py-2 md:flex">
         <AdminNotifications />
       </header>
-      <main className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 sm:py-8">{children}</main>
+      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 md:py-8">{children}</main>
+      <AccountDock
+        label="Admin workspace"
+        more={[
+          ...NAV.filter(
+            ({ to }) => !["/admin/dashboard", "/admin/properties", "/admin/visits"].includes(to),
+          ).map(({ label, to, icon: Icon }) => (
+            <Link
+              key={to}
+              to={to}
+              className="flex min-h-11 items-center gap-3 rounded-md px-3 hover:bg-accent"
+            >
+              <Icon className="size-4" aria-hidden="true" /> {label}
+            </Link>
+          )),
+          <Button key="sign-out" variant="ghost" className="justify-start" onClick={signOut}>
+            Sign out
+          </Button>,
+        ]}
+      >
+        {NAV.filter(({ to }) =>
+          ["/admin/dashboard", "/admin/properties", "/admin/visits"].includes(to),
+        ).map(({ label, to, icon: Icon }) => (
+          <Link key={to} to={to} className={dockLinkClass} activeProps={{ "aria-current": "page" }}>
+            <Icon className="size-5" aria-hidden="true" />{" "}
+            {to === "/admin/visits" ? "Visits" : label}
+          </Link>
+        ))}
+      </AccountDock>
     </div>
   );
 }

@@ -438,19 +438,30 @@ export function Appointments({
           </div>
         )}
         {compact && (
-          <label className="flex flex-wrap items-center gap-2">
-            <span>Show appointments</span>
-            <select
-              value={listFilter}
-              onChange={(event) => setListFilter(event.target.value)}
-              className="h-10 rounded-md border bg-background px-3 pr-8"
-            >
-              <option value="all">All</option>
-              <option value="action">Action required</option>
-              <option value="upcoming">Upcoming</option>
-              <option value="history">History</option>
-            </select>
-          </label>
+          <div
+            role="group"
+            aria-label="Show appointments"
+            className="flex flex-wrap gap-1 rounded-lg bg-secondary p-1"
+          >
+            {[
+              ["all", "All"],
+              ["action", "Action required"],
+              ["upcoming", "Upcoming"],
+              ["history", "History"],
+            ].map(([value, label]) => (
+              <Button
+                key={value}
+                type="button"
+                size="sm"
+                variant={value === listFilter ? "default" : "ghost"}
+                aria-pressed={value === listFilter}
+                className="min-h-10"
+                onClick={() => setListFilter(value ?? "all")}
+              >
+                {label}
+              </Button>
+            ))}
+          </div>
         )}
         <Button variant="outline" size="sm" onClick={() => refresh((n) => n + 1)}>
           Refresh
@@ -570,7 +581,13 @@ export function Appointments({
           const open = !isClosed(i);
           const itinerary = stops.filter((stop) => stop.appointment_id === i.id);
           const managed = itinerary.length > 0;
-          const proposal = hasProposal(i);
+          const arrangingOwnerAccess =
+            role === "buyer" &&
+            managed &&
+            hasProposal(i) &&
+            !i.sellerConfirmed &&
+            !i.buyerConfirmed;
+          const proposal = hasProposal(i) && !arrangingOwnerAccess;
           const ready = i.sellerConfirmed && (i.kind !== "visit" || i.buyerConfirmed);
           const availability = i.admin?.availability;
           if (compact)
@@ -581,21 +598,32 @@ export function Appointments({
               >
                 <h3 className="font-semibold text-primary">
                   {i.title || (i.kind === "shoot" ? "Photoshoot" : "Appointment")}
+                  {i.reference && (
+                    <span className="mt-1 block text-xs font-normal text-muted-foreground">
+                      {i.reference}
+                    </span>
+                  )}
                 </h3>
                 <div>
                   <StatusBadge status={i.status} />
                 </div>
-                {i.start && (
+                {i.start && !arrangingOwnerAccess && (
                   <p>
                     {proposal ? "Proposed time" : "Appointment time"}: {timing(i.start)} IST
                   </p>
                 )}
                 {open && (
                   <p className="text-muted-foreground sm:col-span-2">
-                    {confirmationStatus(i, role, proposal)}
+                    {arrangingOwnerAccess
+                      ? "Nimra is arranging access for this visit."
+                      : confirmationStatus(i, role, proposal)}
                   </p>
                 )}
-                {i.kind === "shoot" && i.payment && <p>Payment: {i.payment}</p>}
+                {i.kind === "shoot" && i.payment && (
+                  <p className="text-sm">
+                    Payment <StatusBadge status={i.payment} />
+                  </p>
+                )}
                 <div className="sm:col-span-2">{detailLink?.(i.id)}</div>
               </article>
             );
@@ -659,7 +687,7 @@ export function Appointments({
                   )}
                 </section>
               )}
-              {((i.start && i.finish) || i.requestedDate) && (
+              {((i.start && i.finish && !arrangingOwnerAccess) || i.requestedDate) && (
                 <section className="rounded-lg border p-4">
                   <h3 className="font-semibold text-primary">Appointment schedule</h3>
                   {i.requestedDate && (
@@ -667,7 +695,7 @@ export function Appointments({
                       Requested: {i.requestedDate} {i.requestedTime}
                     </p>
                   )}
-                  {i.start && i.finish && (
+                  {i.start && i.finish && !arrangingOwnerAccess && (
                     <p>
                       {["proposed", "awaiting_confirmation"].includes(i.status)
                         ? "Tentative proposal"

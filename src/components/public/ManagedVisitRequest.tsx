@@ -21,10 +21,12 @@ export function ManagedVisitRequest({
   propertyId,
   choices,
   trigger,
+  quote,
 }: {
   propertyId?: string;
   choices?: PropertyChoice[];
   trigger?: ReactNode;
+  quote?: { status: string; fee_paise: number | null } | null;
 }) {
   const [open, setOpen] = useState(false);
   const [account, setAccount] = useState<"loading" | "buyer" | "other" | "error">("loading");
@@ -102,10 +104,33 @@ export function ManagedVisitRequest({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Nimra coordinates access and shares a proposed time and the exact charge for you to
+            Share a preferred time. Nimra will coordinate access and send a proposal for your
             review.
           </DialogDescription>
         </DialogHeader>
+        <div className="space-y-2 rounded-xl bg-secondary p-4 text-sm">
+          <p className="font-semibold text-primary">
+            Request → Arrange → Review &amp; book → Confirmed
+          </p>
+          <p>
+            Your visit is only confirmed after access, schedule and any required payment are
+            settled.
+          </p>
+          <p>
+            {isTour
+              ? "Choose two or three properties. The farthest verified property sets one fee for the tour. If any distance is unverified, Nimra will send a quote."
+              : quote?.status === "priced" && quote.fee_paise != null
+                ? quote.fee_paise === 0
+                  ? "This property's verified visit fee is free."
+                  : `This property's verified visit fee is ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(quote.fee_paise / 100)}.`
+                : "Nimra will confirm the visit fee before you accept a proposal."}
+          </p>
+          <p>
+            If a fee applies, pay after accepting. Eligible visit fees reduce your final brokerage
+            on a successful deal through Nimra. Follow changes and rescheduling options in My
+            Visits.
+          </p>
+        </div>
         {account === "loading" && <p role="status">Checking your account…</p>}
         {account === "error" && (
           <p role="alert">Could not check your account. Reopen this form to retry.</p>

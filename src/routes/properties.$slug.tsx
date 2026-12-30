@@ -3,7 +3,7 @@ import { Engagement, shared } from "@/components/property/Engagement";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { SaveHeart } from "@/components/public/Saved";
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState, type ComponentProps } from "react";
 import { toast } from "sonner";
 import {
   BedDouble,
@@ -27,6 +27,13 @@ import { LeafletMap } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
 import { getPublicProperty } from "@/lib/public.functions";
 import { formatPrice, purposeLabel } from "@/lib/format";
 import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
@@ -106,6 +113,8 @@ function PropertyDetail() {
   const { property: p, similar, visitQuote, walkthrough } = Route.useLoaderData();
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
+  const [galleryApi, setGalleryApi] =
+    useState<Parameters<NonNullable<ComponentProps<typeof Carousel>["setApi"]>>[0]>();
   const photos = p!.photo_urls;
   const n = photos.length;
   const prop = p!;
@@ -160,53 +169,53 @@ function PropertyDetail() {
 
         {/* Gallery */}
         <div className="grid gap-2 md:grid-cols-[1.5fr_1fr]">
-          <div className="relative aspect-[16/10] overflow-hidden rounded-xl bg-secondary">
-            {n ? (
-              <img
-                src={photos[idx]}
-                alt={`${prop.title} photo ${idx + 1}`}
-                className="h-full w-full cursor-zoom-in object-cover"
-                onClick={() => setLightbox(true)}
-              />
-            ) : (
-              <div className="flex h-full items-center justify-center text-muted-foreground">
-                <ImageOff className="h-10 w-10" />
-              </div>
-            )}
-            {prop.featured && (
-              <span className="absolute left-4 top-4 rounded-md bg-gold px-2.5 py-1 text-xs font-medium text-primary-foreground">
-                Featured
-              </span>
-            )}
-            {n > 0 && photoMetadata[idx]?.category && (
-              <span className="absolute bottom-3 left-3 rounded-md bg-foreground/75 px-2.5 py-1 text-xs font-medium text-background">
-                {photoMetadata[idx].category}
-              </span>
-            )}
-            {n > 1 && (
-              <>
-                <button
-                  aria-label="Previous photo"
-                  onClick={() => setIdx((idx - 1 + n) % n)}
-                  className="absolute left-3 top-1/2 -translate-y-1/2 rounded-full bg-card/90 p-2 shadow"
-                >
-                  <ChevronLeft className="h-5 w-5" />
-                </button>
-                <button
-                  aria-label="Next photo"
-                  onClick={() => setIdx((idx + 1) % n)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 rounded-full bg-card/90 p-2 shadow"
-                >
-                  <ChevronRight className="h-5 w-5" />
-                </button>
-              </>
-            )}
-            {n > 0 && (
-              <span className="absolute bottom-3 right-3 rounded-md bg-foreground/70 px-2 py-0.5 text-xs text-background">
-                {idx + 1} / {n}
-              </span>
-            )}
-          </div>
+          {n > 0 ? (
+            <Carousel
+              key={prop.slug}
+              aria-label="Property photos"
+              setApi={setGalleryApi}
+              opts={{ breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
+              className="min-w-0 overflow-hidden rounded-xl"
+            >
+              <CarouselContent>
+                {photos.map((photo, position) => (
+                  <CarouselItem key={photo}>
+                    <button
+                      type="button"
+                      className="relative block aspect-[16/10] w-full overflow-hidden bg-secondary"
+                      aria-label={`Open photo ${position + 1} of ${n}`}
+                      onClick={() => {
+                        setIdx(position);
+                        setLightbox(true);
+                      }}
+                    >
+                      <img
+                        src={photo}
+                        alt={`${prop.title} photo ${position + 1}`}
+                        loading={position ? "lazy" : "eager"}
+                        className="h-full w-full object-cover"
+                      />
+                      {photoMetadata[position]?.category && (
+                        <span className="absolute bottom-3 left-3 rounded-full bg-primary-deep px-3 py-1 text-xs text-primary-foreground">
+                          {photoMetadata[position]?.category}
+                        </span>
+                      )}
+                    </button>
+                  </CarouselItem>
+                ))}
+              </CarouselContent>
+              {n > 1 && (
+                <>
+                  <CarouselPrevious className="left-3 size-10" />
+                  <CarouselNext className="right-3 size-10" />
+                </>
+              )}
+            </Carousel>
+          ) : (
+            <div className="grid aspect-[16/10] place-items-center rounded-xl bg-secondary text-muted-foreground">
+              <ImageOff className="size-10" aria-label="No listing photos" />
+            </div>
+          )}
           {n > 1 && (
             <div className="grid grid-cols-5 gap-2 md:grid-cols-2">
               {photos.slice(1, 5).map((src, i) => {
@@ -215,7 +224,12 @@ function PropertyDetail() {
                 return (
                   <button
                     key={src}
-                    onClick={() => (isLast ? setLightbox(true) : setIdx(real))}
+                    aria-label={`View photo ${real + 1}`}
+                    onClick={() => {
+                      setIdx(real);
+                      galleryApi?.scrollTo(real);
+                      if (isLast) setLightbox(true);
+                    }}
                     className="relative aspect-square overflow-hidden rounded-lg md:aspect-auto"
                   >
                     <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
@@ -318,9 +332,10 @@ function PropertyDetail() {
                 />
                 <ManagedVisitRequest
                   propertyId={prop.id}
+                  quote={visitQuote}
                   trigger={
                     <Button variant="outline">
-                      <CalendarCheck className="h-4 w-4" /> Schedule a Visit
+                      <CalendarCheck className="h-4 w-4" /> Guided visit
                     </Button>
                   }
                 />
@@ -328,14 +343,20 @@ function PropertyDetail() {
             </div>
 
             <Tabs defaultValue="overview" className="mt-6">
-              <TabsList className="h-auto w-full justify-start gap-2 overflow-x-auto rounded-none border-b bg-transparent p-0">
+              <TabsList className="grid h-auto w-full grid-cols-4 gap-0 rounded-none border-b bg-transparent p-0 sm:flex sm:justify-start">
                 {["overview", "amenities", "location", "similar"].map((t) => (
                   <TabsTrigger
                     key={t}
                     value={t}
-                    className="rounded-none border-b-2 border-transparent px-3 py-2 capitalize data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
+                    className="min-h-11 min-w-0 rounded-none border-b-2 border-transparent px-1 py-2 text-xs capitalize sm:px-3 sm:text-sm data-[state=active]:border-primary data-[state=active]:bg-transparent data-[state=active]:shadow-none"
                   >
-                    {t === "similar" ? "Similar Properties" : t}
+                    {t === "similar" ? (
+                      <span aria-label="Similar properties">
+                        Similar<span className="hidden sm:inline"> Properties</span>
+                      </span>
+                    ) : (
+                      t
+                    )}
                   </TabsTrigger>
                 ))}
               </TabsList>
@@ -430,7 +451,7 @@ function PropertyDetail() {
               />
               <div className="mt-3 hidden grid-cols-2 gap-2 lg:grid">
                 <EnquiryDialog propertyId={prop.id} />
-                <ManagedVisitRequest propertyId={prop.id} />
+                <ManagedVisitRequest propertyId={prop.id} quote={visitQuote} />
               </div>
             </div>
             {prop.landmarks.length > 0 && (

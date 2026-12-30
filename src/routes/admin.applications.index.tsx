@@ -1,3 +1,5 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
+import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
@@ -24,8 +26,8 @@ export function Applications() {
   const dates = useAdminRecordFilters("applications");
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
-  const [status, setStatus] = useState("active");
-  const [query, setQuery] = useState("");
+  const [status, setStatus] = useRecordPreference("applications:status", "active");
+  const [query, setQuery] = useRecordPreference("applications:query", "");
 
   useEffect(() => {
     void (async () => {
@@ -58,7 +60,7 @@ export function Applications() {
     ["pending_review", "under_verification", "changes_requested"].includes(item.status),
   ).length;
 
-  const page = useRecordPage(filtered);
+  const page = useRecordPage(filtered, 30, "applications");
   return (
     <AdminShell>
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -69,23 +71,6 @@ export function Applications() {
             {applications.length} received · {pending} awaiting review
           </p>
         </div>
-        <label className="flex items-center gap-2 text-sm">
-          <span className="text-muted-foreground">Status</span>
-          <select
-            value={status}
-            onChange={(event) => setStatus(event.target.value)}
-            className="h-10 min-w-40 rounded-md border bg-background px-3 text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <option value="active">Active queue</option>
-            <option value="all">All applications and history</option>
-            <option value="pending_review">Pending review</option>
-            <option value="under_verification">Under verification</option>
-            <option value="changes_requested">Changes requested</option>
-            <option value="ready_to_publish">Approved</option>
-            <option value="converted">Draft created</option>
-            <option value="rejected">Rejected</option>
-          </select>
-        </label>
       </header>
       <input
         aria-label="Search applications"
@@ -96,6 +81,37 @@ export function Applications() {
       />
       <div className="my-3">
         <AdminRecordFilters
+          fields={
+            <>
+              <label className="grid gap-1 text-sm">
+                Application status
+                <select
+                  aria-label="Application status"
+                  defaultValue={status}
+                  name="status"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                >
+                  <option value="active">Active queue</option>
+                  <option value="all">All applications and history</option>
+                  <option value="pending_review">Pending review</option>
+                  <option value="under_verification">Under verification</option>
+                  <option value="changes_requested">Changes requested</option>
+                  <option value="ready_to_publish">Approved</option>
+                  <option value="converted">Draft created</option>
+                  <option value="rejected">Rejected</option>
+                </select>
+              </label>
+            </>
+          }
+          onApply={(form) => {
+            setStatus(String(form.get("status") ?? "active"));
+          }}
+          active={[
+            status !== "active"
+              ? { label: "Application status · " + status, clear: () => setStatus("active") }
+              : null,
+          ].filter((item) => item !== null)}
+
           filters={dates}
           label="Submitted"
           onReset={() => {
@@ -130,44 +146,73 @@ export function Applications() {
       ) : (
         <div className="mt-6 overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Reference</th>
-                  <th className="px-4 py-3 font-medium">Property</th>
-                  <th className="px-4 py-3 font-medium">Seller</th>
-                  <th className="px-4 py-3 font-medium">Location</th>
-                  <th className="px-4 py-3 font-medium">Received</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
+            <RecordTable
+              labels={["Reference", "Property", "Owner", "Location", "Received", "Status"]}
+            >
+              <thead
+                role="rowgroup"
+                className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground"
+              >
+                <tr role="row">
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Reference
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Property
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Seller
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Location
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Received
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Status
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody role="rowgroup" className="divide-y">
                 {page.items.map((item) => (
-                  <tr key={item.id} className="transition-colors hover:bg-secondary/30">
-                    <td className="whitespace-nowrap px-4 py-4">
-                      <Link
-                        to="/admin/applications/$applicationId"
-                        params={{ applicationId: item.id }}
-                        className="font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {item.ref_code || item.id.slice(0, 8).toUpperCase()}
-                      </Link>
+                  <tr role="row" key={item.id} className="transition-colors hover:bg-secondary/30">
+                    <td role="cell" className="whitespace-nowrap px-4 py-4">
+                      <div className="min-w-0">
+                        <Link
+                          to="/admin/applications/$applicationId"
+                          params={{ applicationId: item.id }}
+                          className="font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {item.ref_code || item.id.slice(0, 8).toUpperCase()}
+                        </Link>
+                      </div>
                     </td>
-                    <td className="px-4 py-4 font-medium text-foreground">{item.title}</td>
-                    <td className="px-4 py-4">{item.owner_name}</td>
-                    <td className="px-4 py-4 text-muted-foreground">
-                      {[item.locality, item.city].filter(Boolean).join(", ") || "—"}
+                    <td role="cell" className="px-4 py-4 font-medium text-foreground">
+                      <div className="min-w-0">{item.title}</div>
                     </td>
-                    <td className="whitespace-nowrap px-4 py-4 text-muted-foreground">
-                      {new Date(item.created_at).toLocaleDateString()}
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">{item.owner_name}</div>
                     </td>
-                    <td className="px-4 py-4">
-                      <StatusBadge status={item.status} />
+                    <td role="cell" className="px-4 py-4 text-muted-foreground">
+                      <div className="min-w-0">
+                        {[item.locality, item.city].filter(Boolean).join(", ") || "—"}
+                      </div>
+                    </td>
+                    <td role="cell" className="whitespace-nowrap px-4 py-4 text-muted-foreground">
+                      <div className="min-w-0">
+                        {new Date(item.created_at).toLocaleDateString()}
+                      </div>
+                    </td>
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">
+                        <StatusBadge status={item.status} />
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </RecordTable>
           </div>
         </div>
       )}

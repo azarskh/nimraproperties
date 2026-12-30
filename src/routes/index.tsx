@@ -13,6 +13,13 @@ import { Button } from "@/components/ui/button";
 import { listPublicProperties, type PropertyFilters } from "@/lib/public.functions";
 import { CONTACT, telHref, waHref } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import {
+  Carousel,
+  CarouselContent,
+  CarouselItem,
+  CarouselNext,
+  CarouselPrevious,
+} from "@/components/ui/carousel";
 
 export const Route = createFileRoute("/")({
   head: () => ({
@@ -80,8 +87,8 @@ function Index() {
             className="absolute inset-0 h-full w-full object-cover"
           />
           <div className="absolute inset-0 bg-gradient-to-r from-primary-deep/85 via-primary-deep/50 to-transparent" />
-          <div className="relative px-5 pb-6 pt-10 md:px-14 md:pb-12 md:pt-16">
-            <h1 className="max-w-xl text-4xl font-semibold leading-tight text-primary-foreground md:text-6xl">
+          <div className="relative px-5 pb-8 pt-12 md:px-14 md:pb-12 md:pt-20">
+            <h1 className="max-w-[15ch] text-[clamp(2.45rem,6vw,5.5rem)] font-semibold leading-[1.04] tracking-[-0.045em] text-primary-foreground">
               Find a property that <span className="text-gold">feels right.</span>
             </h1>
             <p className="mt-4 max-w-lg text-base text-primary-foreground/90 md:text-lg">
@@ -115,9 +122,11 @@ function Index() {
         </div>
       </section>
 
-      <section className="mx-auto mt-10 max-w-7xl px-4">
+      <section className="mx-auto mt-12 max-w-7xl px-4 md:mt-16">
         <div className="flex items-end justify-between">
-          <h2 className="text-2xl font-semibold text-primary md:text-3xl">Properties in Pune</h2>
+          <h2 className="text-3xl font-semibold tracking-tight text-primary md:text-4xl">
+            Properties in Pune
+          </h2>
           <Link
             to="/properties"
             className="flex items-center gap-1 text-sm font-medium text-primary"
@@ -131,6 +140,7 @@ function Index() {
             <button
               key={t.label}
               onClick={() => setTab(i)}
+              aria-pressed={i === tab}
               className={cn(
                 "shrink-0 rounded-full border px-5 py-1.5 text-sm",
                 i === tab
@@ -142,12 +152,51 @@ function Index() {
             </button>
           ))}
         </div>
-        <div className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4">
-          {isLoading && Array.from({ length: 4 }).map((_, i) => <PropertyCardSkeleton key={i} />)}
-          {data?.items.map((p) => (
-            <PropertyCard key={p.id} p={p} />
-          ))}
-        </div>
+        {isLoading && (
+          <div
+            aria-label="Loading properties"
+            className="mt-5 grid gap-5 sm:grid-cols-2 lg:grid-cols-4"
+          >
+            {Array.from({ length: 4 }).map((_, i) => (
+              <PropertyCardSkeleton key={i} />
+            ))}
+          </div>
+        )}
+        {!!data?.items.length && (
+          <Carousel
+            key={tab}
+            aria-label="Featured properties"
+            opts={{
+              align: "start",
+              containScroll: "trimSnaps",
+              breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } },
+            }}
+            className={cn("mt-5", data.items.length > 1 && "pb-13")}
+          >
+            <CarouselContent>
+              {data.items.map((p) => (
+                <CarouselItem
+                  key={p.id}
+                  className={cn(
+                    data.items.length === 1
+                      ? "basis-full sm:basis-2/3 lg:basis-1/2"
+                      : "basis-[90%] sm:basis-1/2",
+                    data.items.length >= 3 && "lg:basis-1/3",
+                    data.items.length >= 4 && "xl:basis-1/4",
+                  )}
+                >
+                  <PropertyCard p={p} />
+                </CarouselItem>
+              ))}
+            </CarouselContent>
+            {data.items.length > 1 && (
+              <>
+                <CarouselPrevious className="bottom-0 left-auto right-12 top-auto size-10 translate-y-0" />
+                <CarouselNext className="bottom-0 right-0 top-auto size-10 translate-y-0" />
+              </>
+            )}
+          </Carousel>
+        )}
         {!isLoading && !data?.items.length && (
           <EmptyState
             title="New listings coming soon"

@@ -1,3 +1,5 @@
+import { useRecordPreference } from "@/lib/admin-record-filters";
+import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
@@ -26,12 +28,12 @@ function AdminProperties() {
   const dates = useAdminRecordFilters("properties");
   const [properties, setProperties] = useState<Tables<"properties">[]>([]);
   const [loading, setLoading] = useState(true);
-  const [query, setQuery] = useState(""),
-    [status, setStatus] = useState("all");
-  const [purpose, setPurpose] = useState("");
-  const [propertyType, setType] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
-  const [availability, setAvailability] = useState("");
+  const [query, setQuery] = useRecordPreference("properties:query", ""),
+    [status, setStatus] = useRecordPreference("properties:status", "all");
+  const [purpose, setPurpose] = useRecordPreference("properties:purpose", "");
+  const [propertyType, setType] = useRecordPreference("properties:propertyType", "");
+  const [maxPrice, setMaxPrice] = useRecordPreference("properties:maxPrice", "");
+  const [availability, setAvailability] = useRecordPreference("properties:availability", "");
   const visible = properties
     .filter(
       (p) =>
@@ -58,7 +60,7 @@ function AdminProperties() {
     })();
   }, []);
 
-  const page = useRecordPage(visible);
+  const page = useRecordPage(visible, 30, "properties");
   return (
     <AdminShell>
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -93,77 +95,123 @@ function AdminProperties() {
           value={query}
           onChange={(e) => setQuery(e.target.value)}
         />
-        <select
-          aria-label="Property status"
-          value={status}
-          onChange={(e) => setStatus(e.target.value)}
-          className="h-10 rounded-md border bg-background px-3 pr-10"
-        >
-          {["all", "draft", "published", "sold", "rented", "archived"].map((s) => (
-            <option key={s} value={s}>
-              {s === "all" ? "All statuses" : s}
-            </option>
-          ))}
-        </select>
+
         <span className="text-sm text-muted-foreground">{visible.length} records</span>
       </div>
-      <details className="my-3">
-        <summary className="cursor-pointer font-medium">Property filters</summary>
-        <div className="mt-2 flex flex-wrap gap-2">
-          <select
-            aria-label="Listing purpose"
-            className="h-10 rounded border bg-background px-2 pr-8"
-            value={purpose}
-            onChange={(event) => setPurpose(event.target.value)}
-          >
-            <option value="">All purposes</option>
-            <option value="sell">Sale</option>
-            <option value="rent">Rent</option>
-            <option value="lease">Lease</option>
-          </select>
-          <select
-            aria-label="Property type"
-            className="h-10 rounded border bg-background px-2 pr-8"
-            value={propertyType}
-            onChange={(event) => setType(event.target.value)}
-          >
-            <option value="">All types</option>
-            {Array.from(new Set(properties.map((row) => row.property_type)))
-              .sort()
-              .map((type) => (
-                <option key={type}>{type}</option>
-              ))}
-          </select>
-          <select
-            aria-label="Possession or availability"
-            className="h-10 rounded border bg-background px-2 pr-8"
-            value={availability}
-            onChange={(event) => setAvailability(event.target.value)}
-          >
-            <option value="">All possession statuses</option>
-            {Array.from(
-              new Set(
-                properties.flatMap((row) => (row.possession_status ? [row.possession_status] : [])),
-              ),
-            )
-              .sort()
-              .map((value) => (
-                <option key={value}>{value}</option>
-              ))}
-          </select>
-          <input
-            type="number"
-            min="0"
-            aria-label="Maximum price in rupees"
-            placeholder="Max price (₹)"
-            className="h-10 rounded border bg-background px-2"
-            value={maxPrice}
-            onChange={(event) => setMaxPrice(event.target.value)}
-          />
-        </div>
-      </details>
+
       <div className="my-3">
         <AdminRecordFilters
+          fields={
+            <>
+              <label className="grid gap-1 text-sm">
+                Property status
+                <select
+                  aria-label="Property status"
+                  defaultValue={status}
+                  name="status"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                >
+                  {["all", "draft", "published", "sold", "rented", "archived"].map((s) => (
+                    <option key={s} value={s}>
+                      {s === "all" ? "All statuses" : s}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Listing purpose
+                <select
+                  aria-label="Listing purpose"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={purpose}
+                  name="purpose"
+                >
+                  <option value="">All purposes</option>
+                  <option value="sell">Sale</option>
+                  <option value="rent">Rent</option>
+                  <option value="lease">Lease</option>
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Property type
+                <select
+                  aria-label="Property type"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={propertyType}
+                  name="propertyType"
+                >
+                  <option value="">All types</option>
+                  {Array.from(new Set(properties.map((row) => row.property_type)))
+                    .sort()
+                    .map((type) => (
+                      <option key={type}>{type}</option>
+                    ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Possession or availability
+                <select
+                  aria-label="Possession or availability"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={availability}
+                  name="availability"
+                >
+                  <option value="">All possession statuses</option>
+                  {Array.from(
+                    new Set(
+                      properties.flatMap((row) =>
+                        row.possession_status ? [row.possession_status] : [],
+                      ),
+                    ),
+                  )
+                    .sort()
+                    .map((value) => (
+                      <option key={value}>{value}</option>
+                    ))}
+                </select>
+              </label>
+              <label className="grid gap-1 text-sm">
+                Maximum price in rupees
+                <input
+                  type="number"
+                  min="0"
+                  aria-label="Maximum price in rupees"
+                  placeholder="Max price (₹)"
+                  className="min-h-11 w-full rounded-md border bg-background px-3 text-sm"
+                  defaultValue={maxPrice}
+                  name="maxPrice"
+                />
+              </label>
+            </>
+          }
+          onApply={(form) => {
+            setStatus(String(form.get("status") ?? "all"));
+            setPurpose(String(form.get("purpose") ?? ""));
+            setType(String(form.get("propertyType") ?? ""));
+            setAvailability(String(form.get("availability") ?? ""));
+            setMaxPrice(String(form.get("maxPrice") ?? ""));
+          }}
+          active={[
+            status !== "all"
+              ? { label: "Property status · " + status, clear: () => setStatus("all") }
+              : null,
+            purpose !== ""
+              ? { label: "Listing purpose · " + purpose, clear: () => setPurpose("") }
+              : null,
+            propertyType !== ""
+              ? { label: "Property type · " + propertyType, clear: () => setType("") }
+              : null,
+            availability !== ""
+              ? {
+                  label: "Possession or availability · " + availability,
+                  clear: () => setAvailability(""),
+                }
+              : null,
+            maxPrice !== ""
+              ? { label: "Maximum price in rupees · " + maxPrice, clear: () => setMaxPrice("") }
+              : null,
+          ].filter((item) => item !== null)}
+
           filters={dates}
           label="Listed"
           onReset={() => {
@@ -185,54 +233,104 @@ function AdminProperties() {
       ) : (
         <div className="mt-6 overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            <table className="w-full min-w-[760px] text-left text-sm">
-              <thead className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground">
-                <tr>
-                  <th className="px-4 py-3 font-medium">Reference</th>
-                  <th className="px-4 py-3 font-medium">Property</th>
-                  <th className="px-4 py-3 font-medium">Location</th>
-                  <th className="px-4 py-3 font-medium">Purpose</th>
-                  <th className="px-4 py-3 font-medium">Price</th>
-                  <th className="px-4 py-3 font-medium">Source</th>
-                  <th className="px-4 py-3 font-medium">Status</th>
-                  <th className="px-4 py-3 font-medium">Updated (IST)</th>
+            <RecordTable
+              labels={[
+                "Reference",
+                "Property",
+                "Location",
+                "Purpose",
+                "Price",
+                "Source",
+                "Status",
+                "Updated (IST)",
+              ]}
+            >
+              <thead
+                role="rowgroup"
+                className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground"
+              >
+                <tr role="row">
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Reference
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Property
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Location
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Purpose
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Price
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Source
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Status
+                  </th>
+                  <th role="columnheader" className="px-4 py-3 font-medium">
+                    Updated (IST)
+                  </th>
                 </tr>
               </thead>
-              <tbody className="divide-y">
+              <tbody role="rowgroup" className="divide-y">
                 {page.items.map((property) => (
-                  <tr key={property.id} className="transition-colors hover:bg-secondary/30">
-                    <td className="whitespace-nowrap px-4 py-4">
-                      <Link
-                        to="/admin/properties/$propertyId"
-                        params={{ propertyId: property.id }}
-                        className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                      >
-                        {property.ref_code || property.id.slice(0, 8).toUpperCase()}
-                      </Link>
+                  <tr
+                    role="row"
+                    key={property.id}
+                    className="transition-colors hover:bg-secondary/30"
+                  >
+                    <td role="cell" className="whitespace-nowrap px-4 py-4">
+                      <div className="min-w-0">
+                        <Link
+                          to="/admin/properties/$propertyId"
+                          params={{ propertyId: property.id }}
+                          className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          {property.ref_code || property.id.slice(0, 8).toUpperCase()}
+                        </Link>
+                      </div>
                     </td>
-                    <td className="px-4 py-4 font-medium">{property.title}</td>
-                    <td className="px-4 py-4 text-muted-foreground">
-                      {[property.locality, property.city].filter(Boolean).join(", ")}
+                    <td role="cell" className="px-4 py-4 font-medium">
+                      <div className="min-w-0">{property.title}</div>
                     </td>
-                    <td className="px-4 py-4 capitalize">{property.purpose}</td>
-                    <td className="whitespace-nowrap px-4 py-4">
-                      ₹{Number(property.price).toLocaleString("en-IN")}
+                    <td role="cell" className="px-4 py-4 text-muted-foreground">
+                      <div className="min-w-0">
+                        {[property.locality, property.city].filter(Boolean).join(", ")}
+                      </div>
                     </td>
-                    <td className="px-4 py-4 text-muted-foreground">
-                      {property.source_type === "manual_entry" ? "Nimra managed" : "Seller"}
+                    <td role="cell" className="px-4 py-4 capitalize">
+                      <div className="min-w-0">{property.purpose}</div>
                     </td>
-                    <td className="px-4 py-4">
-                      <StatusBadge status={property.deleted_at ? "archived" : property.status} />
+                    <td role="cell" className="whitespace-nowrap px-4 py-4">
+                      <div className="min-w-0">
+                        ₹{Number(property.price).toLocaleString("en-IN")}
+                      </div>
                     </td>
-                    <td className="px-4 py-4">
-                      {new Date(property.updated_at).toLocaleString("en-IN", {
-                        timeZone: "Asia/Kolkata",
-                      })}
+                    <td role="cell" className="px-4 py-4 text-muted-foreground">
+                      <div className="min-w-0">
+                        {property.source_type === "manual_entry" ? "Nimra managed" : "Seller"}
+                      </div>
+                    </td>
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">
+                        <StatusBadge status={property.deleted_at ? "archived" : property.status} />
+                      </div>
+                    </td>
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0">
+                        {new Date(property.updated_at).toLocaleString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                        })}
+                      </div>
                     </td>
                   </tr>
                 ))}
               </tbody>
-            </table>
+            </RecordTable>
           </div>
         </div>
       )}

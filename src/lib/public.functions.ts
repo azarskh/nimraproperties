@@ -57,12 +57,18 @@ export type PublicProperty = {
   photos: string[];
   photo_metadata: Json;
   photo_urls: string[];
+  visit_quote?: z.infer<typeof visitQuoteSchema> | undefined;
   video_url: string | null;
   featured: boolean;
   interest_count: number;
   published_at: string | null;
   created_at: string;
 };
+
+const visitQuoteSchema = z.object({
+  status: z.enum(["unverified", "custom_quote", "priced"]),
+  fee_paise: z.number().int().nonnegative().nullable(),
+});
 
 async function withSignedPhotos(
   sb: ReturnType<typeof publicClient>,
@@ -173,7 +179,17 @@ export const listPublicProperties = createServerFn({ method: "POST" })
       console.error(error);
       return { items: [] as PublicProperty[], total: 0, error: "Could not load properties" };
     }
-    const items = await withSignedPhotos(sb, (data ?? []) as Record<string, unknown>[], true);
+    const rows = (data ?? []) as Record<string, unknown>[];
+    const [items, quotes] = await Promise.all([
+      withSignedPhotos(sb, rows, true),
+      rows.length
+        ? sb.rpc("property_visit_quotes", { properties: rows.map((row) => String(row["id"])) })
+        : null,
+    ]);
+    const parsedQuotes = z.record(z.string(), visitQuoteSchema).safeParse(quotes?.data);
+    if (parsedQuotes.success) {
+      for (const property of items) property.visit_quote = parsedQuotes.data[property.id];
+    }
     return { items, total: count ?? 0, error: null as string | null };
   });
 
@@ -211,12 +227,7 @@ export const getPublicProperty = createServerFn({ method: "GET" })
       .limit(4);
     const similar = await withSignedPhotos(sb, (sim ?? []) as Record<string, unknown>[], true);
     const { data: rawQuote } = await sb.rpc("property_visit_quote", { property: property.id });
-    const quote = z
-      .object({
-        status: z.enum(["unverified", "custom_quote", "priced"]),
-        fee_paise: z.number().int().nonnegative().nullable(),
-      })
-      .safeParse(rawQuote);
+    const quote = visitQuoteSchema.safeParse(rawQuote);
     let walkthrough: string | null = null;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");

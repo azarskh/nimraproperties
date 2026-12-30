@@ -4,11 +4,12 @@ export function defaultVisitFee(distanceKm: number | null) {
     return { kind: "unverified" } as const;
   }
   const tier = [
-    { through: 10, paise: 0 },
-    { through: 15, paise: 15_000 },
+    { through: 5, paise: 0 },
+    { through: 10, paise: 15_000 },
+    { through: 15, paise: 20_000 },
     { through: 20, paise: 25_000 },
-    { through: 25, paise: 35_000 },
-    { through: 30, paise: 45_000 },
+    { through: 25, paise: 30_000 },
+    { through: 30, paise: 35_000 },
   ].find(({ through }) => distanceKm <= through);
   return tier ? ({ kind: "priced", paise: tier.paise } as const) : ({ kind: "quote" } as const);
 }

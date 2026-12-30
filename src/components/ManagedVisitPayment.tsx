@@ -232,6 +232,11 @@ export function ManagedVisitPayment({
         </p>
       )}
       {payment.submitted_reference && <p>Submitted reference: {payment.submitted_reference}</p>}
+      {!admin && payment.state === "pending_verification" && (
+        <p role="status" className="text-sm text-muted-foreground">
+          Payment submitted. Nimra will check the receipt and update your booking here.
+        </p>
+      )}
       {payment.submitted_at && (
         <p>Submitted: {timing.format(new Date(payment.submitted_at))} IST</p>
       )}

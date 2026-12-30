@@ -7,6 +7,7 @@ export function AppointmentDateFilter({
   onValue,
   onFrom,
   onTo,
+  attention = false,
 }: {
   value: string;
   from: string;
@@ -14,6 +15,7 @@ export function AppointmentDateFilter({
   onValue: (value: string) => void;
   onFrom: (value: string) => void;
   onTo: (value: string) => void;
+  attention?: boolean;
 }) {
   return (
     <div className="flex flex-wrap gap-2">
@@ -23,6 +25,7 @@ export function AppointmentDateFilter({
         value={value}
         onChange={(event) => onValue(event.target.value)}
       >
+        {attention && <option value="attention">Action required</option>}
         <option value="today">Today (IST)</option>
         <option value="tomorrow">Tomorrow</option>
         <option value="upcoming">Upcoming</option>
