@@ -10,23 +10,50 @@ function startNimraSync() {
     ScriptApp.newTrigger('syncNimra').timeBased().everyMinutes(15).create();
 }
 function syncNimra() {
+  syncNimraTo_('https://nimraproperties.vercel.app/api/workbooks', productionWorkbookIds_(), 'production');
+}
+function productionWorkbookIds_() {
+  return ['1I5DdIwMnA_PlAoCb9msJSdD-Wg1cmCKAYh88HRSxJh4','1umds6GxfM2JCCiHzDXx4glwA7J-AnQj5g1IF2-SHRGM'];
+}
+function syncNimraStaging() {
+  const settings = PropertiesService.getScriptProperties();
+  const url = settings.getProperty('NIMRA_STAGING_EXPORT_URL') || '';
+  const ids = [settings.getProperty('NIMRA_STAGING_OWNER_BOOK_ID'), settings.getProperty('NIMRA_STAGING_SEEKER_BOOK_ID')];
+  if (!/^https:\/\/[a-z0-9-]+\.vercel\.app\/api\/workbooks$/.test(url) ||
+      url === 'https://nimraproperties.vercel.app/api/workbooks' ||
+      !ids.every(id => id && !productionWorkbookIds_().includes(id)) || ids[0] === ids[1]) {
+    throw Error('Configure an isolated export URL and two separate staging workbooks');
+  }
+  syncNimraTo_(url, ids, 'staging');
+}
+function syncNimraTo_(url, ids, environment) {
   const lock = LockService.getScriptLock();
   if (!lock.tryLock(1000)) return;
   let stage='connect';
   try {
-    const response = UrlFetchApp.fetch('https://nimraproperties.vercel.app/api/workbooks', {
+    const response = UrlFetchApp.fetch(url, {
       method: 'post', followRedirects: false, muteHttpExceptions: true,
       headers: {Authorization: 'Bearer ' + ScriptApp.getIdentityToken()}
     });
     stage = 'HTTP '+response.getResponseCode();
     if (response.getResponseCode() !== 200) throw Error('Export unavailable');
     const data = JSON.parse(response.getContentText());
-    const ids = ['1I5DdIwMnA_PlAoCb9msJSdD-Wg1cmCKAYh88HRSxJh4','1umds6GxfM2JCCiHzDXx4glwA7J-AnQj5g1IF2-SHRGM'];
-    ids.forEach((id,i) => {
+    const owner = environment === 'staging'
+      ? PropertiesService.getScriptProperties().getProperty('NIMRA_STAGING_WORKBOOK_OWNER')
+      : 'azarshaikh48@gmail.com';
+    const headers = response.getHeaders();
+    const environmentHeader = Object.keys(headers).find(name => name.toLowerCase() === 'x-nimra-workbook-environment');
+    if (environment === 'staging' && (!environmentHeader || headers[environmentHeader] !== 'staging')) {
+      throw Error('Export did not identify itself as staging');
+    }
+    const books = ids.map((id,i) => {
       stage='open '+i;
       const book = SpreadsheetApp.openById(id);
       stage='permission '+i;
-      if (book.getOwner().getEmail() !== 'azarshaikh48@gmail.com' || book.getEditors().some(u=>u.getEmail() !== book.getOwner().getEmail()) || book.getViewers().some(u=>u.getEmail() !== book.getOwner().getEmail())) throw Error('Check workbook privacy');
+      if (!owner || book.getOwner().getEmail() !== owner || book.getEditors().some(u=>u.getEmail() !== owner) || book.getViewers().some(u=>u.getEmail() !== owner)) throw Error('Check workbook privacy');
+      return book;
+    });
+    books.forEach((book,i) => {
       stage='write '+i;
       Object.entries(data[i]).forEach(([name,rows]) => mirror_(book,name,rows));
       mirror_(book,'Sync',[['latest_success'],[new Date().toISOString()]]);

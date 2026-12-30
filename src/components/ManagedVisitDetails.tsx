@@ -255,6 +255,7 @@ export function ManagedVisitDetails({
         <ManagedVisitPayment
           appointment={appointment}
           admin={role === "admin"}
+          accepted={accepted}
           refresh={onChange}
         />
       )}
@@ -278,12 +279,17 @@ export function ManagedVisitDetails({
           <h4 className="font-medium">Proposal and terms</h4>
           {first.start && <p>Proposed start: {schedule.format(new Date(first.start))} IST</p>}
           <p>Agreed charge: {money.format(terms.fee_paise / 100)}</p>
+          <p className="text-sm">
+            Brokerage on a successful deal is 1% of the final purchase value or one month of agreed
+            base rent. Eligible verified visit and tour fees from the same search are credited
+            against that amount.
+          </p>
           <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded border p-3">
             {terms.text}
           </p>
           <label className="flex items-start gap-2">
             <input className="mt-1" type="checkbox" required />
-            <span>I accept this schedule, the quoted charge and the terms above.</span>
+            <span>I accept this schedule, the quoted charge and the brokerage terms above.</span>
           </label>
           <Button disabled={busy}>Accept proposal</Button>
         </form>

@@ -251,20 +251,41 @@ export function workbooks(db: Snapshot) {
   ] as const;
 }
 
+const productionWorkbookAudience =
+  "107930473458-6as4f3nj11pi9ta6v071ujia6jhch500.apps.googleusercontent.com";
+
+export function workbookExportTarget(env: NodeJS.ProcessEnv) {
+  if (env["VERCEL_ENV"] === "production") {
+    return {
+      mode: "production",
+      audience: env["NIMRA_SCRIPT_CLIENT_ID"] || productionWorkbookAudience,
+      email: "azarshaikh48@gmail.com",
+    };
+  }
+  const audience = env["NIMRA_STAGING_SCRIPT_CLIENT_ID"];
+  const email = env["NIMRA_STAGING_WORKBOOK_OWNER"];
+  const staging = env["NIMRA_STAGING_SUPABASE_PROJECT"];
+  if (
+    env["VERCEL_ENV"] !== "preview" ||
+    !audience ||
+    audience === productionWorkbookAudience ||
+    audience === env["NIMRA_SCRIPT_CLIENT_ID"] ||
+    !email ||
+    !staging ||
+    !/^[a-z0-9]{20}$/.test(staging) ||
+    staging === "lrljotblgtcwdsscvbya" ||
+    env["SUPABASE_URL"]?.replace(/\/$/, "") !== `https://${staging}.supabase.co`
+  )
+    return null;
+  return { mode: "staging", audience, email };
+}
+
 export async function workbookExport(request: Request) {
-  // Public OAuth audience for the owner-only Apps Script project.
-  const audience =
-    process.env["NIMRA_SCRIPT_CLIENT_ID"] ||
-    "107930473458-6as4f3nj11pi9ta6v071ujia6jhch500.apps.googleusercontent.com";
+  const target = workbookExportTarget(process.env);
   const token = request.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
   const deny = () => new Response(null, { status: 403, headers: { "Cache-Control": "no-store" } });
-  if (
-    request.method !== "POST" ||
-    !token ||
-    !audience ||
-    process.env["VERCEL_ENV"] !== "production"
-  )
-    return deny();
+  if (request.method !== "POST" || !token || !target) return deny();
+  const { audience, email, mode } = target;
   try {
     const { payload } = await jwtVerify(token, keys, {
       issuer: ["accounts.google.com", "https://accounts.google.com"],
@@ -273,7 +294,7 @@ export async function workbookExport(request: Request) {
       requiredClaims: ["exp", "sub", "iat"],
     });
     if (
-      payload["email"] !== "azarshaikh48@gmail.com" ||
+      payload["email"] !== email ||
       payload["email_verified"] !== true ||
       payload.aud !== audience
     )
@@ -288,7 +309,7 @@ export async function workbookExport(request: Request) {
       ),
     );
     return Response.json(workbooks(Object.fromEntries(pairs) as Snapshot), {
-      headers: { "Cache-Control": "private, no-store" },
+      headers: { "Cache-Control": "private, no-store", "X-Nimra-Workbook-Environment": mode },
     });
   } catch {
     return new Response(null, { status: 503 });

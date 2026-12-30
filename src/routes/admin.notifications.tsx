@@ -1,5 +1,9 @@
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { appointmentDayAfter } from "@/lib/appointment-dates";
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { useAdminRecordFilters } from "@/lib/admin-record-filters";
 import { createFileRoute } from "@tanstack/react-router";
-import { useCallback, useEffect, useState } from "react";
+import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import {
   markNotificationRead,
@@ -12,39 +16,58 @@ import { Button } from "@/components/ui/button";
 export const Route = createFileRoute("/admin/notifications")({ component: Notifications });
 
 function Notifications() {
+  const dates = useAdminRecordFilters("notifications");
   const [items, setItems] = useState<Notification[]>([]);
   const [filter, setFilter] = useState("all");
+  const [read, setRead] = useState("");
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
-  const load = useCallback(async () => {
-    setLoading(true);
-    const { data, error } = await supabase
-      .from("admin_notifications")
-      .select("*")
-      .order("created_at", { ascending: false })
-      .limit(100);
-    setLoading(false);
-    setFailed(!!error);
-    if (!error) setItems(data ?? []);
-  }, []);
+  const { from, to, oldest } = dates.value;
+  const [selection, setSelection] = useState({ filters: "", page: 1 });
+  const [count, setCount] = useState(0);
+  const [revision, refresh] = useState(0);
+  const key = JSON.stringify([from, to, oldest, filter, read]);
+  const page = selection.filters === key ? selection.page : 1;
+  const size = 30;
+  const pages = Math.max(1, Math.ceil(count / size));
   useEffect(() => {
-    void load();
-  }, [load]);
-  const visible = items.filter(
-    (item) =>
-      filter === "all" ||
-      (filter === "unread" && !item.read_at) ||
-      (filter === "properties" && ["application", "property"].includes(item.entity_type)) ||
-      (filter === "appointments" && ["visit", "shoot"].includes(item.entity_type)) ||
-      (filter === "leads" && item.entity_type === "enquiry"),
-  );
+    let current = true;
+    setLoading(true);
+    let query = supabase.from("admin_notifications").select("*", { count: "exact" });
+    if (from) query = query.gte("created_at", from + "T00:00:00+05:30");
+    if (to) query = query.lt("created_at", appointmentDayAfter(to, 1) + "T00:00:00+05:30");
+    if (filter === "unread" || read === "unread") query = query.is("read_at", null);
+    if (read === "read") query = query.not("read_at", "is", null);
+    if (filter === "properties") query = query.in("entity_type", ["application", "property"]);
+    if (filter === "appointments") query = query.in("entity_type", ["visit", "shoot"]);
+    if (filter === "leads") query = query.eq("entity_type", "enquiry");
+    void query
+      .order("created_at", { ascending: oldest })
+      .order("id", { ascending: oldest })
+      .range((page - 1) * size, page * size - 1)
+      .then(({ data, error, count }) => {
+        if (!current) return;
+        const last = Math.max(1, Math.ceil((count ?? 0) / size));
+        if (!error && page > last) {
+          setSelection({ filters: key, page: last });
+          return;
+        }
+        setLoading(false);
+        setFailed(!!error);
+        setCount(count ?? 0);
+        setItems(data ?? []);
+      });
+    return () => {
+      current = false;
+    };
+  }, [filter, from, key, oldest, page, read, revision, to]);
   async function markAll() {
     const { error } = await supabase
       .from("admin_notifications")
       .update({ read_at: new Date().toISOString() })
       .is("read_at", null);
     if (error) setFailed(true);
-    else void load();
+    else refresh((value) => value + 1);
   }
   return (
     <AdminShell>
@@ -67,11 +90,39 @@ function Notifications() {
             variant={filter === value ? "default" : "outline"}
             aria-pressed={filter === value}
             className="capitalize"
-            onClick={() => setFilter(value)}
+            onClick={() => {
+              setFilter(value);
+              if (value === "unread") setRead("");
+            }}
           >
             {value}
           </Button>
         ))}
+      </div>
+      <label className="mt-3 block text-sm">
+        Read state
+        <select
+          className="ml-2 h-9 rounded border bg-background px-3 pr-8"
+          value={read}
+          onChange={(event) => {
+            setRead(event.target.value);
+            if (filter === "unread") setFilter("all");
+          }}
+        >
+          <option value="">All</option>
+          <option value="unread">Unread</option>
+          <option value="read">Read</option>
+        </select>
+      </label>
+      <div className="my-3">
+        <AdminRecordFilters
+          filters={dates}
+          label="Received"
+          onReset={() => {
+            setFilter("all");
+            setRead("");
+          }}
+        />
       </div>
       {failed && (
         <p role="alert" className="mt-5 text-destructive">
@@ -80,13 +131,13 @@ function Notifications() {
       )}
       {loading ? (
         <p className="mt-6">Loading notifications…</p>
-      ) : !visible.length ? (
+      ) : !items.length ? (
         <p className="mt-6 rounded-xl border bg-card p-8 text-muted-foreground">
           No notifications match this filter.
         </p>
       ) : (
         <ul className="mt-6 overflow-hidden rounded-xl border bg-card">
-          {visible.map((item) => (
+          {items.map((item) => (
             <li key={item.id} className={`border-b p-4 ${item.read_at ? "" : "bg-amber-50/60"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <a
@@ -112,7 +163,7 @@ function Notifications() {
                     .from("admin_notifications")
                     .update({ read_at: item.read_at ? null : new Date().toISOString() })
                     .eq("id", item.id);
-                  if (!error) void load();
+                  if (!error) refresh((value) => value + 1);
                   else setFailed(true);
                 }}
               >
@@ -121,6 +172,16 @@ function Notifications() {
             </li>
           ))}
         </ul>
+      )}
+      {!loading && !failed && (
+        <>
+          <p className="my-2 text-sm">{count} matching notifications</p>
+          <RecordPagination
+            page={page}
+            pages={pages}
+            select={(next) => setSelection({ filters: key, page: next })}
+          />
+        </>
       )}
     </AdminShell>
   );

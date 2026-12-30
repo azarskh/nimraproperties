@@ -10,6 +10,8 @@ import { StatusBadge } from "@/components/ui/status-badge";
 const outcomeSchema = z.object({
   travel_started_at: z.string().nullable(),
   outcome: z.string().nullable(),
+  can_rebook: z.boolean().optional(),
+  complimentary_rebooking_used: z.boolean().optional(),
   refunds: z.array(
     z.object({
       acceptance: z.string(),
@@ -101,36 +103,38 @@ export function ManagedVisitOutcome({
           Record travel commencement
         </Button>
       )}
-      {data.outcome && <p>{label[data.outcome] ?? data.outcome}</p>}
-      {!admin &&
-        status === "cancelled" &&
-        data.outcome &&
-        ["refund_or_reschedule", "complimentary_reschedule"].includes(data.outcome) &&
-        !data.refunds.some((refund) => refund.status === "completed") && (
-          <details>
-            <summary className="cursor-pointer font-medium">Request rebooking</summary>
-            <p className="my-2 text-sm">
-              Your original appointment remains cancelled. Any pending refund will be applied to the
-              replacement appointment if you choose to rebook.
-            </p>
-            <Button
-              type="button"
-              disabled={busy}
-              onClick={() =>
-                void act(
-                  () =>
-                    supabase.rpc("request_managed_visit_rebooking", {
-                      appointment,
-                      appointment_version: version,
-                    }),
-                  "Rebooking requested",
-                )
-              }
-            >
-              Choose rebooking
-            </Button>
-          </details>
-        )}
+      {data.outcome && (
+        <p>
+          {data.outcome === "complimentary_reschedule" && data.complimentary_rebooking_used
+            ? "The complimentary reschedule for this booking has already been used."
+            : (label[data.outcome] ?? data.outcome)}
+        </p>
+      )}
+      {!admin && status === "cancelled" && data.can_rebook && (
+        <details>
+          <summary className="cursor-pointer font-medium">Request rebooking</summary>
+          <p className="my-2 text-sm">
+            Your original appointment remains cancelled. Any pending refund will be applied to the
+            replacement appointment if you choose to rebook.
+          </p>
+          <Button
+            type="button"
+            disabled={busy}
+            onClick={() =>
+              void act(
+                () =>
+                  supabase.rpc("request_managed_visit_rebooking", {
+                    appointment,
+                    appointment_version: version,
+                  }),
+                "Rebooking requested",
+              )
+            }
+          >
+            Choose rebooking
+          </Button>
+        </details>
+      )}
       {data.refunds.map((refund) => (
         <div key={refund.acceptance} className="space-y-2 rounded border p-3">
           <p>

@@ -79,6 +79,8 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [view, setView] = useState<"day" | "week" | "month">("week");
+  const [activity, setActivity] = useState("all");
+  const [activityStatus, setActivityStatus] = useState("all");
   const [anchor, setAnchor] = useState(todayIst);
   useEffect(() => {
     let active = true;
@@ -119,7 +121,12 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
   const days = Array.from({ length: view === "month" ? 42 : view === "week" ? 7 : 1 }, (_, index) =>
     addDays(first, index),
   );
-  const events = items.filter((item) => item.kind !== "blocked" || item.status === "scheduled");
+  const events = items.filter(
+    (item) =>
+      (item.kind !== "blocked" || item.status === "scheduled") &&
+      (activity === "all" || item.kind === activity) &&
+      (activityStatus === "all" || item.status === activityStatus),
+  );
   const pending = events.filter(
     (item) =>
       (item.kind === kind || (kind === "shoot" && item.kind === "assistance")) &&
@@ -184,6 +191,32 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
         <span className="rounded bg-emerald-100 px-2 py-1">Confirmed</span>
         <span className="rounded bg-amber-100 px-2 py-1">Tentative</span>
         <span className="rounded bg-slate-200 px-2 py-1">Admin unavailable</span>
+      </div>
+      <div className="flex flex-wrap gap-2">
+        <select
+          aria-label="Calendar activity"
+          value={activity}
+          onChange={(event) => setActivity(event.target.value)}
+          className="h-9 rounded border bg-background px-3 pr-8"
+        >
+          <option value="all">All activity</option>
+          <option value="visit">Visits and tours</option>
+          <option value="shoot">Photoshoots</option>
+          <option value="blocked">Admin unavailable</option>
+        </select>
+        <select
+          aria-label="Calendar status"
+          value={activityStatus}
+          onChange={(event) => setActivityStatus(event.target.value)}
+          className="h-9 rounded border bg-background px-3 pr-8"
+        >
+          <option value="all">All statuses</option>
+          <option value="scheduled">Confirmed</option>
+          <option value="proposed">Proposed</option>
+          <option value="awaiting_confirmation">Awaiting confirmation</option>
+          <option value="payment_hold">Payment hold</option>
+          <option value="reschedule_requested">Reschedule requested</option>
+        </select>
       </div>
       {loading ? (
         <p>Loading appointments…</p>

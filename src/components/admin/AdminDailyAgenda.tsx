@@ -1,3 +1,4 @@
+import { appointmentDay, appointmentDayAfter } from "@/lib/appointment-dates";
 import { Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -31,27 +32,18 @@ const metrics = z.object({
   followups: z.number(),
 });
 const ist = "Asia/Kolkata";
-function day(value: Date) {
-  return value.toLocaleDateString("sv-SE", { timeZone: ist });
-}
-function shift(date: string, days: number) {
-  const value = new Date(date + "T12:00:00Z");
-  value.setUTCDate(value.getUTCDate() + days);
-  return value.toISOString().slice(0, 10);
-}
-
 export function AdminDailyAgenda() {
   const [rows, setRows] = useState<z.infer<typeof appointments> | null>(null);
   const [counts, setCounts] = useState<z.infer<typeof metrics> | null>(null);
   const [failed, setFailed] = useState(false);
   const [window, setWindow] = useState("today");
   const [custom, setCustom] = useState("");
-  const [today, setToday] = useState(() => day(new Date()));
+  const [today, setToday] = useState(() => appointmentDay(new Date()));
 
   useEffect(() => {
     let current = true;
     const refresh = () => {
-      setToday(day(new Date()));
+      setToday(appointmentDay(new Date()));
       void Promise.all([
         supabase.rpc("admin_appointment_register"),
         supabase.rpc("admin_daily_operation_counts"),
@@ -72,14 +64,15 @@ export function AdminDailyAgenda() {
     };
   }, []);
 
-  const date = window === "tomorrow" ? shift(today, 1) : window === "custom" ? custom : today;
+  const date =
+    window === "tomorrow" ? appointmentDayAfter(today, 1) : window === "custom" ? custom : today;
   const weekday = (new Date(today + "T12:00:00Z").getUTCDay() + 6) % 7;
-  const monday = shift(today, -weekday);
-  const sunday = shift(monday, 6);
+  const monday = appointmentDayAfter(today, -weekday);
+  const sunday = appointmentDayAfter(monday, 6);
   const scheduled = (rows ?? [])
     .filter((row) => {
       if (!row.start || row.status !== "scheduled") return false;
-      const start = day(new Date(row.start));
+      const start = appointmentDay(new Date(row.start));
       if (window === "week") return start >= monday && start <= sunday;
       if (window === "upcoming") return Date.parse(row.start) >= Date.now();
       return start === date;

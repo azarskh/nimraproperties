@@ -1,3 +1,6 @@
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Users } from "lucide-react";
@@ -23,8 +26,11 @@ type Seller = {
   created_at: string;
 };
 function Sellers() {
+  const dates = useAdminRecordFilters("owners");
   const [sellers, setSellers] = useState<Seller[]>([]);
-  const [filter, setFilter] = useState("All Sellers");
+  const [filter, setFilter] = useState("All Owners");
+  const [query, setQuery] = useState("");
+  const [account, setAccount] = useState("");
   const [loading, setLoading] = useState(true);
   useEffect(() => {
     void (async () => {
@@ -94,27 +100,35 @@ function Sellers() {
     })();
   }, []);
   const filters = [
-    "All Sellers",
-    "Sellers With Properties",
-    "Registered Sellers Without Properties",
-    "Sellers With Published Properties",
-    "Sellers With Pending Listings",
+    "All Owners",
+    "Owners With Properties",
+    "Registered Owners Without Properties",
+    "Owners With Published Properties",
+    "Owners With Pending Listings",
   ];
-  const visible = sellers.filter(
-    (s) =>
-      [
-        true,
-        s.listing_count > 0,
-        s.auth_user_id && s.listing_count === 0,
-        s.published > 0,
-        s.pending > 0,
-      ][filters.indexOf(filter)],
-  );
+  const visible = sellers
+    .filter(
+      (s) =>
+        dates.matches(s.created_at) &&
+        (!account || (account === "registered" ? !!s.auth_user_id : !s.auth_user_id)) &&
+        [s.full_name, s.email, s.phone, s.id].some((value) =>
+          (value ?? "").toLowerCase().includes(query.trim().toLowerCase()),
+        ) &&
+        [
+          true,
+          s.listing_count > 0,
+          s.auth_user_id && s.listing_count === 0,
+          s.published > 0,
+          s.pending > 0,
+        ][filters.indexOf(filter)],
+    )
+    .sort((left, right) => dates.compare(left.created_at, right.created_at));
+  const page = useRecordPage(visible);
   return (
     <AdminShell>
       <header>
         <p className="text-xs font-semibold uppercase tracking-widest text-gold">Directory</p>
-        <h1 className="mt-1 text-3xl font-semibold text-primary">Sellers</h1>
+        <h1 className="mt-1 text-3xl font-semibold text-primary">Owners</h1>
         <p className="mt-2 text-sm text-muted-foreground">
           Seller contacts and their listings. Contacts can exist without a seller login.
         </p>
@@ -129,6 +143,36 @@ function Sellers() {
           <option key={f}>{f}</option>
         ))}
       </select>
+      <div className="mt-3 flex flex-wrap gap-2">
+        <input
+          aria-label="Search Owners"
+          placeholder="Name, phone, email or reference"
+          className="h-10 rounded border bg-background px-3"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+        />
+        <select
+          className="h-10 rounded border bg-background px-3 pr-8"
+          aria-label="Owner account status"
+          value={account}
+          onChange={(event) => setAccount(event.target.value)}
+        >
+          <option value="">All account statuses</option>
+          <option value="registered">Registered Owners</option>
+          <option value="contact">Contact only</option>
+        </select>
+      </div>
+      <div className="my-3">
+        <AdminRecordFilters
+          filters={dates}
+          label="Registered"
+          onReset={() => {
+            setFilter("All Owners");
+            setQuery("");
+            setAccount("");
+          }}
+        />
+      </div>
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Loading sellers…</p>
       ) : visible.length === 0 ? (
@@ -150,7 +194,7 @@ function Sellers() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {visible.map((seller) => (
+                {page.items.map((seller) => (
                   <tr key={seller.id} className="transition-colors hover:bg-secondary/30">
                     <td className="px-4 py-4 font-medium">
                       <Link
@@ -182,6 +226,7 @@ function Sellers() {
           </div>
         </div>
       )}
+      <RecordPagination page={page.page} pages={page.pages} select={page.select} />
     </AdminShell>
   );
 }

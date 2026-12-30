@@ -45,6 +45,9 @@ export function OwnerListingOptions({
       {consent.agreement && (
         <div className="space-y-2">
           <h3 className="font-semibold">Owner brokerage agreement</h3>
+          <p className="text-sm">
+            Owner brokerage is zero for rentals and 1% of the final value on a successful resale.
+          </p>
           <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded border p-3 text-sm">
             {consent.agreement.text}
           </p>

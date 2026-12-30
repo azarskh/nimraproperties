@@ -1,3 +1,5 @@
+import { useRecordPage } from "@/lib/admin-record-filters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { OwnerServices } from "@/components/OwnerServices";
@@ -87,6 +89,7 @@ function Photoshoots() {
       (payment === "all" ||
         (payment === "unpaid" ? row.payment === "unpaid" : row.payment === "paid")),
   );
+  const page = useRecordPage(visible);
   return (
     <AdminShell>
       <h1 className="text-3xl font-semibold text-primary">Photoshoots</h1>
@@ -202,7 +205,7 @@ function Photoshoots() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((r) => (
+              {page.items.map((r) => (
                 <tr key={r.id} className="border-t">
                   <td className="p-3">
                     <Link
@@ -234,6 +237,9 @@ function Photoshoots() {
           </table>
           {!visible.length && !loading && <p className="p-6">No requests match these filters.</p>}
         </div>
+      )}
+      {view === "list" && (
+        <RecordPagination page={page.page} pages={page.pages} select={page.select} />
       )}
     </AdminShell>
   );

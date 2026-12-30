@@ -1,3 +1,6 @@
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { ArrowRight } from "lucide-react";
@@ -20,15 +23,29 @@ function AdminPropertiesRoute() {
 }
 
 function AdminProperties() {
+  const dates = useAdminRecordFilters("properties");
   const [properties, setProperties] = useState<Tables<"properties">[]>([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useState(""),
     [status, setStatus] = useState("all");
-  const visible = properties.filter(
-    (p) =>
-      (status === "all" || p.status === status) &&
-      `${p.ref_code} ${p.title} ${p.locality}`.toLowerCase().includes(query.toLowerCase()),
-  );
+  const [purpose, setPurpose] = useState("");
+  const [propertyType, setType] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
+  const [availability, setAvailability] = useState("");
+  const visible = properties
+    .filter(
+      (p) =>
+        (status === "all" || p.status === status) &&
+        dates.matches(p.created_at) &&
+        (!purpose || p.purpose === purpose) &&
+        (!propertyType || p.property_type === propertyType) &&
+        (!maxPrice || Number(p.price) <= Number(maxPrice)) &&
+        (!availability || p.possession_status === availability) &&
+        `${p.ref_code} ${p.title} ${p.locality} ${p.owner_name ?? ""}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    )
+    .sort((left, right) => dates.compare(left.created_at, right.created_at));
   useEffect(() => {
     void (async () => {
       const { data, error } = await supabase
@@ -41,6 +58,7 @@ function AdminProperties() {
     })();
   }, []);
 
+  const page = useRecordPage(visible);
   return (
     <AdminShell>
       <header className="flex flex-col justify-between gap-3 sm:flex-row sm:items-end">
@@ -70,7 +88,7 @@ function AdminProperties() {
       <div className="mt-5 flex flex-wrap items-center gap-3">
         <input
           aria-label="Search properties"
-          placeholder="Search code, title or locality"
+          placeholder="Search reference, title, locality or Owner"
           className="h-10 rounded-md border bg-background px-3"
           value={query}
           onChange={(e) => setQuery(e.target.value)}
@@ -89,11 +107,80 @@ function AdminProperties() {
         </select>
         <span className="text-sm text-muted-foreground">{visible.length} records</span>
       </div>
+      <details className="my-3">
+        <summary className="cursor-pointer font-medium">Property filters</summary>
+        <div className="mt-2 flex flex-wrap gap-2">
+          <select
+            aria-label="Listing purpose"
+            className="h-10 rounded border bg-background px-2 pr-8"
+            value={purpose}
+            onChange={(event) => setPurpose(event.target.value)}
+          >
+            <option value="">All purposes</option>
+            <option value="sell">Sale</option>
+            <option value="rent">Rent</option>
+            <option value="lease">Lease</option>
+          </select>
+          <select
+            aria-label="Property type"
+            className="h-10 rounded border bg-background px-2 pr-8"
+            value={propertyType}
+            onChange={(event) => setType(event.target.value)}
+          >
+            <option value="">All types</option>
+            {Array.from(new Set(properties.map((row) => row.property_type)))
+              .sort()
+              .map((type) => (
+                <option key={type}>{type}</option>
+              ))}
+          </select>
+          <select
+            aria-label="Possession or availability"
+            className="h-10 rounded border bg-background px-2 pr-8"
+            value={availability}
+            onChange={(event) => setAvailability(event.target.value)}
+          >
+            <option value="">All possession statuses</option>
+            {Array.from(
+              new Set(
+                properties.flatMap((row) => (row.possession_status ? [row.possession_status] : [])),
+              ),
+            )
+              .sort()
+              .map((value) => (
+                <option key={value}>{value}</option>
+              ))}
+          </select>
+          <input
+            type="number"
+            min="0"
+            aria-label="Maximum price in rupees"
+            placeholder="Max price (₹)"
+            className="h-10 rounded border bg-background px-2"
+            value={maxPrice}
+            onChange={(event) => setMaxPrice(event.target.value)}
+          />
+        </div>
+      </details>
+      <div className="my-3">
+        <AdminRecordFilters
+          filters={dates}
+          label="Listed"
+          onReset={() => {
+            setStatus("all");
+            setQuery("");
+            setPurpose("");
+            setType("");
+            setMaxPrice("");
+            setAvailability("");
+          }}
+        />
+      </div>
       {loading ? (
         <p className="mt-8 text-sm text-muted-foreground">Loading properties…</p>
       ) : visible.length === 0 ? (
         <div className="mt-7 rounded-xl border border-dashed bg-card p-10 text-center text-sm text-muted-foreground">
-          No properties yet.
+          No properties match these filters.
         </div>
       ) : (
         <div className="mt-6 overflow-hidden rounded-xl border bg-card">
@@ -108,10 +195,11 @@ function AdminProperties() {
                   <th className="px-4 py-3 font-medium">Price</th>
                   <th className="px-4 py-3 font-medium">Source</th>
                   <th className="px-4 py-3 font-medium">Status</th>
+                  <th className="px-4 py-3 font-medium">Updated (IST)</th>
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {visible.map((property) => (
+                {page.items.map((property) => (
                   <tr key={property.id} className="transition-colors hover:bg-secondary/30">
                     <td className="whitespace-nowrap px-4 py-4">
                       <Link
@@ -136,6 +224,11 @@ function AdminProperties() {
                     <td className="px-4 py-4">
                       <StatusBadge status={property.deleted_at ? "archived" : property.status} />
                     </td>
+                    <td className="px-4 py-4">
+                      {new Date(property.updated_at).toLocaleString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                      })}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -143,6 +236,7 @@ function AdminProperties() {
           </div>
         </div>
       )}
+      <RecordPagination page={page.page} pages={page.pages} select={page.select} />
     </AdminShell>
   );
 }

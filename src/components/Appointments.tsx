@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
+import { appointmentDay } from "@/lib/appointment-dates";
 import { Link } from "@tanstack/react-router";
 import { OwnerPhotoshootPayment } from "./OwnerPhotoshootPayment";
 import { ManagedItineraryChange } from "./ManagedItineraryChange";
@@ -83,7 +84,7 @@ function ParticipantDetails({
             to="/admin/buyers/$buyerId"
             params={{ buyerId: participant.id }}
           >
-            Open buyer record
+            Open Seeker record
           </Link>
         ) : (
           <Link
@@ -91,7 +92,7 @@ function ParticipantDetails({
             to="/admin/sellers/$sellerId"
             params={{ sellerId: participant.id }}
           >
-            Open seller record
+            Open Owner record
           </Link>
         ))}
     </section>
@@ -316,27 +317,60 @@ export function Appointments({
     return day.getTime() === anchor.getTime();
   }
   const [listFilter, setListFilter] = useState("all");
+  const [listSearch, setListSearch] = useState("");
+  const [listDate, setListDate] = useState("");
   const compact = Boolean(detailLink && !focusId);
   const isClosed = (item: Item) => ["completed", "no_show", "cancelled"].includes(item.status);
   const hasProposal = (item: Item) =>
     ["proposed", "awaiting_confirmation"].includes(item.status) &&
     Boolean(item.start && item.finish && Date.parse(item.finish) > Date.parse(item.start));
+  const matchesHistory = (
+    title: string,
+    reference: string | null | undefined,
+    start: string | null,
+    status: string,
+    needsAction: boolean,
+  ) =>
+    !compact ||
+    ((!listDate || (!!start && appointmentDay(new Date(start)) === listDate)) &&
+      [title, reference].some((field) =>
+        (field ?? "").toLowerCase().includes(listSearch.trim().toLowerCase()),
+      ) &&
+      (listFilter === "all" ||
+        (listFilter === "history" && ["completed", "no_show", "cancelled"].includes(status)) ||
+        (listFilter === "upcoming" &&
+          status === "scheduled" &&
+          !!start &&
+          Date.parse(start) > Date.now()) ||
+        (listFilter === "action" && needsAction)));
   const visible = items?.filter(
     (i) =>
-      (!kind || i.kind === kind || (!!focusId && i.id === focusId)) &&
+      (!kind || i.kind === kind || focusId === i.id) &&
       (!focusId || i.id === focusId) &&
       (!date || !!(i.start && inPeriod(i.start))) &&
-      (!compact ||
-        listFilter === "all" ||
-        (listFilter === "history" && isClosed(i)) ||
-        (listFilter === "upcoming" &&
-          i.status === "scheduled" &&
-          !!i.start &&
-          Date.parse(i.start) > Date.now()) ||
-        (listFilter === "action" &&
-          hasProposal(i) &&
-          !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed))),
+      matchesHistory(
+        i.title,
+        i.reference,
+        i.start,
+        i.status,
+        hasProposal(i) && !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed),
+      ),
   );
+  const additionalStops =
+    role === "seller" && items
+      ? stops.filter(
+          (stop) =>
+            !items.some((item) => item.id === stop.appointment_id) &&
+            matchesHistory(
+              stop.title,
+              stop.reference,
+              stop.start,
+              stop.status,
+              ["proposed", "awaiting_confirmation"].includes(stop.status) &&
+                stop.access_status === "pending",
+            ),
+        )
+      : [];
   function times(action: string, item?: Item) {
     return (
       <form
@@ -384,6 +418,24 @@ export function Appointments({
                     ? "Listing Assistance"
                     : "My Site Visits"}
           </h2>
+        )}
+        {compact && (
+          <div className="flex flex-wrap gap-2">
+            <Input
+              aria-label="Search appointment history"
+              className="w-fit"
+              placeholder="Property or visit reference"
+              value={listSearch}
+              onChange={(event) => setListSearch(event.target.value)}
+            />
+            <Input
+              aria-label="Appointment date (IST)"
+              className="w-fit"
+              type="date"
+              value={listDate}
+              onChange={(event) => setListDate(event.target.value)}
+            />
+          </div>
         )}
         {compact && (
           <label className="flex flex-wrap items-center gap-2">
@@ -499,27 +551,19 @@ export function Appointments({
           </form>
         </details>
       )}
-      {role === "seller" &&
-        items &&
-        Array.from(
-          new Set(
-            stops
-              .filter((stop) => !items.some((item) => item.id === stop.appointment_id))
-              .map((stop) => stop.appointment_id),
-          ),
-        ).map((id) => (
-          <ManagedVisitDetails
-            key={id}
-            stops={stops.filter((stop) => stop.appointment_id === id)}
-            role="seller"
-            onChange={() => refresh((value) => value + 1)}
-          />
-        ))}
+      {Array.from(new Set(additionalStops.map((stop) => stop.appointment_id))).map((id) => (
+        <ManagedVisitDetails
+          key={id}
+          stops={additionalStops.filter((stop) => stop.appointment_id === id)}
+          role="seller"
+          onChange={() => refresh((value) => value + 1)}
+        />
+      ))}
       {failed ? (
         <p role="alert">Unable to load appointments. Please refresh.</p>
       ) : !visible ? (
         <p>Loading…</p>
-      ) : !visible.length && (role !== "seller" || !stops.length) ? (
+      ) : !visible.length && !additionalStops.length ? (
         <p>No appointments or requests {date ? "on this date" : "yet"}.</p>
       ) : (
         visible.map((i) => {
@@ -666,7 +710,7 @@ export function Appointments({
                   )}
                   {availability && (
                     <section className="space-y-2 rounded-lg border p-4">
-                      <h3 className="font-semibold text-primary">Seller availability</h3>
+                      <h3 className="font-semibold text-primary">Owner availability</h3>
                       <dl className="grid gap-2 sm:grid-cols-2">
                         {Object.entries(availability.days ?? {})
                           .filter(([, slots]) => slots.length)

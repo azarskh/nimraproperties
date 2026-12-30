@@ -1,3 +1,6 @@
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link, redirect } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -18,6 +21,7 @@ export const Route = createFileRoute("/admin/applications/")({
 type Application = Tables<"seller_applications">;
 
 export function Applications() {
+  const dates = useAdminRecordFilters("applications");
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
   const [status, setStatus] = useState("active");
@@ -35,22 +39,26 @@ export function Applications() {
     })();
   }, []);
 
-  const filtered = applications.filter(
-    (item) =>
-      (status === "all" ||
-        (status === "active" &&
-          !item.property_id &&
-          item.status !== "rejected" &&
-          item.status !== "converted") ||
-        item.status === status) &&
-      `${item.ref_code} ${item.title} ${item.owner_name} ${item.locality}`
-        .toLowerCase()
-        .includes(query.toLowerCase()),
-  );
+  const filtered = applications
+    .filter(
+      (item) =>
+        dates.matches(item.created_at) &&
+        (status === "all" ||
+          (status === "active" &&
+            !item.property_id &&
+            item.status !== "rejected" &&
+            item.status !== "converted") ||
+          item.status === status) &&
+        `${item.ref_code} ${item.title} ${item.owner_name} ${item.locality}`
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+    )
+    .sort((left, right) => dates.compare(left.created_at, right.created_at));
   const pending = applications.filter((item) =>
     ["pending_review", "under_verification", "changes_requested"].includes(item.status),
   ).length;
 
+  const page = useRecordPage(filtered);
   return (
     <AdminShell>
       <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
@@ -81,11 +89,21 @@ export function Applications() {
       </header>
       <input
         aria-label="Search applications"
-        placeholder="Search code, seller or property"
+        placeholder="Search reference, Owner, property or locality"
         className="mt-4 h-10 rounded-md border bg-background px-3"
         value={query}
         onChange={(e) => setQuery(e.target.value)}
       />
+      <div className="my-3">
+        <AdminRecordFilters
+          filters={dates}
+          label="Submitted"
+          onReset={() => {
+            setStatus("active");
+            setQuery("");
+          }}
+        />
+      </div>
       <nav aria-label="Property sections" className="mt-6 flex gap-4 border-b text-sm font-medium">
         <span className="border-b-2 border-primary pb-3 text-primary">Applications</span>
         <Link
@@ -124,7 +142,7 @@ export function Applications() {
                 </tr>
               </thead>
               <tbody className="divide-y">
-                {filtered.map((item) => (
+                {page.items.map((item) => (
                   <tr key={item.id} className="transition-colors hover:bg-secondary/30">
                     <td className="whitespace-nowrap px-4 py-4">
                       <Link
@@ -153,6 +171,7 @@ export function Applications() {
           </div>
         </div>
       )}
+      <RecordPagination page={page.page} pages={page.pages} select={page.select} />
     </AdminShell>
   );
 }

@@ -1,5 +1,5 @@
 import { expect, it } from "vitest";
-import { workbookExport, workbooks } from "./workbooks.server";
+import { workbookExport, workbookExportTarget, workbooks } from "./workbooks.server";
 import { publicPage } from "./public-page";
 it("denies missing authorization", async () => {
   expect(
@@ -67,4 +67,29 @@ it("drops private analytics routes and removes identifiers", () => {
   expect(view("/properties/test?name=private")?.url).toBe(
     "https://nimraproperties.vercel.app/properties/detail",
   );
+});
+
+it("requires a separate project and Apps Script audience for preview workbook sync", () => {
+  const project = "stagingprojectabcdef";
+  const preview = {
+    VERCEL_ENV: "preview",
+    NIMRA_STAGING_SUPABASE_PROJECT: project,
+    NIMRA_STAGING_SCRIPT_CLIENT_ID: "isolated-apps-script",
+    NIMRA_STAGING_WORKBOOK_OWNER: "workbook@example.invalid",
+    SUPABASE_URL: "https://" + project + ".supabase.co",
+  };
+  expect(workbookExportTarget(preview)).toMatchObject({ mode: "staging" });
+  expect(
+    workbookExportTarget({ ...preview, SUPABASE_URL: "https://lrljotblgtcwdsscvbya.supabase.co" }),
+  ).toBeNull();
+  expect(
+    workbookExportTarget({
+      ...preview,
+      NIMRA_SCRIPT_CLIENT_ID: preview.NIMRA_STAGING_SCRIPT_CLIENT_ID,
+    }),
+  ).toBeNull();
+  expect(workbookExportTarget({ ...preview, VERCEL_ENV: "development" })).toBeNull();
+  expect(workbookExportTarget({ ...preview, VERCEL_ENV: "production" })).toMatchObject({
+    mode: "production",
+  });
 });

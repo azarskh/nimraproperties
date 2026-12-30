@@ -1,3 +1,5 @@
+import { useRecordPage } from "@/lib/admin-record-filters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -22,6 +24,7 @@ type Appointment = {
   locality: string | null;
   buyer: string | null;
   stops: number | null;
+  payment: string | null;
   service_status: string | null;
   buyerConfirmed: string | null;
   sellerConfirmed: string | null;
@@ -55,6 +58,8 @@ function Visits() {
     [query, setQuery] = useState(""),
     [sort, setSort] = useState("schedule"),
     [status, filter] = useState("all"),
+    [type, setType] = useState("all"),
+    [payment, setPayment] = useState("all"),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
   useEffect(() => {
@@ -77,7 +82,13 @@ function Visits() {
       if (sort === "schedule") return (left.start ?? "9999").localeCompare(right.start ?? "9999");
       return Date.parse(right.created_at) - Date.parse(left.created_at);
     });
-  const visible = selected.filter((r) => status === "all" || r.status === status);
+  const visible = selected.filter(
+    (r) =>
+      (status === "all" || r.status === status) &&
+      (type === "all" || (r.stops ?? 1) > 1 === (type === "tour")) &&
+      (payment === "all" || r.payment === payment),
+  );
+  const page = useRecordPage(visible);
   return (
     <AdminShell>
       <h1 className="text-3xl font-semibold text-primary">Site Visits</h1>
@@ -131,6 +142,36 @@ function Visits() {
         </select>
         {view === "list" && (
           <>
+            <select
+              aria-label="Visit type"
+              className="h-10 rounded border bg-background px-3 pr-9"
+              value={type}
+              onChange={(event) => setType(event.target.value)}
+            >
+              <option value="all">All visit types</option>
+              <option value="individual">Individual visit</option>
+              <option value="tour">Property Tour</option>
+            </select>
+            <select
+              aria-label="Payment status"
+              className="h-10 rounded border bg-background px-3 pr-9"
+              value={payment}
+              onChange={(event) => setPayment(event.target.value)}
+            >
+              <option value="all">All payment statuses</option>
+              {[
+                "awaiting_payment",
+                "pending_verification",
+                "verified",
+                "late_review",
+                "expired",
+                "rejected",
+              ].map((value) => (
+                <option key={value} value={value}>
+                  {value.replaceAll("_", " ")}
+                </option>
+              ))}
+            </select>
             <AppointmentDateFilter
               value={period}
               from={from}
@@ -184,6 +225,7 @@ function Visits() {
                   "Timing (IST)",
                   "Seeker confirmation",
                   "Owner confirmation",
+                  "Payment",
                   "Status",
                 ].map((h) => (
                   <th className="p-3" key={h}>
@@ -193,7 +235,7 @@ function Visits() {
               </tr>
             </thead>
             <tbody>
-              {visible.map((r) => (
+              {page.items.map((r) => (
                 <tr key={r.id} className="border-t">
                   <td className="p-3">
                     <Link
@@ -218,6 +260,7 @@ function Visits() {
                   </td>
                   <td className="p-3">{r.buyerConfirmed || "Pending"}</td>
                   <td className="p-3">{r.sellerConfirmed || "Pending"}</td>
+                  <td className="p-3">{r.payment ? <StatusBadge status={r.payment} /> : "—"}</td>
                   <td className="p-3">
                     <StatusBadge status={r.status} />
                   </td>
@@ -227,6 +270,9 @@ function Visits() {
           </table>
           {!visible.length && !loading && <p className="p-6">No visits match this filter.</p>}
         </div>
+      )}
+      {view === "list" && (
+        <RecordPagination page={page.page} pages={page.pages} select={page.select} />
       )}
     </AdminShell>
   );

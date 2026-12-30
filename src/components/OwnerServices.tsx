@@ -1,3 +1,6 @@
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
 import { z } from "zod";
@@ -51,6 +54,25 @@ export function OwnerServices({
   const [ownerTerms, setOwnerTerms] = useState<{ version: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
   const [revision, reload] = useState(0);
+  const history = useAdminRecordFilters(admin ? "admin-services" : "owner-services");
+  const [historyQuery, setHistoryQuery] = useState("");
+  const [historyStatus, setHistoryStatus] = useState("all");
+  const historyRows = requests
+    .filter(
+      (request) =>
+        appointment ||
+        (history.matches(request.created_at) &&
+          (historyStatus === "all" || request.status === historyStatus) &&
+          [
+            request.service_code,
+            services?.find(({ code }) => code === request.service_code)?.title,
+            request.id,
+          ].some((value) =>
+            (value ?? "").toLowerCase().includes(historyQuery.trim().toLowerCase()),
+          )),
+    )
+    .sort((left, right) => history.compare(left.created_at, right.created_at));
+  const historyPage = useRecordPage(historyRows);
   useEffect(() => {
     let active = true;
     if (admin && !appointment) {
@@ -283,7 +305,40 @@ export function OwnerServices({
           </form>
         </details>
       )}
-      {requests.map((request) => (
+      {!appointment && requests.length > 0 && (
+        <div className="space-y-2">
+          <div className="flex flex-wrap gap-2">
+            <Input
+              className="w-fit"
+              aria-label="Search service history"
+              placeholder="Service or reference"
+              value={historyQuery}
+              onChange={(event) => setHistoryQuery(event.target.value)}
+            />
+            <select
+              className="h-10 rounded border bg-background px-3 pr-8"
+              aria-label="Service request status"
+              value={historyStatus}
+              onChange={(event) => setHistoryStatus(event.target.value)}
+            >
+              <option value="all">All statuses</option>
+              {["new", "contacted", "quoted", "closed", "cancelled"].map((status) => (
+                <option key={status}>{status}</option>
+              ))}
+            </select>
+          </div>
+          <AdminRecordFilters
+            filters={history}
+            label="Requested"
+            onReset={() => {
+              setHistoryQuery("");
+              setHistoryStatus("all");
+            }}
+          />
+          <p className="text-sm">{historyRows.length} matching service requests</p>
+        </div>
+      )}
+      {historyPage.items.map((request) => (
         <article key={request.id} className="space-y-2 rounded border p-3">
           <h3 className="font-semibold">
             {services.find(({ code }) => code === request.service_code)?.title ??
@@ -352,6 +407,11 @@ export function OwnerServices({
           )}
         </article>
       ))}
+      <RecordPagination
+        page={historyPage.page}
+        pages={historyPage.pages}
+        select={historyPage.select}
+      />
     </section>
   );
 }

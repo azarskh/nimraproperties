@@ -1,3 +1,6 @@
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -12,42 +15,48 @@ function EnquiriesRoute() {
 }
 
 function Enquiries() {
+  const dates = useAdminRecordFilters("enquiries");
   const [rows, set] = useState<Tables<"enquiries">[]>([]),
     [search, filter] = useState(""),
     [kind, tab] = useState("all"),
     [status, setStatus] = useState("all"),
-    [date, setDate] = useState(""),
     [properties, setProperties] = useState<Record<string, string>>({}),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
   useEffect(() => {
     void Promise.all([
       supabase.from("enquiries").select("*").order("created_at", { ascending: false }),
-      supabase.from("properties").select("ref_code,title"),
+      supabase.from("properties").select("ref_code,title,locality"),
     ]).then(([leads, listings]) => {
       setLoading(false);
       setFailed(!!leads.error || !!listings.error);
       set(leads.data ?? []);
       setProperties(
-        Object.fromEntries((listings.data ?? []).map((item) => [item.ref_code, item.title])),
+        Object.fromEntries(
+          (listings.data ?? []).map((item) => [
+            item.ref_code,
+            [item.title, item.locality].filter(Boolean).join(" · "),
+          ]),
+        ),
       );
     });
   }, []);
-  const visible = rows.filter(
-    (r) =>
-      (kind === "all" || r.kind === kind) &&
-      (status === "all" || r.status === status) &&
-      (!date ||
-        new Date(r.created_at).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" }) ===
-          date) &&
-      `${r.name} ${r.ref_code} ${r.property_ref} ${properties[r.property_ref ?? ""] ?? ""} ${r.email}`
-        .toLowerCase()
-        .includes(search.toLowerCase()),
-  );
+  const visible = rows
+    .filter(
+      (r) =>
+        (kind === "all" || r.kind === kind) &&
+        (status === "all" || r.status === status) &&
+        dates.matches(r.created_at) &&
+        `${r.name} ${r.ref_code} ${r.property_ref} ${properties[r.property_ref ?? ""] ?? ""} ${r.email}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    )
+    .sort((left, right) => dates.compare(left.created_at, right.created_at));
+  const page = useRecordPage(visible);
   return (
     <AdminShell>
       <h1 className="text-3xl font-semibold text-primary">Enquiries & Interests</h1>
-      <p className="mt-2 text-muted-foreground">Follow up with registered buyers and guests.</p>
+      <p className="mt-2 text-muted-foreground">Follow up with registered Seekers and guests.</p>
       <div className="mt-5 flex flex-wrap gap-3">
         {["all", "enquiry", "interest"].map((k) => (
           <button
@@ -79,12 +88,16 @@ function Enquiries() {
             </option>
           ))}
         </select>
-        <Input
-          type="date"
-          aria-label="Received date"
-          className="w-auto"
-          value={date}
-          onChange={(event) => setDate(event.target.value)}
+      </div>
+      <div className="my-3">
+        <AdminRecordFilters
+          filters={dates}
+          label="Received"
+          onReset={() => {
+            filter("");
+            setStatus("all");
+            tab("all");
+          }}
         />
       </div>
       {failed && (
@@ -106,7 +119,7 @@ function Enquiries() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => (
+            {page.items.map((r) => (
               <tr key={r.id} className="border-t">
                 <td className="p-3">
                   <Link
@@ -142,6 +155,7 @@ function Enquiries() {
         </table>
         {!visible.length && !loading && <p className="p-6">No matching leads.</p>}
       </div>
+      <RecordPagination page={page.page} pages={page.pages} select={page.select} />
     </AdminShell>
   );
 }

@@ -952,6 +952,10 @@ export type Database = {
         };
         Returns: undefined;
       };
+      admin_financial_page: {
+        Args: { criteria: Json; start_at?: number; page_size?: number };
+        Returns: Json;
+      };
       admin_financial_operations: { Args: never; Returns: Json };
       admin_operational_holds: { Args: never; Returns: Json };
       owner_service_catalogue: { Args: never; Returns: Json };

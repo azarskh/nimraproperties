@@ -29,10 +29,12 @@ const timing = new Intl.DateTimeFormat("en-IN", {
 export function ManagedVisitPayment({
   appointment,
   admin,
+  accepted,
   refresh,
 }: {
   appointment: string;
   admin: boolean;
+  accepted: boolean;
   refresh: () => void;
 }) {
   const [payment, setPayment] = useState<z.infer<typeof paymentSchema> | null>(null);
@@ -61,7 +63,7 @@ export function ManagedVisitPayment({
     return () => {
       current = false;
     };
-  }, [admin, appointment, revision]);
+  }, [accepted, admin, appointment, revision]);
 
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();

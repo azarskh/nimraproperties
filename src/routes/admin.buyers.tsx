@@ -1,3 +1,6 @@
+import { AdminRecordFilters } from "@/components/admin/RecordFilters";
+import { RecordPagination } from "@/components/admin/RecordPagination";
+import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -19,6 +22,8 @@ function BuyersRoute() {
 }
 
 function Buyers() {
+  const dates = useAdminRecordFilters("seekers");
+  const [account, setAccount] = useState("");
   const [rows, set] = useState<Tables<"buyer_profiles">[]>([]),
     [counts, add] = useState<Record<string, number>>({}),
     [guests, setGuests] = useState<GuestContact[]>([]),
@@ -61,15 +66,23 @@ function Buyers() {
       setGuests([...guestMap.values()]);
     })();
   }, []);
-  const visible = rows.filter((r) =>
-    `${r.full_name} ${r.email} ${r.phone}`.toLowerCase().includes(search.toLowerCase()),
-  );
+  const visible = rows
+    .filter(
+      (r) =>
+        dates.matches(r.created_at) &&
+        (!account || r.must_change_password === (account === "locked")) &&
+        `${r.full_name} ${r.email} ${r.phone} ${r.user_id}`
+          .toLowerCase()
+          .includes(search.toLowerCase()),
+    )
+    .sort((left, right) => dates.compare(left.created_at, right.created_at));
   const visibleGuests = guests.filter((r) =>
     `${r.name} ${r.email} ${r.phone}`.toLowerCase().includes(search.toLowerCase()),
   );
+  const page = useRecordPage(visible);
   return (
     <AdminShell>
-      <h1 className="text-3xl font-semibold text-primary">Buyers</h1>
+      <h1 className="text-3xl font-semibold text-primary">Seekers</h1>
       <p className="mt-2 text-muted-foreground">
         Registered buyers and guest contacts who have enquired.
       </p>
@@ -80,6 +93,26 @@ function Buyers() {
         value={search}
         onChange={(e) => filter(e.target.value)}
       />
+      <select
+        className="mt-3 h-10 rounded border bg-background px-3 pr-8"
+        aria-label="Seeker account status"
+        value={account}
+        onChange={(event) => setAccount(event.target.value)}
+      >
+        <option value="">All account statuses</option>
+        <option value="active">Ready to sign in</option>
+        <option value="locked">Password change required</option>
+      </select>
+      <div className="my-3">
+        <AdminRecordFilters
+          filters={dates}
+          label="Registered"
+          onReset={() => {
+            filter("");
+            setAccount("");
+          }}
+        />
+      </div>
       {failed && (
         <p role="alert" className="mt-4 text-destructive">
           Could not load all buyer records. Refresh to try again.
@@ -99,7 +132,7 @@ function Buyers() {
             </tr>
           </thead>
           <tbody>
-            {visible.map((r) => (
+            {page.items.map((r) => (
               <tr className="border-t" key={r.user_id}>
                 <td className="p-3">
                   <Link
@@ -161,6 +194,7 @@ function Buyers() {
           <p className="p-6">No guest contacts match this search.</p>
         )}
       </div>
+      <RecordPagination page={page.page} pages={page.pages} select={page.select} />
     </AdminShell>
   );
 }
