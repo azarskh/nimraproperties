@@ -21,7 +21,8 @@ import {
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { PropertyCard } from "@/components/public/PropertyCard";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
-import { LeadForm, EnquiryDialog, VisitDialog } from "@/components/public/LeadForms";
+import { ManagedVisitRequest } from "@/components/public/ManagedVisitRequest";
+import { LeadForm, EnquiryDialog } from "@/components/public/LeadForms";
 import { LeafletMap } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -315,7 +316,7 @@ function PropertyDetail() {
                     </Button>
                   }
                 />
-                <VisitDialog
+                <ManagedVisitRequest
                   propertyId={prop.id}
                   trigger={
                     <Button variant="outline">
@@ -416,7 +417,7 @@ function PropertyDetail() {
               />
               <div className="mt-3 hidden grid-cols-2 gap-2 lg:grid">
                 <EnquiryDialog propertyId={prop.id} />
-                <VisitDialog propertyId={prop.id} />
+                <ManagedVisitRequest propertyId={prop.id} />
               </div>
             </div>
             {prop.landmarks.length > 0 && (

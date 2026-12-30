@@ -4,6 +4,7 @@ import { Heart } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
+import { ManagedVisitRequest } from "./ManagedVisitRequest";
 import { PropertyCard } from "./PropertyCard";
 import { Link } from "@tanstack/react-router";
 
@@ -183,10 +184,13 @@ export function SavedList({ limit }: { limit?: number }) {
       </p>
     );
   return (
-    <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-      {items.slice(0, limit).map((p) => (
-        <PropertyCard key={p.id} p={p} />
-      ))}
+    <div className="space-y-4">
+      {limit == null && items.length > 1 && <ManagedVisitRequest choices={items} />}
+      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+        {items.slice(0, limit).map((p) => (
+          <PropertyCard key={p.id} p={p} />
+        ))}
+      </div>
     </div>
   );
 }

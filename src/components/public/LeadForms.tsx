@@ -1,7 +1,7 @@
 import { useEffect, useState, type ReactNode } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
-import { ArrowRight, CalendarCheck, MessageSquare } from "lucide-react";
+import { ArrowRight, MessageSquare } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -203,97 +203,6 @@ export function EnquiryDialog({
           submitLabel="Send Enquiry"
           onDone={() => setOpen(false)}
         />
-      </DialogContent>
-    </Dialog>
-  );
-}
-
-const visitSchema = leadSchema.extend({
-  date: z.string().min(1, "Choose a preferred date"),
-  time: z.string().min(1, "Choose a preferred time"),
-});
-
-export function VisitDialog({ propertyId, trigger }: { propertyId: string; trigger?: ReactNode }) {
-  const [open, setOpen] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [f, setF] = useState({ name: "", phone: "", email: "", message: "", date: "", time: "" });
-  const set =
-    (k: keyof typeof f) => (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) =>
-      setF((s) => ({ ...s, [k]: e.target.value }));
-  const today = new Date().toISOString().slice(0, 10);
-
-  async function submit(e: React.FormEvent) {
-    e.preventDefault();
-    const parsed = visitSchema.safeParse(f);
-    if (!parsed.success) {
-      toast.error(parsed.error.issues[0]?.message ?? "Please check the form");
-      return;
-    }
-    if (parsed.data.date < today) {
-      toast.error("Please choose a future date");
-      return;
-    }
-    setBusy(true);
-    const { error } = await supabase.from("site_visits").insert({
-      property_id: propertyId,
-      name: parsed.data.name,
-      phone: parsed.data.phone,
-      email: parsed.data.email || null,
-      message: parsed.data.message || null,
-      requested_date: parsed.data.date,
-      requested_time: parsed.data.time,
-    });
-    setBusy(false);
-    if (error) {
-      toast.error(friendlyError(error.message));
-      return;
-    }
-    toast.success("Visit requested. We'll call you to confirm the time.");
-    setOpen(false);
-    setF({ name: "", phone: "", email: "", message: "", date: "", time: "" });
-  }
-
-  return (
-    <Dialog open={open} onOpenChange={setOpen}>
-      <DialogTrigger asChild>
-        {trigger ?? (
-          <Button variant="outline" className="h-auto flex-col gap-1 py-3">
-            <CalendarCheck className="h-5 w-5" /> Schedule a Visit
-          </Button>
-        )}
-      </DialogTrigger>
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>Schedule a Visit</DialogTitle>
-          <DialogDescription>
-            Pick a preferred date and time. We'll confirm with you by phone.
-          </DialogDescription>
-        </DialogHeader>
-        <form onSubmit={submit} className="space-y-3">
-          <Field label="Full Name *">
-            <Input value={f.name} onChange={set("name")} maxLength={100} />
-          </Field>
-          <Field label="Mobile Number *">
-            <Input value={f.phone} onChange={set("phone")} inputMode="tel" maxLength={16} />
-          </Field>
-          <Field label="Email (Optional)">
-            <Input value={f.email} onChange={set("email")} type="email" maxLength={255} />
-          </Field>
-          <div className="grid grid-cols-2 gap-3">
-            <Field label="Preferred Date *">
-              <Input type="date" min={today} value={f.date} onChange={set("date")} />
-            </Field>
-            <Field label="Preferred Time *">
-              <Input type="time" value={f.time} onChange={set("time")} />
-            </Field>
-          </div>
-          <Field label="Message (Optional)">
-            <Textarea rows={2} value={f.message} onChange={set("message")} maxLength={1000} />
-          </Field>
-          <Button type="submit" className="w-full" disabled={busy}>
-            {busy ? "Sending..." : "Request Visit"}
-          </Button>
-        </form>
       </DialogContent>
     </Dialog>
   );

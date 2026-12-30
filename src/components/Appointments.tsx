@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
+import { ManagedVisitDetails } from "./ManagedVisitDetails";
+import { parseManagedStops } from "@/lib/managed-visits";
 import { StatusBadge } from "@/components/ui/status-badge";
 import {
   Dialog,
@@ -172,7 +174,7 @@ function timing(iso: string) {
     timeZone: "Asia/Kolkata",
   });
 }
-function TimeFields() {
+function TimeFields({ duration }: { duration?: number | undefined } = {}) {
   return (
     <div className="flex flex-wrap gap-2">
       <label>
@@ -186,7 +188,8 @@ function TimeFields() {
           type="number"
           min={5}
           max={480}
-          defaultValue={30}
+          defaultValue={duration ?? 30}
+          readOnly={duration !== undefined}
           required
           className="w-24"
         />
@@ -213,7 +216,21 @@ export function Appointments({
     [period, setPeriod] = useState<"day" | "week" | "month">("week"),
     [revision, refresh] = useState(0),
     [failed, fail] = useState(false);
+  const [stops, setStops] = useState<ReturnType<typeof parseManagedStops>>([]);
   const admin = role === "admin";
+  useEffect(() => {
+    if (kind && kind !== "visit") return;
+    if (!focusId && role !== "seller") return;
+    let active = true;
+    void supabase
+      .rpc("managed_visit_itinerary", focusId ? { appointment: focusId } : {})
+      .then(({ data }) => {
+        if (active) setStops(parseManagedStops(data));
+      });
+    return () => {
+      active = false;
+    };
+  }, [focusId, kind, revision, role]);
   useEffect(() => {
     let active = true;
     void supabase.rpc("calendar_items").then(({ data, error }) => {
@@ -315,7 +332,13 @@ export function Appointments({
           void send(action, item, e.currentTarget);
         }}
       >
-        <TimeFields />
+        <TimeFields
+          duration={
+            item?.kind === "shoot"
+              ? 30
+              : stops.find((stop) => stop.appointment_id === item?.id)?.duration_minutes
+          }
+        />
         <Button disabled={busy}>{item ? "Propose time" : "Block admin time"}</Button>
       </form>
     );
@@ -450,15 +473,33 @@ export function Appointments({
           </form>
         </details>
       )}
+      {role === "seller" &&
+        items &&
+        Array.from(
+          new Set(
+            stops
+              .filter((stop) => !items.some((item) => item.id === stop.appointment_id))
+              .map((stop) => stop.appointment_id),
+          ),
+        ).map((id) => (
+          <ManagedVisitDetails
+            key={id}
+            stops={stops.filter((stop) => stop.appointment_id === id)}
+            role="seller"
+            onChange={() => refresh((value) => value + 1)}
+          />
+        ))}
       {failed ? (
         <p role="alert">Unable to load appointments. Please refresh.</p>
       ) : !visible ? (
         <p>Loading…</p>
-      ) : !visible.length ? (
+      ) : !visible.length && (role !== "seller" || !stops.length) ? (
         <p>No appointments or requests {date ? "on this date" : "yet"}.</p>
       ) : (
         visible.map((i) => {
           const open = !isClosed(i);
+          const itinerary = stops.filter((stop) => stop.appointment_id === i.id);
+          const managed = itinerary.length > 0;
           const proposal = hasProposal(i);
           const ready = i.sellerConfirmed && (i.kind !== "visit" || i.buyerConfirmed);
           const availability = i.admin?.availability;
@@ -629,9 +670,17 @@ export function Appointments({
                   )}
                 </>
               )}
+              {managed && (
+                <ManagedVisitDetails
+                  stops={itinerary}
+                  role={role}
+                  accepted={i.buyerConfirmed === "account"}
+                  onChange={() => refresh((value) => value + 1)}
+                />
+              )}
               {i.kind !== "blocked" && open && (
                 <>
-                  <p>{confirmationStatus(i, role, proposal)}</p>
+                  {!managed && <p>{confirmationStatus(i, role, proposal)}</p>}
                   {admin && ["requested", "reschedule_requested"].includes(i.status) && (
                     <AppointmentAction
                       title={
@@ -651,15 +700,18 @@ export function Appointments({
                     {proposal &&
                       admin &&
                       i.kind === "visit" &&
+                      !managed &&
                       !i.buyerConfirmed &&
                       action("buyer", "Record buyer confirmation")}
                     {proposal &&
                       admin &&
+                      !managed &&
                       !i.sellerConfirmed &&
                       action("seller", "Record seller confirmation")}
                     {proposal && admin && ready && action("schedule", "Finalize appointment")}
                     {proposal &&
                       !admin &&
+                      !managed &&
                       !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed) &&
                       action("confirm", "Confirm appointment")}
                     {proposal &&

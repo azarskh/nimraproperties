@@ -867,6 +867,35 @@ export type Database = {
         Args: { property: string; kilometres: number; override_paise?: number; reason?: string };
         Returns: undefined;
       };
+      request_managed_visit: {
+        Args: {
+          itinerary: string[];
+          preferred_date: string;
+          preferred_time: string;
+          request_key: string;
+          remarks?: string;
+        };
+        Returns: string;
+      };
+      managed_visit_terms: { Args: { appointment: string }; Returns: Json };
+      accept_managed_visit: {
+        Args: {
+          appointment: string;
+          proposal_version: string;
+          acknowledged_version: string;
+          acknowledged_fee_paise: number;
+        };
+        Returns: string;
+      };
+      managed_visit_itinerary: { Args: { appointment?: string }; Returns: Json };
+      approve_managed_visit_group: {
+        Args: { appointment: string; reason: string };
+        Returns: undefined;
+      };
+      respond_to_managed_visit_stop: {
+        Args: { appointment: string; stop_position: number; version: string; available: boolean };
+        Returns: undefined;
+      };
       calendar_action: { Args: { payload: Json }; Returns: undefined };
       manage_admin_block: {
         Args: {
