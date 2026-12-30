@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { AdminShell } from "@/components/admin/AdminShell";
+import { BrokerageSettlement } from "@/components/admin/BrokerageSettlement";
 import { Appointments } from "@/components/Appointments";
 export const Route = createFileRoute("/admin/visits/$visitId")({ component: Visit });
 function Visit() {
@@ -11,6 +12,7 @@ function Visit() {
       </Link>
       <h1 className="mt-4 text-3xl font-semibold text-primary">Site visit details</h1>
       <Appointments role="admin" kind="visit" focusId={visitId} />
+      <BrokerageSettlement appointment={visitId} />
     </AdminShell>
   );
 }

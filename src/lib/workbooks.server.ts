@@ -28,18 +28,38 @@ const columns = {
   photo_shoots: "id,ref_code,application_id,contact_name,contact_phone,charge,payment_status",
 };
 type Table = keyof typeof columns;
-type Snapshot = Record<Table, Row[]>;
+const operationsColumns = {
+  managed_visit_requests: "appointment_id,quote_status,quoted_fee_paise,created_at",
+  managed_visit_stops:
+    "appointment_id,position,property_reference,listing_title,locality,access_status,access_slot",
+  managed_visit_payments:
+    "acceptance_id,appointment_id,amount_paise,deadline,state,submitted_at,received_at,verified_at",
+  managed_visit_refunds:
+    "payment_acceptance_id,amount_paise,reason,status,requested_at,completed_at",
+  managed_visit_outcomes:
+    "appointment_id,cancelled_at,cancellation_source,cancellation_reason,policy_outcome,travel_started_at",
+  brokerage_settlements:
+    "id,reference,property_reference,seeker_id,transaction_kind,final_value_paise,base_rent_paise,owner_fee_paise,seeker_fee_paise,adjustment_paise,excess_adjustment_paise,closed_at",
+  brokerage_receipts: "id,settlement_id,payer,amount_paise,received_at,recorded_at",
+  brokerage_visit_adjustments:
+    "payment_acceptance_id,settlement_id,eligible_fee_paise,applied_paise",
+};
+type OperationsTable = keyof typeof operationsColumns;
+type Snapshot = Record<Table, Row[]> & Partial<Record<OperationsTable, Row[]>>;
 const extraPropertyColumns =
   "listing_terms,facing,parking,maintenance,deposit,possession_status,furnishing,floor_number,total_floors,property_age";
 
-async function read(table: Table) {
+async function read(table: Table | OperationsTable) {
+  const aliases = { ...columns, ...operationsColumns };
+  const projection = aliases[table];
   const rows: Row[] = [];
   for (;;) {
-    const { data, error } = await (supabaseAdmin as unknown as SupabaseClient)
+    let query = (supabaseAdmin as unknown as SupabaseClient)
       .from(table)
-      .select(table === "properties" ? columns[table] + "," + extraPropertyColumns : columns[table])
-      .order(columns[table].split(",")[0]!)
-      .range(rows.length, rows.length + 499);
+      .select(table === "properties" ? projection + "," + extraPropertyColumns : projection)
+      .order(projection.split(",")[0]!);
+    if (table === "managed_visit_stops") query = query.order("position");
+    const { data, error } = await query.range(rows.length, rows.length + 499);
     if (error || !data) throw Error("Database read failed");
     rows.push(...(data as unknown as Row[]));
     if (data.length < 500) return rows;
@@ -63,6 +83,19 @@ export function workbooks(db: Snapshot) {
       [...fields, ...extra],
       ...rows.map((r) => [...fields.map((k) => r[k]), ...(append?.(r) ?? [])]),
     ];
+  }
+  const exportedOperations = (table: OperationsTable) => {
+    const fields = operationsColumns[table].split(",");
+    return [fields, ...(db[table] ?? []).map((row) => fields.map((field) => row[field]))];
+  };
+  const tourStops = new Map<Row[string], Set<Row[string]>>();
+  for (const stop of db.managed_visit_stops ?? []) {
+    const appointment = stop["appointment_id"];
+    const reference = stop["property_reference"];
+    if (appointment == null || reference == null) continue;
+    const codes = tourStops.get(appointment) ?? new Set<Row[string]>();
+    codes.add(reference);
+    tourStops.set(appointment, codes);
   }
   const code = (r: Row) =>
     r["property_ref"] || properties.get(r["property_id"])?.["ref_code"] || null;
@@ -168,7 +201,8 @@ export function workbooks(db: Snapshot) {
           const linked = db.appointments.filter(
             (a) =>
               a["kind"] === "visit" &&
-              a["property_id"] === r["property_id"] &&
+              (a["property_id"] === r["property_id"] ||
+                (!!code(r) && tourStops.get(a["id"] ?? null)?.has(code(r)))) &&
               r["buyer_id"] &&
               a["buyer"] === r["buyer_id"],
           );
@@ -183,6 +217,14 @@ export function workbooks(db: Snapshot) {
         },
       ),
       Visits: appointments(true),
+      "Visit Bookings": exportedOperations("managed_visit_requests"),
+      "Tour Stops": exportedOperations("managed_visit_stops"),
+      "Visit Payments": exportedOperations("managed_visit_payments"),
+      "Visit Refunds": exportedOperations("managed_visit_refunds"),
+      "Visit Outcomes": exportedOperations("managed_visit_outcomes"),
+      "Brokerage Settlements": exportedOperations("brokerage_settlements"),
+      "Brokerage Receipts": exportedOperations("brokerage_receipts"),
+      "Visit Fee Adjustments": exportedOperations("brokerage_visit_adjustments"),
       "Appointment History": grid(
         "appointment_events",
         db.appointment_events.filter((r) =>
@@ -231,7 +273,9 @@ export async function workbookExport(request: Request) {
   }
   try {
     const pairs = await Promise.all(
-      (Object.keys(columns) as Table[]).map(async (t) => [t, await read(t)]),
+      (Object.keys({ ...columns, ...operationsColumns }) as (Table | OperationsTable)[]).map(
+        async (t) => [t, await read(t)],
+      ),
     );
     return Response.json(workbooks(Object.fromEntries(pairs) as Snapshot), {
       headers: { "Cache-Control": "private, no-store" },

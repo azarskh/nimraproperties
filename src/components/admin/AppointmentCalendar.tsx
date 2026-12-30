@@ -82,11 +82,29 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
   const [anchor, setAnchor] = useState(todayIst);
   useEffect(() => {
     let active = true;
-    void supabase.rpc("calendar_items").then(({ data, error: fetchError }) => {
+    void Promise.all([
+      supabase.rpc("calendar_items"),
+      supabase.rpc("admin_operational_holds"),
+    ]).then(([calendar, holds]) => {
+      const { data, error: fetchError } = calendar;
+      const provisional = new Set(
+        (Array.isArray(holds.data) ? holds.data : []).flatMap((value) =>
+          value &&
+          typeof value === "object" &&
+          !Array.isArray(value) &&
+          typeof value["appointment"] === "string"
+            ? [value["appointment"]]
+            : [],
+        ),
+      );
       if (!active) return;
       setLoading(false);
       setError(!!fetchError);
-      setItems((data as CalendarItem[] | null) ?? []);
+      setItems(
+        ((data as CalendarItem[] | null) ?? []).map((item) =>
+          provisional.has(item.id) ? { ...item, status: "payment_hold" } : item,
+        ),
+      );
     });
     return () => {
       active = false;

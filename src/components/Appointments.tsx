@@ -6,6 +6,7 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
+import { ManagedVisitOutcome } from "./ManagedVisitOutcome";
 import { ManagedVisitDetails } from "./ManagedVisitDetails";
 import { parseManagedStops } from "@/lib/managed-visits";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -675,6 +676,15 @@ export function Appointments({
                   stops={itinerary}
                   role={role}
                   accepted={i.buyerConfirmed === "account"}
+                  onChange={() => refresh((value) => value + 1)}
+                />
+              )}
+              {managed && role !== "seller" && (
+                <ManagedVisitOutcome
+                  appointment={i.id}
+                  version={i.version}
+                  status={i.status}
+                  admin={admin}
                   onChange={() => refresh((value) => value + 1)}
                 />
               )}

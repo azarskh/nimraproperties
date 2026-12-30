@@ -896,6 +896,64 @@ export type Database = {
         Args: { appointment: string; stop_position: number; version: string; available: boolean };
         Returns: undefined;
       };
+      managed_visit_payment_status: { Args: { appointment: string }; Returns: Json };
+      submit_managed_visit_payment: {
+        Args: { acceptance: string; reference: string };
+        Returns: undefined;
+      };
+      review_managed_visit_payment: {
+        Args: {
+          acceptance: string;
+          received: boolean;
+          receipt: string;
+          received_at: string | null;
+          note: string;
+          cash_exception?: boolean;
+        };
+        Returns: undefined;
+      };
+      visit_checkout_config: { Args: never; Returns: Json };
+      save_visit_checkout_config: { Args: { config: Json }; Returns: undefined };
+      mark_managed_visit_travel: {
+        Args: { appointment: string; appointment_version: string };
+        Returns: undefined;
+      };
+      complete_managed_visit_refund: {
+        Args: { acceptance: string; reference: string; note: string };
+        Returns: undefined;
+      };
+      managed_visit_cancellation_status: { Args: { appointment: string }; Returns: Json };
+      review_managed_visit_quote: {
+        Args: { appointment: string; override_paise: number | null; reason: string };
+        Returns: number;
+      };
+      brokerage_settlement_context: { Args: { appointment: string }; Returns: Json };
+      close_brokerage_settlement: {
+        Args: {
+          property: string;
+          seeker: string;
+          kind: string;
+          value_paise: number;
+          base_rent: number | null;
+          closed: string;
+          accepted_booking: string;
+          eligible_payments: string[];
+          notes: string;
+        };
+        Returns: string;
+      };
+      record_brokerage_receipt: {
+        Args: {
+          settlement: string;
+          party: string;
+          paid_paise: number;
+          reference: string;
+          received: string;
+        };
+        Returns: undefined;
+      };
+      admin_financial_operations: { Args: never; Returns: Json };
+      admin_operational_holds: { Args: never; Returns: Json };
       calendar_action: { Args: { payload: Json }; Returns: undefined };
       manage_admin_block: {
         Args: {

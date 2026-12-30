@@ -23,8 +23,27 @@ it("keeps separate property leads, excludes staff and never exports extra privat
       { id: "1", buyer_id: "u", property_id: "a" },
       { id: "2", buyer_id: "u", property_id: "b" },
     ],
-    appointments: [{ kind: "visit", property_id: "b", buyer: "u", status: "requested" }],
+    appointments: [
+      { kind: "visit", property_id: "b", buyer: "u", status: "requested" },
+      { id: "tour-1", kind: "visit", property_id: "b", buyer: "u", status: "scheduled" },
+    ],
     appointment_events: [],
+    managed_visit_stops: [
+      {
+        appointment_id: "tour-1",
+        position: 2,
+        property_reference: "PR1",
+        listing_title: "Second stop",
+      },
+    ],
+    managed_visit_payments: [
+      {
+        acceptance_id: "payment-1",
+        amount_paise: 25000,
+        upi_id: "not-for-workbook@example",
+        receipt_reference: "not-for-workbook",
+      },
+    ],
     property_status_requests: [],
     activity_logs: [],
   };
@@ -34,7 +53,11 @@ it("keeps separate property leads, excludes staff and never exports extra privat
   expect(b.Leads?.[1]).toContain("PR1");
   expect(b.Leads?.[1]).not.toContain("requested");
   expect(b.Leads?.[2]).toContain("PR2");
-  expect(b.Leads?.[2]).toContain("requested");
+  expect(b.Leads?.[2]).toContain("requested, scheduled");
+  expect(b.Leads?.[1]).toContain("scheduled");
+  expect(b["Tour Stops"][1]).toContain("PR1");
+  expect(b["Visit Payments"][1]).toContain(25000);
+  expect(JSON.stringify(b["Visit Payments"])).not.toContain("not-for-workbook");
 });
 it("drops private analytics routes and removes identifiers", () => {
   const view = (url: string) => publicPage({ url, type: "pageview" });

@@ -3,7 +3,9 @@ import { z } from "zod";
 import type { ManagedVisitStop } from "@/lib/managed-visits";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
+import { ManagedVisitPayment } from "./ManagedVisitPayment";
 import { toast } from "sonner";
 
 const termsSchema = z.object({
@@ -153,6 +155,46 @@ export function ManagedVisitDetails({
             <Button disabled={busy}>Approve tour grouping</Button>
           </form>
         )}
+      {role === "admin" && ["requested", "reschedule_requested"].includes(first.status) && (
+        <details className="rounded border p-3">
+          <summary className="cursor-pointer font-medium">Review visit quote</summary>
+          <form
+            className="mt-2 space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              const override = String(form.get("override") ?? "");
+              const reason = String(form.get("reason") ?? "");
+              void save(
+                () =>
+                  supabase.rpc("review_managed_visit_quote", {
+                    appointment,
+                    override_paise: override ? Math.round(Number(override) * 100) : null,
+                    reason,
+                  }),
+                "Visit quote reviewed",
+              );
+            }}
+          >
+            <label className="block space-y-1">
+              <span>Custom total in ₹ (optional)</span>
+              <Input type="number" name="override" step="0.01" min="0" max="20000000" />
+            </label>
+            <label className="block space-y-1">
+              <span>Reason for quote review</span>
+              <Textarea name="reason" required minLength={5} maxLength={1000} />
+            </label>
+            <Button disabled={busy}>Save quote review</Button>
+          </form>
+        </details>
+      )}
+      {role !== "seller" && first.fee_paise != null && first.fee_paise > 0 && (
+        <ManagedVisitPayment
+          appointment={appointment}
+          admin={role === "admin"}
+          refresh={onChange}
+        />
+      )}
       {role === "buyer" && terms && !accepted && (
         <form
           className="space-y-2"

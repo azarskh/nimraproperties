@@ -8,6 +8,7 @@ const labels: Record<string, string> = {
   ready_to_publish: "Ready to publish",
   under_verification: "Being verified",
   no_show: "No-show",
+  payment_hold: "Reserved for payment",
 };
 
 const positive = new Set(["published", "approved", "confirmed", "scheduled", "completed", "paid"]);
@@ -22,6 +23,9 @@ const pending = new Set([
   "ready_to_publish",
   "under_verification",
   "unpaid",
+  "payment_hold",
+  "pending_verification",
+  "late_review",
 ]);
 const negative = new Set(["rejected", "cancelled", "no_show", "declined"]);
 

@@ -1,0 +1,167 @@
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+
+const configSchema = z.object({
+  upi_id: z.string().nullable(),
+  payee_name: z.string().nullable(),
+  qr_object: z.string().nullable(),
+  instructions: z.string().nullable(),
+  terms_version: z.string().nullable(),
+  terms: z.string().nullable(),
+  origin_label: z.string().nullable(),
+  origin_maps_url: z.string().nullable(),
+});
+
+export function VisitCheckoutSettings() {
+  const [open, setOpen] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(false);
+  const [config, setConfig] = useState<z.infer<typeof configSchema> | null>(null);
+
+  useEffect(() => {
+    if (!open) return;
+    let active = true;
+    setConfig(null);
+    setError(false);
+    void supabase.rpc("visit_checkout_config").then(({ data, error }) => {
+      if (!active) return;
+      const parsed = configSchema.safeParse(data);
+      setError(Boolean(error) || !parsed.success);
+      if (parsed.success) setConfig(parsed.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [open]);
+
+  async function save(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!config || busy) return;
+    const form = new FormData(event.currentTarget);
+    const fields = Object.fromEntries(
+      Object.keys(config).map((field) => [field, String(form.get(field) ?? "")]),
+    );
+    const file = form.get("qr");
+    setBusy(true);
+    try {
+      fields["qr_object"] = form.get("remove_qr") === "on" ? "" : (config.qr_object ?? "");
+      if (file instanceof File && file.size) {
+        const extension = { "image/png": "png", "image/jpeg": "jpg", "image/webp": "webp" }[
+          file.type
+        ];
+        if (!extension || file.size > 2 * 1024 * 1024) {
+          toast.error("Choose a PNG, JPEG or WebP QR image up to 2 MB.");
+          return;
+        }
+        const object = `${crypto.randomUUID()}.${extension}`;
+        const result = await supabase.storage.from("visit-payment-qr").upload(object, file);
+        if (result.error) {
+          toast.error("Could not upload the QR image.");
+          return;
+        }
+        fields["qr_object"] = object;
+      }
+      const result = await supabase.rpc("save_visit_checkout_config", { config: fields });
+      if (result.error) {
+        toast.error(
+          result.error.message === "Change the agreement version when the wording changes"
+            ? result.error.message
+            : "Could not save. Check the UPI details, Maps link and agreement fields.",
+        );
+        return;
+      }
+      setOpen(false);
+      toast.success("Visit checkout settings saved");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
+      <DialogTrigger asChild>
+        <Button size="sm" variant="outline">
+          Visit checkout settings
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] overflow-y-auto">
+        <DialogHeader>
+          <DialogTitle>Visit checkout settings</DialogTitle>
+          <DialogDescription>
+            Configure the public service origin, approved Seeker agreement and business payment
+            details.
+          </DialogDescription>
+        </DialogHeader>
+        {error && <p role="alert">Could not load checkout settings.</p>}
+        {!error && !config && <p role="status">Loading checkout settings…</p>}
+        {config && (
+          <form onSubmit={(event) => void save(event)} className="space-y-3">
+            <label className="block space-y-1">
+              <span>Public Dhanori landmark</span>
+              <Input name="origin_label" defaultValue={config.origin_label ?? ""} />
+            </label>
+            <label className="block space-y-1">
+              <span>Google Maps link</span>
+              <Input
+                type="url"
+                name="origin_maps_url"
+                defaultValue={config.origin_maps_url ?? ""}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span>Business UPI ID</span>
+              <Input name="upi_id" defaultValue={config.upi_id ?? ""} />
+            </label>
+            <label className="block space-y-1">
+              <span>UPI display name</span>
+              <Input name="payee_name" maxLength={120} defaultValue={config.payee_name ?? ""} />
+            </label>
+            <label className="block space-y-1">
+              <span>{config.qr_object ? "Replace UPI QR image" : "UPI QR image"}</span>
+              <Input type="file" name="qr" accept="image/png,image/jpeg,image/webp" />
+            </label>
+            {config.qr_object && (
+              <label className="flex gap-2">
+                <input name="remove_qr" type="checkbox" /> Remove QR from future payments
+              </label>
+            )}
+            <label className="block space-y-1">
+              <span>Payment instructions</span>
+              <Textarea
+                name="instructions"
+                maxLength={2000}
+                defaultValue={config.instructions ?? ""}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span>Agreement version</span>
+              <Input
+                name="terms_version"
+                maxLength={100}
+                defaultValue={config.terms_version ?? ""}
+              />
+            </label>
+            <label className="block space-y-1">
+              <span>Approved Seeker agreement</span>
+              <Textarea name="terms" maxLength={20000} rows={5} defaultValue={config.terms ?? ""} />
+            </label>
+            <Button disabled={busy}>{busy ? "Saving…" : "Save checkout settings"}</Button>
+          </form>
+        )}
+      </DialogContent>
+    </Dialog>
+  );
+}

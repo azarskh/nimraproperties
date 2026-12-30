@@ -1,3 +1,4 @@
+import { FinancialOperations } from "@/components/admin/FinancialOperations";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -36,6 +37,7 @@ function AdminDashboard() {
     revisions: number;
     newLeads: number;
     unpaidShoots: number;
+    today: { id: string; kind: string; title: string; start: string }[];
     upcoming: { id: string; kind: string; title: string; start: string }[];
   } | null>(null);
   const [counts, setCounts] = useState<Counts | null>(null);
@@ -89,6 +91,16 @@ function AdminDashboard() {
         title: string;
         start: string | null;
       }[];
+      const clock = new Date();
+      const day = (time: Date) => time.toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+      const scheduled = events
+        .filter(
+          (event): event is typeof event & { start: string } =>
+            event.status === "scheduled" &&
+            Boolean(event.start) &&
+            ["visit", "shoot"].includes(event.kind),
+        )
+        .sort((left, right) => Date.parse(left.start) - Date.parse(right.start));
       setOperations({
         buyers: buyers.count ?? 0,
         published: published.count ?? 0,
@@ -97,9 +109,12 @@ function AdminDashboard() {
         revisions: Array.isArray(revisions.data) ? revisions.data.length : 0,
         newLeads: leads.count ?? 0,
         unpaidShoots: unpaid.count ?? 0,
-        upcoming: events
-          .filter((e) => e.status === "scheduled" && e.start && new Date(e.start) > new Date())
-          .slice(0, 5) as { id: string; kind: string; title: string; start: string }[],
+        today: scheduled.filter((event) => day(new Date(event.start)) === day(clock)),
+        upcoming: scheduled
+          .filter(
+            (event) => new Date(event.start) > clock && day(new Date(event.start)) !== day(clock),
+          )
+          .slice(0, 5),
       });
     })();
     return () => {
@@ -135,6 +150,43 @@ function AdminDashboard() {
           Review seller listings, manage properties, and follow buyer interest.
         </p>
       </div>
+      <div className="mt-4">
+        <FinancialOperations />
+      </div>
+      <section className="mt-5 rounded-xl border bg-card p-4">
+        <h2 className="text-lg font-semibold text-primary">Today’s schedule (IST)</h2>
+        {operations?.today.length ? (
+          <ul className="mt-2 divide-y">
+            {operations.today.map((event) => (
+              <li key={event.id} className="py-2">
+                <Link
+                  to={
+                    event.kind === "visit"
+                      ? "/admin/visits/$visitId"
+                      : "/admin/photoshoots/$shootId"
+                  }
+                  params={event.kind === "visit" ? { visitId: event.id } : { shootId: event.id }}
+                  className="text-primary underline"
+                >
+                  {new Date(event.start).toLocaleTimeString("en-IN", {
+                    timeZone: "Asia/Kolkata",
+                    hour: "numeric",
+                    minute: "2-digit",
+                  })}
+                  {" · "}
+                  {event.kind === "visit" ? "Site visit" : "Photoshoot"}
+                  {" · "}
+                  {event.title}
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="mt-2 text-sm text-muted-foreground">
+            {operations ? "No confirmed appointments today." : "Loading today’s appointments…"}
+          </p>
+        )}
+      </section>
       <ListingUpdates compact />
       <section className="mt-6 rounded-xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">

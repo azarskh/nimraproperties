@@ -2,6 +2,7 @@ import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
+import { VisitCheckoutSettings } from "@/components/admin/VisitCheckoutSettings";
 import { AppointmentCalendar } from "@/components/admin/AppointmentCalendar";
 import { StatusBadge } from "@/components/ui/status-badge";
 type Appointment = {
@@ -46,6 +47,7 @@ function Visits() {
         Manage admin availability
       </Link>
       <div className="mt-5 flex flex-wrap gap-3">
+        <VisitCheckoutSettings />
         <button
           className={`rounded-md border px-4 py-2 ${view === "list" ? "bg-primary text-primary-foreground" : ""}`}
           aria-pressed={view === "list"}
