@@ -1,4 +1,6 @@
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
+import { OwnerListingOptions, type MediaPlan } from "@/components/property/OwnerListingOptions";
+import { useOwnerListingAgreement } from "@/lib/owner-agreement";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -250,6 +252,9 @@ export function SellerPropertyForm({
     setConfirmOpen(true);
   }
 
+  const newListing = !revision && !initialApplication;
+  const consent = useOwnerListingAgreement(newListing);
+  const [mediaPlan, setMediaPlan] = useState<MediaPlan>("own_photos");
   async function confirmSubmission(draft = false) {
     if (busy) return;
     const invalid = areaError(terms, form.category, form.carpet_area);
@@ -270,6 +275,9 @@ export function SellerPropertyForm({
         error: userError,
       } = await supabase.auth.getUser();
       if (userError || !user) throw new Error("Your session has expired. Please sign in again.");
+      await consent.recordAcceptance();
+      if (newListing && files.length === 0 && mediaPlan === "own_photos")
+        throw new Error("Upload a photo or choose a Nimra photoshoot.");
       for (const { file } of files) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
         const path = `${user.id}/${crypto.randomUUID()}-${safeName}`;
@@ -310,6 +318,7 @@ export function SellerPropertyForm({
             is_cover: position === 0,
           })),
           submitted_from: "seller_portal",
+          ...(newListing ? { media_plan: mediaPlan } : {}),
         },
         photo_paths: nextPhotoPaths,
         owner_name: p.owner_name ?? form.owner_name,
@@ -427,6 +436,9 @@ export function SellerPropertyForm({
         </Button>
       </div>
       <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
+        {newListing && (
+          <OwnerListingOptions consent={consent} mediaPlan={mediaPlan} onMediaPlan={setMediaPlan} />
+        )}
         <div className="space-y-1.5 md:col-span-2">
           <Label htmlFor="seller-property-title">Property title *</Label>
           <Input

@@ -29,8 +29,8 @@ import { AdminNotifications } from "@/components/admin/AdminNotifications";
 const NAV = [
   { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Properties", to: "/admin/properties", icon: Building2 },
-  { label: "Buyers", to: "/admin/buyers", icon: Users },
-  { label: "Sellers", to: "/admin/sellers", icon: Users },
+  { label: "Seekers", to: "/admin/buyers", icon: Users },
+  { label: "Owners", to: "/admin/sellers", icon: Users },
   { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
   { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
   { label: "Photoshoots", to: "/admin/photoshoots", icon: Camera },

@@ -1,5 +1,7 @@
 import { productionOrigin } from "@/lib/production-url";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
+import { OwnerListingOptions, type MediaPlan } from "@/components/property/OwnerListingOptions";
+import { useOwnerListingAgreement } from "@/lib/owner-agreement";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { phoneField, sellerAccess, authMessage } from "@/lib/seller-auth";
@@ -31,7 +33,7 @@ export const Route = createFileRoute("/list-property")({
       {
         name: "description",
         content:
-          "Submit your property to Nimra Properties for review and track its progress from your seller account.",
+          "Submit your property to Nimra Properties for review and track its progress from your Owner account.",
       },
       { property: "og:title", content: "List Your Property | Nimra Properties" },
       { property: "og:description", content: "Get the right exposure for your property in Pune." },
@@ -135,6 +137,8 @@ function ListProperty() {
     e.target.value = "";
   }
 
+  const consent = useOwnerListingAgreement();
+  const [mediaPlan, setMediaPlan] = useState<MediaPlan>("own_photos");
   async function submitProperty(userId: string) {
     const parsed = schema.safeParse(f);
     if (!parsed.success) {
@@ -144,6 +148,9 @@ function ListProperty() {
     setBusy(true);
     const uploaded: string[] = [];
     try {
+      await consent.recordAcceptance();
+      if (photos.length === 0 && mediaPlan === "own_photos")
+        throw new Error("Upload a photo or choose a Nimra photoshoot.");
       for (const { file } of photos) {
         const safeName = file.name.replace(/[^a-zA-Z0-9._-]/g, "-");
         const path = `${userId}/${crypto.randomUUID()}-${safeName}`;
@@ -168,6 +175,7 @@ function ListProperty() {
           is_cover: position === 0,
         })),
         submitted_from: "seller_portal",
+        media_plan: mediaPlan,
       };
       const { error } = await supabase.rpc("submit_seller_application", {
         _data: {
@@ -382,6 +390,7 @@ function ListProperty() {
         <AmenitySelector value={amenities} onChange={setAmenities} />
       </div>
       <div className="space-y-2 md:col-span-2">
+        <OwnerListingOptions consent={consent} mediaPlan={mediaPlan} onMediaPlan={setMediaPlan} />
         <Label htmlFor="property-photos">Property photos (up to 8, 10 MB each)</Label>
         <label
           htmlFor="property-photos"
@@ -504,7 +513,7 @@ function ListProperty() {
                 <div className="rounded-lg bg-secondary/60 p-4 text-sm md:col-span-2">
                   <p className="font-medium text-primary">Your property details are ready</p>
                   <p className="mt-1 text-muted-foreground">
-                    Create your seller account to send the listing for review. You will be signed in
+                    Create your Owner account to send the listing for review. You will be signed in
                     and taken to your dashboard afterward.
                   </p>
                 </div>
@@ -557,8 +566,8 @@ function ListProperty() {
                   }}
                 >
                   {accountMode === "signup"
-                    ? "Already have a seller account? Sign in"
-                    : "Need a new seller account? Create one"}
+                    ? "Already have a Owner account? Sign in"
+                    : "Need a new Owner account? Create one"}
                 </button>
                 <button
                   type="button"
@@ -597,7 +606,7 @@ function ListProperty() {
           <div className="border-t pt-4">
             <h3 className="font-semibold text-primary">What happens next?</h3>
             <ol className="mt-2 list-inside list-decimal space-y-1.5 text-muted-foreground">
-              <li>Create your seller account</li>
+              <li>Create your Owner account</li>
               <li>Send your details for review</li>
               <li>Our team checks the listing</li>
               <li>Approved listings are published</li>
@@ -607,7 +616,7 @@ function ListProperty() {
             to="/seller/login"
             className="block border-t pt-4 font-medium text-primary underline underline-offset-4"
           >
-            Already have a seller account? Sign in
+            Already have a Owner account? Sign in
           </Link>
         </aside>
       </div>

@@ -1,0 +1,357 @@
+import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
+import { z } from "zod";
+import { toast } from "sonner";
+import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { StatusBadge } from "@/components/ui/status-badge";
+
+const catalogue = z.array(
+  z.object({
+    code: z.string(),
+    title: z.string(),
+    description: z.string(),
+    available: z.boolean(),
+    fee_paise: z.number().nullable(),
+  }),
+);
+const records = z.array(
+  z.object({
+    id: z.string(),
+    service_code: z.string(),
+    request_notes: z.string(),
+    status: z.string(),
+    quoted_fee_paise: z.number().nullable(),
+    response_notes: z.string().nullable(),
+    created_at: z.string(),
+  }),
+);
+const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const price = (value: number | null) =>
+  value == null ? "Request a quote" : currency.format(value / 100);
+const paise = (form: FormData) => {
+  const amount = String(form.get("amount") ?? "");
+  return amount ? Math.round(Number(amount) * 100) : null;
+};
+
+export function OwnerServices({
+  appointment,
+  admin = false,
+  properties = [],
+}: {
+  appointment?: string;
+  admin?: boolean;
+  properties?: { id: string; title: string }[];
+}) {
+  const [services, setServices] = useState<z.infer<typeof catalogue> | null>(null);
+  const [requests, setRequests] = useState<z.infer<typeof records>>([]);
+  const [failed, setFailed] = useState(false);
+  const [ownerTerms, setOwnerTerms] = useState<{ version: string; text: string } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [revision, reload] = useState(0);
+  useEffect(() => {
+    let active = true;
+    if (admin && !appointment) {
+      void supabase.rpc("owner_listing_terms").then(({ data }) => {
+        const parsed = z.object({ version: z.string(), text: z.string() }).safeParse(data);
+        if (active) setOwnerTerms(parsed.success ? parsed.data : null);
+      });
+    }
+    void Promise.all([
+      supabase.rpc("owner_service_catalogue"),
+      admin && !appointment
+        ? Promise.resolve({ data: [], error: null })
+        : supabase.rpc("owner_service_records", appointment ? { appointment } : {}),
+    ]).then(([catalog, history]) => {
+      if (!active) return;
+      const serviceData = catalogue.safeParse(catalog.data);
+      const requestData = records.safeParse(history.data);
+      setFailed(!!catalog.error || !!history.error || !serviceData.success || !requestData.success);
+      if (serviceData.success) setServices(serviceData.data);
+      if (requestData.success) setRequests(requestData.data);
+    });
+    return () => {
+      active = false;
+    };
+  }, [admin, appointment, revision]);
+
+  async function save(action: () => PromiseLike<{ error: unknown }>, message: string) {
+    if (busy) return false;
+    setBusy(true);
+    try {
+      const { error } = await action();
+      if (error) {
+        toast.error("Could not save. Check your details and try again.");
+        return false;
+      }
+      toast.success(message);
+      reload((value) => value + 1);
+      return true;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (failed)
+    return (
+      <p role="alert" className="my-4">
+        Could not load property services.
+      </p>
+    );
+  if (!services)
+    return (
+      <p role="status" className="my-4">
+        Loading property services…
+      </p>
+    );
+  if (admin && appointment && !requests.length) return null;
+  return (
+    <section className="my-5 space-y-3 rounded-lg border bg-card p-4">
+      <h2 className="text-lg font-semibold text-primary">
+        {admin && appointment ? "Service enquiry" : "Property services"}
+      </h2>
+      {!admin && !appointment && (
+        <>
+          {services.some((service) => service.code === "photography") && (
+            <Button variant="outline" asChild>
+              <Link to="/seller/photoshoots" search={{}}>
+                Request a professional photoshoot
+              </Link>
+            </Button>
+          )}
+          <form
+            className="grid gap-3"
+            onSubmit={async (event) => {
+              event.preventDefault();
+              const target = event.currentTarget;
+              const form = new FormData(target);
+              const success = await save(
+                () =>
+                  supabase.rpc("request_owner_service", {
+                    service: String(form.get("service") ?? ""),
+                    property: String(form.get("property") ?? "") || null,
+                    notes: String(form.get("notes") ?? ""),
+                  }),
+                "Service enquiry sent",
+              );
+              if (success) target.reset();
+            }}
+          >
+            <label className="space-y-1">
+              <span>Service</span>
+              <select
+                className="block h-10 w-full rounded border bg-background px-3 pr-9"
+                name="service"
+                required
+                defaultValue=""
+              >
+                <option value="">Choose a service</option>
+                {services
+                  .filter((service) => service.code !== "photography")
+                  .map((service) => (
+                    <option key={service.code} value={service.code}>
+                      {service.title} · {price(service.fee_paise)}
+                    </option>
+                  ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span>Property (optional)</span>
+              <select
+                className="block h-10 w-full rounded border bg-background px-3 pr-9"
+                name="property"
+              >
+                <option value="">No listing yet</option>
+                {properties.map((property) => (
+                  <option key={property.id} value={property.id}>
+                    {property.title}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <label className="space-y-1">
+              <span>What help do you need?</span>
+              <Textarea name="notes" required minLength={5} maxLength={2000} />
+            </label>
+            <Button className="w-fit" disabled={busy}>
+              Send service enquiry
+            </Button>
+          </form>
+        </>
+      )}
+      {admin && !appointment && (
+        <details>
+          <summary className="cursor-pointer font-medium">
+            Manage service availability and indicative pricing
+          </summary>
+          <div className="mt-3 divide-y">
+            {services.map((service) => (
+              <form
+                key={service.code}
+                className="space-y-2 py-3"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const form = new FormData(event.currentTarget);
+                  void save(
+                    () =>
+                      supabase.rpc("manage_owner_service", {
+                        service: service.code,
+                        enabled: form.get("enabled") === "on",
+                        description: String(form.get("description") ?? ""),
+                        price_paise: paise(form),
+                      }),
+                    "Service settings updated",
+                  );
+                }}
+              >
+                <label className="flex items-center gap-2">
+                  <input type="checkbox" name="enabled" defaultChecked={service.available} />{" "}
+                  {service.title}
+                </label>
+                <label className="block">
+                  Description
+                  <Textarea
+                    name="description"
+                    required
+                    minLength={5}
+                    maxLength={1200}
+                    defaultValue={service.description}
+                  />
+                </label>
+                <label className="block">
+                  Indicative price (₹, optional)
+                  <Input
+                    type="number"
+                    name="amount"
+                    min="0"
+                    step="0.01"
+                    defaultValue={service.fee_paise == null ? "" : service.fee_paise / 100}
+                  />
+                </label>
+                <Button disabled={busy} variant="outline" size="sm">
+                  Save service
+                </Button>
+              </form>
+            ))}
+          </div>
+        </details>
+      )}
+      {admin && !appointment && (
+        <details>
+          <summary className="cursor-pointer font-medium">Owner brokerage agreement</summary>
+          <form
+            className="mt-2 space-y-2"
+            onSubmit={(event) => {
+              event.preventDefault();
+              const form = new FormData(event.currentTarget);
+              void save(
+                () =>
+                  supabase.rpc("manage_owner_listing_terms", {
+                    version: String(form.get("version") ?? ""),
+                    agreement: String(form.get("agreement") ?? ""),
+                  }),
+                "Owner agreement settings saved",
+              );
+            }}
+          >
+            <p>
+              Use approved wording for zero Owner rental brokerage and one percent on successful
+              resales.
+            </p>
+            <label className="block">
+              Agreement version
+              <Input
+                name="version"
+                maxLength={100}
+                defaultValue={ownerTerms?.version ?? ""}
+                key={ownerTerms?.version}
+              />
+            </label>
+            <label className="block">
+              Approved terms
+              <Textarea
+                name="agreement"
+                rows={4}
+                maxLength={20000}
+                defaultValue={ownerTerms?.text ?? ""}
+                key={ownerTerms?.text}
+              />
+            </label>
+            <Button disabled={busy}>Save Owner agreement</Button>
+          </form>
+        </details>
+      )}
+      {requests.map((request) => (
+        <article key={request.id} className="space-y-2 rounded border p-3">
+          <h3 className="font-semibold">
+            {services.find(({ code }) => code === request.service_code)?.title ??
+              "Property service"}
+          </h3>
+          <StatusBadge status={request.status} />
+          <p className="whitespace-pre-wrap break-words">{request.request_notes}</p>
+          {request.response_notes && (
+            <p className="whitespace-pre-wrap break-words">{request.response_notes}</p>
+          )}
+          {request.quoted_fee_paise != null && <p>{price(request.quoted_fee_paise)}</p>}
+          {admin && !["closed", "cancelled"].includes(request.status) && (
+            <form
+              className="space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                void save(
+                  () =>
+                    supabase.rpc("manage_owner_service_request", {
+                      request: request.id,
+                      next_status: String(form.get("status")),
+                      price_paise: paise(form),
+                      response: String(form.get("response") ?? ""),
+                    }),
+                  "Service enquiry updated",
+                );
+              }}
+            >
+              <label className="block">
+                Status
+                <select
+                  className="block h-10 w-full rounded border bg-background px-3 pr-9"
+                  name="status"
+                >
+                  <option value="contacted">Contacted</option>
+                  <option value="quoted">Quoted</option>
+                  <option value="closed">Closed</option>
+                  <option value="cancelled">Cancelled</option>
+                </select>
+              </label>
+              <label className="block">
+                Quote amount (₹, optional)
+                <Input
+                  type="number"
+                  min="0"
+                  step="0.01"
+                  name="amount"
+                  defaultValue={
+                    request.quoted_fee_paise == null ? "" : request.quoted_fee_paise / 100
+                  }
+                />
+              </label>
+              <label className="block">
+                Response shared with the Owner
+                <Textarea
+                  name="response"
+                  required
+                  minLength={5}
+                  maxLength={2000}
+                  defaultValue={request.response_notes ?? ""}
+                />
+              </label>
+              <Button disabled={busy}>Save service enquiry</Button>
+            </form>
+          )}
+        </article>
+      ))}
+    </section>
+  );
+}

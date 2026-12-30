@@ -1,3 +1,4 @@
+import { SeekerBrokerage } from "@/components/SeekerBrokerage";
 import { Appointments } from "@/components/Appointments";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -17,11 +18,11 @@ export const Route = createFileRoute("/buyer/dashboard")({
     appointment: typeof s["appointment"] === "string" ? s["appointment"] : undefined,
   }),
   component: Dashboard,
-  head: () => ({ meta: [{ title: "Buyer dashboard | Nimra Properties" }] }),
+  head: () => ({ meta: [{ title: "Seeker dashboard | Nimra Properties" }] }),
 });
 function Dashboard() {
   const { section, appointment } = Route.useSearch();
-  const home = !["profile", "password", "visits", "enquiries"].includes(section || "");
+  const home = !["profile", "password", "visits", "enquiries", "brokerage"].includes(section || "");
   const { ids, rename } = useSaved();
   const [profile, set] = useState<Tables<"buyer_profiles"> | null>(null),
     [leads, history] = useState<Database["public"]["Functions"]["my_enquiries"]["Returns"]>([]),
@@ -117,9 +118,11 @@ function Dashboard() {
                     : "My Site Visits"
                   : section === "enquiries"
                     ? "My Enquiries"
-                    : section === "profile"
-                      ? "My Profile"
-                      : "Change Password"}
+                    : section === "brokerage"
+                      ? "My Brokerage"
+                      : section === "profile"
+                        ? "My Profile"
+                        : "Change Password"}
           </h1>
           {locked ? (
             <Button variant="outline" onClick={signOut}>
@@ -131,6 +134,7 @@ function Dashboard() {
             </Button>
           ) : null}
         </header>
+        {profile && !locked && section === "brokerage" && <SeekerBrokerage />}
         {profile && !locked && section === "visits" && (
           <>
             {appointment && (

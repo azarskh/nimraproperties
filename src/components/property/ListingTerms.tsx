@@ -1,5 +1,6 @@
 import {
   days,
+  propertyAccessOptions,
   periods,
   readTerms,
   isResidentialRental,
@@ -310,7 +311,8 @@ function Availability({ value: v, change }: { value: Slots; change: (v: Slots) =
         Preferred visit times · Private
       </summary>
       <p className="my-2 text-xs text-muted-foreground">
-        Choose preferred start times in India. This does not book visits.
+        Choose preferred start times in India. Nimra coordinates and conducts visits. Owners do not
+        pay a visit fee.
       </p>
       {days.map((day) => {
         const times = v.days[day] ?? [];
@@ -388,7 +390,20 @@ function Availability({ value: v, change }: { value: Slots; change: (v: Slots) =
         </Button>
       ))}
       <label className="mt-3 block text-sm">
-        Visit instructions
+        Who will provide access?
+        <select
+          className="block h-10 w-full rounded border bg-background px-3 pr-9"
+          value={v.access ?? ""}
+          onChange={(event) => change({ ...v, access: event.target.value })}
+        >
+          <option value="">Discuss access with Nimra</option>
+          {propertyAccessOptions.map((option) => (
+            <option key={option}>{option}</option>
+          ))}
+        </select>
+      </label>
+      <label className="mt-3 block text-sm">
+        Private access instructions
         <Textarea
           maxLength={1000}
           value={v.instructions}
@@ -438,7 +453,8 @@ export function TermsSummary({
       ...days.map((d) => [d, v.days[d]?.join(", ")]),
       ["Visit length", v.duration && v.duration + " min"],
       ["Unavailable", v.dates.join(", ")],
-      ["Visit instructions", v.instructions],
+      ["Property access", v.access ?? ""],
+      ["Private access instructions", v.instructions],
     );
   return (
     <dl className="my-4 grid gap-3 rounded-xl border bg-card p-4 text-sm sm:grid-cols-2">

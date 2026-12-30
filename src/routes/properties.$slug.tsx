@@ -103,7 +103,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function PropertyDetail() {
-  const { property: p, similar, visitQuote } = Route.useLoaderData();
+  const { property: p, similar, visitQuote, walkthrough } = Route.useLoaderData();
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const photos = p!.photo_urls;
@@ -351,6 +351,19 @@ function PropertyDetail() {
                   </div>
                   <div className="rounded-xl border bg-card p-4">
                     <h2 className="mb-3 text-section-title">Key Features</h2>
+                    {walkthrough && (
+                      <section className="my-5 space-y-2">
+                        <h2 className="text-section-title">Property video walkthrough</h2>
+                        <video
+                          src={walkthrough}
+                          aria-label="Property video walkthrough"
+                          controls
+                          playsInline
+                          preload="none"
+                          className="max-h-[32rem] w-full rounded-lg bg-black"
+                        />
+                      </section>
+                    )}
                     <AmenityDisplay selected={prop.amenities} />
                   </div>
                 </div>

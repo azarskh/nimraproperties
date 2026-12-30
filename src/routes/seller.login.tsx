@@ -29,7 +29,7 @@ function SellerLogin() {
     setBusy(true);
     try {
       await sellerAccess(mode, email, password, fullName, phone);
-      if (mode === "signup") toast.success("Your seller account is ready.");
+      if (mode === "signup") toast.success("Your Owner account is ready.");
       await navigate({ to: "/seller/dashboard" });
     } catch (error) {
       toast.error(
@@ -45,7 +45,7 @@ function SellerLogin() {
 
   return (
     <AuthShell
-      title={mode === "signin" ? "Seller sign in" : "Create your seller account"}
+      title={mode === "signin" ? "Owner sign in" : "Create your Owner account"}
       description={
         mode === "signin"
           ? "Sign in to manage your property submissions."

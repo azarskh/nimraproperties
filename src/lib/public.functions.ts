@@ -187,9 +187,21 @@ export const getPublicProperty = createServerFn({ method: "GET" })
       .eq("slug", data.slug)
       .eq("status", "published")
       .maybeSingle();
-    if (!row) return { property: null, similar: [] as PublicProperty[], visitQuote: null };
+    if (!row)
+      return {
+        property: null,
+        similar: [] as PublicProperty[],
+        visitQuote: null,
+        walkthrough: null,
+      };
     const [property] = await withSignedPhotos(sb, [row as Record<string, unknown>]);
-    if (!property) return { property: null, similar: [] as PublicProperty[], visitQuote: null };
+    if (!property)
+      return {
+        property: null,
+        similar: [] as PublicProperty[],
+        visitQuote: null,
+        walkthrough: null,
+      };
     const { data: sim } = await sb
       .from("properties")
       .select(PUBLIC_COLS)
@@ -205,5 +217,20 @@ export const getPublicProperty = createServerFn({ method: "GET" })
         fee_paise: z.number().int().nonnegative().nullable(),
       })
       .safeParse(rawQuote);
-    return { property, similar, visitQuote: quote.success ? quote.data : null };
+    let walkthrough: string | null = null;
+    try {
+      const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+      const { data: path } = await supabaseAdmin.rpc("published_walkthrough_path", {
+        property: property.id,
+      });
+      if (path) {
+        const { data: signed } = await supabaseAdmin.storage
+          .from("property-walkthroughs")
+          .createSignedUrl(path, 300);
+        walkthrough = signed?.signedUrl ?? null;
+      }
+    } catch {
+      // Property details remain available if the walkthrough service is unavailable.
+    }
+    return { property, similar, visitQuote: quote.success ? quote.data : null, walkthrough };
   });

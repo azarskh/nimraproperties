@@ -48,11 +48,18 @@ export const rentalUseKeys = Object.keys(rentalUseOptions) as (keyof typeof rent
 export function isResidentialRental(category: string, purpose: string) {
   return category === "residential" && (purpose === "rent" || purpose === "lease");
 }
+export const propertyAccessOptions = [
+  "Owner",
+  "Caretaker",
+  "Building security",
+  "Authorised representative",
+] as const;
 export type Slots = {
   days: Record<string, string[]>;
   duration: string;
   dates: string[];
   instructions: string;
+  access?: string;
 };
 type Fields = Record<string, string>;
 export const existingSpecificationLabels = {
@@ -122,6 +129,7 @@ export function readTerms(input?: unknown): Terms {
       duration: str(v["duration"]),
       dates: strings(v["dates"]),
       instructions: str(v["instructions"]),
+      access: str(v["access"]),
     },
   };
 }

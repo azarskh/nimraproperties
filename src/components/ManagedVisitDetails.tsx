@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import type { ManagedVisitStop } from "@/lib/managed-visits";
+import { readTerms } from "@/lib/listing-terms";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -91,6 +92,68 @@ export function ManagedVisitDetails({
                   ? "Owner unavailable"
                   : "Access pending"}
             </p>
+            {role === "admin" && stop.admin_access && (
+              <details>
+                <summary className="cursor-pointer font-medium">
+                  Private Owner access details
+                </summary>
+                <dl className="mt-2 space-y-1 text-sm">
+                  <div>
+                    <dt className="inline font-medium">Owner </dt>
+                    <dd className="inline">{stop.admin_access.name || "Contact not provided"}</dd>
+                  </div>
+                  {stop.admin_access.phone && (
+                    <div>
+                      <dt className="inline font-medium">Phone </dt>
+                      <dd className="inline">{stop.admin_access.phone}</dd>
+                    </div>
+                  )}
+                  {stop.admin_access.email && (
+                    <div>
+                      <dt className="inline font-medium">Email </dt>
+                      <dd className="inline break-all">{stop.admin_access.email}</dd>
+                    </div>
+                  )}
+                  {(() => {
+                    const availability = readTerms({
+                      visit_availability: stop.admin_access.availability,
+                    }).visits;
+                    return (
+                      <>
+                        {Object.entries(availability.days)
+                          .filter(([, slots]) => slots.length)
+                          .map(([day, slots]) => (
+                            <div key={day}>
+                              <dt className="inline font-medium">{day} </dt>
+                              <dd className="inline">{slots.join(", ")} IST</dd>
+                            </div>
+                          ))}
+                        {availability.dates.length > 0 && (
+                          <div>
+                            <dt className="inline font-medium">Unavailable </dt>
+                            <dd className="inline">{availability.dates.join(", ")}</dd>
+                          </div>
+                        )}
+                        {availability.access && (
+                          <div>
+                            <dt className="inline font-medium">Access </dt>
+                            <dd className="inline">{availability.access}</dd>
+                          </div>
+                        )}
+                        {availability.instructions && (
+                          <div>
+                            <dt className="font-medium">Instructions</dt>
+                            <dd className="whitespace-pre-wrap break-words">
+                              {availability.instructions}
+                            </dd>
+                          </div>
+                        )}
+                      </>
+                    );
+                  })()}
+                </dl>
+              </details>
+            )}
             {actionable &&
               stop.start &&
               Date.parse(stop.start) > Date.now() &&

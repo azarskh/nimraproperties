@@ -7,6 +7,14 @@ const stopsSchema = z.array(
     reference: z.string().nullable(),
     title: z.string(),
     locality: z.string(),
+    admin_access: z
+      .object({
+        name: z.string().nullable(),
+        phone: z.string().nullable(),
+        email: z.string().nullable(),
+        availability: z.unknown(),
+      })
+      .nullish(),
     start: z.string().nullable(),
     finish: z.string().nullable(),
     access_status: z.enum(["pending", "confirmed", "unavailable"]),

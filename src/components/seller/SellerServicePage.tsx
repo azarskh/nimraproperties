@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { OwnerServices } from "@/components/OwnerServices";
 import { Appointments } from "@/components/Appointments";
 import { SellerAccountShell } from "@/components/seller/SellerAccountShell";
 import { supabase } from "@/integrations/supabase/client";
@@ -43,6 +44,7 @@ export function SellerServicePage({
         {appointment ? (kind === "shoot" ? "Photoshoot Details" : "Site Visit Details") : title}
       </h1>
       <p className="mt-2 text-muted-foreground">{description}</p>
+      {kind === "assistance" && <OwnerServices properties={properties} />}
       <Appointments
         role="seller"
         kind={kind}

@@ -11,7 +11,7 @@ export const Route = createFileRoute("/buyer/login")({
     returnTo: typeof s["returnTo"] === "string" ? s["returnTo"] : undefined,
   }),
   component: Login,
-  head: () => ({ meta: [{ title: "Buyer sign in | Nimra Properties" }] }),
+  head: () => ({ meta: [{ title: "Seeker sign in | Nimra Properties" }] }),
 });
 function Login() {
   const [register, mode] = useState(false),
@@ -21,7 +21,7 @@ function Login() {
   const navigate = useNavigate();
   return (
     <AuthShell
-      title={register ? "Create buyer account" : "Buyer sign in"}
+      title={register ? "Create Seeker account" : "Seeker sign in"}
       description="Save homes and follow your enquiries."
     >
       <form
@@ -116,7 +116,7 @@ function Login() {
             set("");
           }}
         >
-          {register ? "Already registered? Sign in" : "Create buyer account"}
+          {register ? "Already registered? Sign in" : "Create Seeker account"}
         </Button>
         <Link to="/contact" className="text-center underline">
           Contact Nimra for account help

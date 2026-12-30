@@ -6,6 +6,8 @@ import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { Link } from "@tanstack/react-router";
+import { OwnerPhotoshootPayment } from "./OwnerPhotoshootPayment";
+import { ManagedItineraryChange } from "./ManagedItineraryChange";
 import { ManagedVisitOutcome } from "./ManagedVisitOutcome";
 import { ManagedVisitDetails } from "./ManagedVisitDetails";
 import { parseManagedStops } from "@/lib/managed-visits";
@@ -124,6 +126,7 @@ type Item = {
       duration?: string;
       dates?: string[];
       instructions?: string;
+      access?: string;
     };
     contact: string;
   };
@@ -164,8 +167,8 @@ function confirmationStatus(item: Item, role: string, proposal: boolean) {
     return "All participants have confirmed. Awaiting Nimra’s final scheduling.";
   }
   return role === "seller"
-    ? "You have confirmed. Awaiting buyer confirmation."
-    : "You have confirmed. Awaiting seller confirmation.";
+    ? "You have confirmed. Awaiting Seeker confirmation."
+    : "You have confirmed. Awaiting Owner confirmation.";
 }
 
 function timing(iso: string) {
@@ -249,15 +252,25 @@ export function Appointments({
     wait(true);
     try {
       const fields = form ? Object.fromEntries(new FormData(form).entries()) : {};
-      const { error } = await supabase.rpc("calendar_action", {
-        payload: {
-          ...fields,
-          property: fields["property"] || null,
-          action,
-          id: item?.id,
-          version: item?.version,
-        } as Record<string, string | null>,
-      });
+      const exception = String(fields["operating_exception"] ?? "").trim();
+      const { error } =
+        exception && action === "propose" && item
+          ? await supabase.rpc("propose_appointment_exception", {
+              appointment: item.id,
+              version: item.version,
+              start_at: String(fields["start"] ?? ""),
+              minutes: Number(fields["minutes"]),
+              reason: exception,
+            })
+          : await supabase.rpc("calendar_action", {
+              payload: {
+                ...fields,
+                property: fields["property"] || null,
+                action,
+                id: item?.id,
+                version: item?.version,
+              } as Record<string, string | null>,
+            });
       if (error) {
         toast.error(
           error.code === "23P01" || error.message === "Schedule conflict"
@@ -340,6 +353,18 @@ export function Appointments({
               : stops.find((stop) => stop.appointment_id === item?.id)?.duration_minutes
           }
         />
+        {item && admin && action === "propose" && (
+          <details className="w-full rounded border p-2">
+            <summary className="cursor-pointer font-medium">Operating hours exception</summary>
+            <label className="mt-2 block">
+              Reason for overriding hours or minimum notice
+              <Textarea name="operating_exception" minLength={5} maxLength={1000} />
+            </label>
+            <p className="mt-1 text-muted-foreground">
+              Existing reservations and required visit durations still apply.
+            </p>
+          </details>
+        )}
         <Button disabled={busy}>{item ? "Propose time" : "Block admin time"}</Button>
       </form>
     );
@@ -664,6 +689,7 @@ export function Appointments({
                           </div>
                         )}
                       </dl>
+                      {availability.access && <p>Access arranged through {availability.access}</p>}
                       {availability.instructions && (
                         <p className="whitespace-pre-line">{availability.instructions}</p>
                       )}
@@ -677,6 +703,15 @@ export function Appointments({
                   role={role}
                   accepted={i.buyerConfirmed === "account"}
                   onChange={() => refresh((value) => value + 1)}
+                />
+              )}
+              {managed && role !== "seller" && (
+                <ManagedItineraryChange
+                  appointment={i.id}
+                  version={i.version}
+                  status={i.status}
+                  admin={admin}
+                  onSaved={() => refresh((value) => value + 1)}
                 />
               )}
               {managed && role !== "seller" && (
@@ -712,12 +747,12 @@ export function Appointments({
                       i.kind === "visit" &&
                       !managed &&
                       !i.buyerConfirmed &&
-                      action("buyer", "Record buyer confirmation")}
+                      action("buyer", "Record Seeker confirmation")}
                     {proposal &&
                       admin &&
                       !managed &&
                       !i.sellerConfirmed &&
-                      action("seller", "Record seller confirmation")}
+                      action("seller", "Record Owner confirmation")}
                     {proposal && admin && ready && action("schedule", "Finalize appointment")}
                     {proposal &&
                       !admin &&
@@ -861,23 +896,31 @@ export function Appointments({
                 </details>
               )}
               {i.kind === "shoot" && (
-                <section className="space-y-2 rounded-lg border p-4">
-                  <h3 className="font-semibold text-primary">Photoshoot service and payment</h3>
-                  {i.serviceCharge != null && (
-                    <p>Service charge: ₹{i.serviceCharge.toLocaleString("en-IN")}</p>
-                  )}
-                  <p>Offline payment: {i.payment || "Not recorded"}</p>
-                  {admin && i.payment === "unpaid" && (
-                    <AppointmentAction
-                      title="Record offline payment"
-                      description="Confirm that Nimra has received the photoshoot payment outside the website."
-                    >
-                      <Button disabled={busy} onClick={() => void send("paid", i)}>
-                        Confirm payment received
-                      </Button>
-                    </AppointmentAction>
-                  )}
-                </section>
+                <OwnerPhotoshootPayment
+                  appointment={i.id}
+                  appointmentStatus={i.status}
+                  admin={admin}
+                  onChange={() => refresh((value) => value + 1)}
+                  legacy={
+                    <section className="space-y-2 rounded-lg border p-4">
+                      <h3 className="font-semibold text-primary">Photoshoot service and payment</h3>
+                      {i.serviceCharge != null && (
+                        <p>Service charge: ₹{i.serviceCharge.toLocaleString("en-IN")}</p>
+                      )}
+                      <p>Offline payment: {i.payment || "Not recorded"}</p>
+                      {admin && i.payment === "unpaid" && (
+                        <AppointmentAction
+                          title="Record offline payment"
+                          description="Confirm that Nimra has received the photoshoot payment outside the website."
+                        >
+                          <Button disabled={busy} onClick={() => void send("paid", i)}>
+                            Confirm payment received
+                          </Button>
+                        </AppointmentAction>
+                      )}
+                    </section>
+                  }
+                />
               )}
               {admin && (
                 <AppointmentAction

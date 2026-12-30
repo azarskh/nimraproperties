@@ -36,7 +36,7 @@ export const Route = createFileRoute("/seller/dashboard")({
     editApp: typeof search["editApp"] === "string" ? search["editApp"] : undefined,
     add: search["add"] === true || search["add"] === "true" || search["add"] === "1",
   }),
-  head: () => ({ meta: [{ title: "Seller dashboard | Nimra Properties" }] }),
+  head: () => ({ meta: [{ title: "Owner dashboard | Nimra Properties" }] }),
   component: SellerDashboard,
 });
 
@@ -136,7 +136,7 @@ function SellerDashboard() {
       data: { user },
     } = await supabase.auth.getUser();
     if (!user) {
-      toast.error("Please sign in to access your seller account.");
+      toast.error("Please sign in to access your Owner account.");
       await navigate({ to: "/seller/login" });
       return;
     }
@@ -172,7 +172,7 @@ function SellerDashboard() {
       supabase.rpc("calendar_items"),
     ]);
     if (profileError || appError || propertyError)
-      toast.error("Could not load your seller account. Please try again.");
+      toast.error("Could not load your Owner account. Please try again.");
     setProfile(p);
     setApplications(apps ?? []);
     setProperties((ownedProperties ?? []) as unknown as Property[]);
@@ -497,7 +497,7 @@ function SellerDashboard() {
                 <Link to="/seller/photoshoots">My Photoshoots</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/seller/assistance">Listing Assistance</Link>
+                <Link to="/seller/assistance">Property Services</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/seller/availability">My Availability</Link>
@@ -550,10 +550,10 @@ function SellerDashboard() {
             <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
               <div>
                 <p className="text-xs font-semibold uppercase tracking-widest text-gold">
-                  Seller dashboard
+                  Owner dashboard
                 </p>
                 <h1 className="mt-1 text-3xl font-semibold text-primary">
-                  Welcome, {profile.full_name || "Seller"}
+                  Welcome, {profile.full_name || "Owner"}
                 </h1>
                 <p className="mt-2 text-sm text-muted-foreground">
                   Track property reviews and manage your account.
@@ -588,7 +588,7 @@ function SellerDashboard() {
                 </p>
               </div>
               <div className="rounded-xl border bg-card p-5">
-                <p className="text-sm text-muted-foreground">Buyer interest</p>
+                <p className="text-sm text-muted-foreground">Seeker interest</p>
                 <p className="mt-2 text-3xl font-semibold text-primary">
                   {properties.reduce(
                     (sum, p) => sum + (p.status === "published" ? p.interest_count : 0),

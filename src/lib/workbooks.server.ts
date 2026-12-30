@@ -29,6 +29,12 @@ const columns = {
 };
 type Table = keyof typeof columns;
 const operationsColumns = {
+  owner_service_requests:
+    "id,owner_id,property_id,service_code,status,quoted_fee_paise,created_at,updated_at",
+  owner_photoshoot_charges:
+    "appointment_id,shoot_id,base_paise,travel_paise,offered_at,accepted_at,submitted_at,state,verified_at",
+  managed_visit_rebookings: "id,appointment_id,requested_at,cancelled_at,policy,prior_slot",
+  managed_visit_payment_transfers: "acceptance_id,payment_acceptance_id,transferred_at",
   managed_visit_requests: "appointment_id,quote_status,quoted_fee_paise,created_at",
   managed_visit_stops:
     "appointment_id,position,property_reference,listing_title,locality,access_status,access_slot",
@@ -178,6 +184,8 @@ export function workbooks(db: Snapshot) {
         code(r),
       ]),
       Assistance: appointments(false),
+      "Service Enquiries": exportedOperations("owner_service_requests"),
+      "Photoshoot Charges": exportedOperations("owner_photoshoot_charges"),
       "Status Requests": grid("property_status_requests"),
       "Activity History": grid(
         "activity_logs",
@@ -222,6 +230,8 @@ export function workbooks(db: Snapshot) {
       "Visit Payments": exportedOperations("managed_visit_payments"),
       "Visit Refunds": exportedOperations("managed_visit_refunds"),
       "Visit Outcomes": exportedOperations("managed_visit_outcomes"),
+      "Visit Rebookings": exportedOperations("managed_visit_rebookings"),
+      "Payment Transfers": exportedOperations("managed_visit_payment_transfers"),
       "Brokerage Settlements": exportedOperations("brokerage_settlements"),
       "Brokerage Receipts": exportedOperations("brokerage_receipts"),
       "Visit Fee Adjustments": exportedOperations("brokerage_visit_adjustments"),

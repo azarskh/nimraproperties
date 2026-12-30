@@ -13,7 +13,7 @@ function Saved() {
           <p>
             Guest saves stay in this browser.{" "}
             <Link to="/buyer/login" search={{ returnTo: "/saved" }} className="underline">
-              Use your buyer account
+              Use your Seeker account
             </Link>{" "}
             to sync them across devices.
           </p>

@@ -1,4 +1,6 @@
 import { FinancialOperations } from "@/components/admin/FinancialOperations";
+import { AdminDailyAgenda } from "@/components/admin/AdminDailyAgenda";
+import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -37,9 +39,8 @@ function AdminDashboard() {
     revisions: number;
     newLeads: number;
     unpaidShoots: number;
-    today: { id: string; kind: string; title: string; start: string }[];
-    upcoming: { id: string; kind: string; title: string; start: string }[];
   } | null>(null);
+  const [noShows, setNoShows] = useState<{ seeker: string; name: string; count: number }[]>([]);
   const [counts, setCounts] = useState<Counts | null>(null);
   const [recent, setRecent] = useState<Tables<"seller_applications">[]>([]);
   const [notifications, setNotifications] = useState<Tables<"admin_notifications">[]>([]);
@@ -47,35 +48,43 @@ function AdminDashboard() {
   useEffect(() => {
     let active = true;
     void (async () => {
-      const [summary, apps, buyers, published, calendar, revisions, leads, unpaid, activity] =
-        await Promise.all([
-          supabase.rpc("admin_seller_counts"),
-          supabase
-            .from("seller_applications")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .limit(6),
-          supabase.from("buyer_profiles").select("user_id", { count: "exact", head: true }),
-          supabase
-            .from("properties")
-            .select("id", { count: "exact", head: true })
-            .eq("status", "published"),
-          supabase.rpc("calendar_items"),
-          supabase.rpc("pending_revisions"),
-          supabase
-            .from("enquiries")
-            .select("id", { count: "exact", head: true })
-            .eq("status", "new"),
-          supabase
-            .from("photo_shoots")
-            .select("id", { count: "exact", head: true })
-            .eq("payment_status", "unpaid"),
-          supabase
-            .from("admin_notifications")
-            .select("*")
-            .order("created_at", { ascending: false })
-            .limit(5),
-        ]);
+      const [
+        summary,
+        apps,
+        buyers,
+        published,
+        calendar,
+        revisions,
+        leads,
+        unpaid,
+        activity,
+        review,
+      ] = await Promise.all([
+        supabase.rpc("admin_seller_counts"),
+        supabase
+          .from("seller_applications")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(6),
+        supabase.from("buyer_profiles").select("user_id", { count: "exact", head: true }),
+        supabase
+          .from("properties")
+          .select("id", { count: "exact", head: true })
+          .eq("status", "published"),
+        supabase.rpc("calendar_items"),
+        supabase.rpc("pending_revisions"),
+        supabase.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new"),
+        supabase
+          .from("photo_shoots")
+          .select("id", { count: "exact", head: true })
+          .eq("payment_status", "unpaid"),
+        supabase
+          .from("admin_notifications")
+          .select("*")
+          .order("created_at", { ascending: false })
+          .limit(5),
+        supabase.rpc("admin_repeated_free_no_shows"),
+      ]);
       if (!active) return;
       if (summary.error || apps.error) {
         setError(true);
@@ -84,6 +93,7 @@ function AdminDashboard() {
       setCounts(summary.data?.[0] ?? null);
       setRecent(apps.data ?? []);
       setNotifications(activity.data ?? []);
+      if (!review.error && Array.isArray(review.data)) setNoShows(review.data as typeof noShows);
       const events = (calendar.data ?? []) as unknown as {
         id: string;
         kind: string;
@@ -91,16 +101,6 @@ function AdminDashboard() {
         title: string;
         start: string | null;
       }[];
-      const clock = new Date();
-      const day = (time: Date) => time.toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
-      const scheduled = events
-        .filter(
-          (event): event is typeof event & { start: string } =>
-            event.status === "scheduled" &&
-            Boolean(event.start) &&
-            ["visit", "shoot"].includes(event.kind),
-        )
-        .sort((left, right) => Date.parse(left.start) - Date.parse(right.start));
       setOperations({
         buyers: buyers.count ?? 0,
         published: published.count ?? 0,
@@ -109,12 +109,6 @@ function AdminDashboard() {
         revisions: Array.isArray(revisions.data) ? revisions.data.length : 0,
         newLeads: leads.count ?? 0,
         unpaidShoots: unpaid.count ?? 0,
-        today: scheduled.filter((event) => day(new Date(event.start)) === day(clock)),
-        upcoming: scheduled
-          .filter(
-            (event) => new Date(event.start) > clock && day(new Date(event.start)) !== day(clock),
-          )
-          .slice(0, 5),
       });
     })();
     return () => {
@@ -122,13 +116,13 @@ function AdminDashboard() {
     };
   }, []);
   const metrics = [
-    { label: "Seller contacts", value: counts?.seller_count ?? "—", icon: Users },
+    { label: "Owner contacts", value: counts?.seller_count ?? "—", icon: Users },
     { label: "Properties", value: counts?.listing_count ?? "—", icon: Building2 },
     { label: "Awaiting review", value: counts?.pending_count ?? "—", icon: ClipboardCheck },
     { label: "Re-review", value: operations?.revisions ?? "—", icon: ClipboardCheck },
-    { label: "Buyer enquiries", value: counts?.enquiry_count ?? "—", icon: MessageSquare },
-    { label: "Buyer interests", value: counts?.interest_count ?? "—", icon: HandCoins },
-    { label: "Registered buyers", value: operations?.buyers ?? "—", icon: Users },
+    { label: "Seeker enquiries", value: counts?.enquiry_count ?? "—", icon: MessageSquare },
+    { label: "Seeker interests", value: counts?.interest_count ?? "—", icon: HandCoins },
+    { label: "Registered Seekers", value: operations?.buyers ?? "—", icon: Users },
     { label: "Published", value: operations?.published ?? "—", icon: Building2 },
     { label: "Visit requests", value: operations?.visits ?? "—", icon: ClipboardCheck },
     { label: "Photoshoot requests", value: operations?.shoots ?? "—", icon: ClipboardCheck },
@@ -136,8 +130,8 @@ function AdminDashboard() {
     { label: "Unpaid photoshoots", value: operations?.unpaidShoots ?? "—", icon: HandCoins },
   ];
   const actions = [
-    ["Review applications", "/admin/applications", "Check new seller submissions"],
-    ["View seller accounts", "/admin/sellers", "Find a seller and their properties"],
+    ["Review applications", "/admin/applications", "Check new Owner submissions"],
+    ["View Owner accounts", "/admin/sellers", "Find an Owner and their properties"],
     ["Manage properties", "/admin/properties", "Publish or update listings"],
     ["Add a property", "/admin/properties/new", "Create a Nimra-managed listing"],
   ] as const;
@@ -153,40 +147,27 @@ function AdminDashboard() {
       <div className="mt-4">
         <FinancialOperations />
       </div>
-      <section className="mt-5 rounded-xl border bg-card p-4">
-        <h2 className="text-lg font-semibold text-primary">Today’s schedule (IST)</h2>
-        {operations?.today.length ? (
-          <ul className="mt-2 divide-y">
-            {operations.today.map((event) => (
-              <li key={event.id} className="py-2">
+      <AdminDailyAgenda />
+      <AppointmentFollowups />
+      {noShows.length > 0 && (
+        <section className="mt-5 rounded-xl border bg-card p-4">
+          <h2 className="font-semibold text-primary">Repeated free-visit no-shows</h2>
+          <ul className="mt-2 space-y-2">
+            {noShows.map(({ seeker, name, count }) => (
+              <li key={seeker}>
                 <Link
-                  to={
-                    event.kind === "visit"
-                      ? "/admin/visits/$visitId"
-                      : "/admin/photoshoots/$shootId"
-                  }
-                  params={event.kind === "visit" ? { visitId: event.id } : { shootId: event.id }}
-                  className="text-primary underline"
+                  to="/admin/buyers/$buyerId"
+                  params={{ buyerId: seeker }}
+                  className="underline"
                 >
-                  {new Date(event.start).toLocaleTimeString("en-IN", {
-                    timeZone: "Asia/Kolkata",
-                    hour: "numeric",
-                    minute: "2-digit",
-                  })}
-                  {" · "}
-                  {event.kind === "visit" ? "Site visit" : "Photoshoot"}
-                  {" · "}
-                  {event.title}
-                </Link>
+                  {name || "Property Seeker"}
+                </Link>{" "}
+                · {count} no-shows
               </li>
             ))}
           </ul>
-        ) : (
-          <p className="mt-2 text-sm text-muted-foreground">
-            {operations ? "No confirmed appointments today." : "Loading today’s appointments…"}
-          </p>
-        )}
-      </section>
+        </section>
+      )}
       <ListingUpdates compact />
       <section className="mt-6 rounded-xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
@@ -208,7 +189,11 @@ function AdminDashboard() {
             <strong className="block text-2xl">{operations?.newLeads ?? "—"}</strong>
             <span className="text-sm">New enquiries and interests</span>
           </Link>
-          <Link to="/admin/visits" className="rounded-lg border p-3 hover:bg-secondary">
+          <Link
+            to="/admin/visits"
+            search={{ period: "all", from: "", to: "" }}
+            className="rounded-lg border p-3 hover:bg-secondary"
+          >
             <strong className="block text-2xl">{operations?.visits ?? "—"}</strong>
             <span className="text-sm">Visit requests</span>
           </Link>
@@ -234,29 +219,7 @@ function AdminDashboard() {
           </article>
         ))}
       </section>
-      <section className="mt-7 rounded-xl border bg-card p-5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-lg font-semibold text-primary">Upcoming appointments</h2>
-          <Link to="/admin/visits" className="text-sm text-primary underline">
-            Open calendar
-          </Link>
-        </div>
-        {operations?.upcoming.length ? (
-          operations.upcoming.map((a) => (
-            <Link
-              key={a.id}
-              to={a.kind === "visit" ? "/admin/visits/$visitId" : "/admin/photoshoots/$shootId"}
-              params={a.kind === "visit" ? { visitId: a.id } : { shootId: a.id }}
-              className="mt-3 block border-t pt-3 text-sm text-primary underline"
-            >
-              {a.kind === "visit" ? "Site visit" : "Photoshoot"} · {a.title} ·{" "}
-              {new Date(a.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
-            </Link>
-          ))
-        ) : (
-          <p className="mt-3 text-sm text-muted-foreground">No upcoming confirmed appointments.</p>
-        )}
-      </section>
+
       <section className="mt-7 rounded-xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-primary">Recent activity</h2>
@@ -291,7 +254,7 @@ function AdminDashboard() {
         <section className="rounded-xl border bg-card p-5">
           <div className="flex items-start justify-between gap-2">
             <div>
-              <h2 className="text-lg font-semibold text-primary">Recent seller submissions</h2>
+              <h2 className="text-lg font-semibold text-primary">Recent Owner submissions</h2>
               <p className="mt-1 text-sm text-muted-foreground">
                 Property applications that need review.
               </p>

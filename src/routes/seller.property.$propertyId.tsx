@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SellerAccountShell } from "@/components/seller/SellerAccountShell";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { Engagement } from "@/components/property/Engagement";
 import { supabase } from "@/integrations/supabase/client";
@@ -219,7 +220,12 @@ function SellerProperty() {
                   <TermsSummary data={record.property ?? record.details} />
                 </div>
               </section>
-              {record.property && <Engagement id={record.property.id} />}
+              {record.property && (
+                <>
+                  <WalkthroughPanel property={record.property.id} />
+                  <Engagement id={record.property.id} />
+                </>
+              )}
             </div>
             <aside className="space-y-4">
               <section className="rounded-xl border bg-card p-5">

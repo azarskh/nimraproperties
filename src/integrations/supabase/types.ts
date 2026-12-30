@@ -954,6 +954,110 @@ export type Database = {
       };
       admin_financial_operations: { Args: never; Returns: Json };
       admin_operational_holds: { Args: never; Returns: Json };
+      owner_service_catalogue: { Args: never; Returns: Json };
+      owner_service_records: { Args: { appointment?: string }; Returns: Json };
+      request_owner_service: {
+        Args: { service: string; property: string | null; notes: string };
+        Returns: string;
+      };
+      manage_owner_service_request: {
+        Args: {
+          request: string;
+          next_status: string;
+          price_paise: number | null;
+          response: string;
+        };
+        Returns: undefined;
+      };
+      manage_owner_service: {
+        Args: {
+          service: string;
+          enabled: boolean;
+          description: string;
+          price_paise: number | null;
+        };
+        Returns: undefined;
+      };
+      owner_listing_terms: { Args: never; Returns: Json };
+      manage_owner_listing_terms: {
+        Args: { version: string; agreement: string };
+        Returns: undefined;
+      };
+      accept_owner_listing_terms: { Args: { version: string }; Returns: undefined };
+      visit_operating_policy: { Args: never; Returns: Json };
+      save_visit_operating_policy: { Args: { policy: Json }; Returns: undefined };
+      admin_appointment_register: { Args: never; Returns: Json };
+      propose_appointment_exception: {
+        Args: {
+          appointment: string;
+          version: string;
+          start_at: string;
+          minutes: number;
+          reason: string;
+        };
+        Returns: undefined;
+      };
+      owner_photoshoot_checkout: { Args: { appointment: string }; Returns: Json };
+      offer_owner_photoshoot_charge: {
+        Args: { appointment: string; travel: number; note: string };
+        Returns: undefined;
+      };
+      accept_owner_photoshoot_charge: {
+        Args: { appointment: string; quote_version: string };
+        Returns: undefined;
+      };
+      submit_owner_photoshoot_payment: {
+        Args: { appointment: string; reference: string };
+        Returns: undefined;
+      };
+      review_owner_photoshoot_payment: {
+        Args: { appointment: string; received: boolean; reference: string; note: string };
+        Returns: undefined;
+      };
+      request_managed_visit_rebooking: {
+        Args: { appointment: string; appointment_version: string };
+        Returns: undefined;
+      };
+      admin_repeated_free_no_shows: { Args: never; Returns: Json };
+      offer_managed_visit_itinerary_change: {
+        Args: {
+          appointment: string;
+          appointment_version: string;
+          references_text: string;
+          reason: string;
+        };
+        Returns: string;
+      };
+      current_managed_visit_itinerary_change: { Args: { appointment: string }; Returns: Json };
+      accept_managed_visit_itinerary_change: {
+        Args: { offer: string; fee_paise: number };
+        Returns: undefined;
+      };
+      can_submit_walkthrough: { Args: { property: string }; Returns: boolean };
+      register_verified_walkthrough: {
+        Args: {
+          property: string;
+          actor: string;
+          object_path: string;
+          duration_ms: number;
+          byte_size: number;
+        };
+        Returns: string;
+      };
+      review_property_walkthrough: {
+        Args: { walkthrough: string; approved: boolean; reason: string };
+        Returns: undefined;
+      };
+      property_walkthrough_review: { Args: { property: string }; Returns: Json };
+      published_walkthrough_path: { Args: { property: string }; Returns: string | null };
+      my_visit_brokerage: { Args: never; Returns: Json };
+      admin_daily_operation_counts: { Args: never; Returns: Json };
+      admin_appointment_followups: { Args: { appointment?: string }; Returns: Json };
+      add_appointment_followup: {
+        Args: { appointment: string; due: string; note: string };
+        Returns: string;
+      };
+      complete_appointment_followup: { Args: { followup: string }; Returns: undefined };
       calendar_action: { Args: { payload: Json }; Returns: undefined };
       manage_admin_block: {
         Args: {

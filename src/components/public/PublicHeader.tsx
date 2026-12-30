@@ -29,9 +29,9 @@ export function PublicHeader() {
   const auth = (
     <>
       <Link to="/buyer/login" search={{ returnTo }}>
-        Buyer Sign In
+        Seeker Sign In
       </Link>
-      <Link to="/seller/login">Seller Sign In</Link>
+      <Link to="/seller/login">Owner Sign In</Link>
     </>
   );
   const [open, setOpen] = useState(false);
@@ -134,6 +134,7 @@ export function PublicHeader() {
                     "Saved Properties",
                     "My Enquiries",
                     "My Visits",
+                    "My Brokerage",
                     "My Profile",
                     "Change Password",
                   ].map((label, i) => (
@@ -144,7 +145,15 @@ export function PublicHeader() {
                         <Link
                           to="/buyer/dashboard"
                           search={{
-                            section: ["home", "", "enquiries", "visits", "profile", "password"][i],
+                            section: [
+                              "home",
+                              "",
+                              "enquiries",
+                              "visits",
+                              "brokerage",
+                              "profile",
+                              "password",
+                            ][i],
                           }}
                         >
                           {label}

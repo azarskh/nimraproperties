@@ -127,9 +127,11 @@ export function ManagedVisitPayment({
       <p>
         {amount.format(payment.amount_paise / 100)} · {payment.booking_reference ?? "Visit booking"}
       </p>
-      <p className="text-muted-foreground">
-        Payment deadline: {timing.format(new Date(payment.deadline))} IST
-      </p>
+      {["awaiting_payment", "pending_verification", "expired"].includes(payment.state) && (
+        <p className="text-muted-foreground">
+          Payment deadline: {timing.format(new Date(payment.deadline))} IST
+        </p>
+      )}
       {payment.submitted_reference && <p>Submitted reference: {payment.submitted_reference}</p>}
       {canPay && (
         <div className="space-y-2">

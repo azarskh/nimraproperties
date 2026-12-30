@@ -49,12 +49,12 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
   if (failed)
     return (
       <main role="alert" className="mx-auto max-w-xl p-8">
-        Could not load your seller account. Please sign in again.
+        Could not load your Owner account. Please sign in again.
       </main>
     );
   if (!profile)
     return (
-      <main className="grid min-h-screen place-items-center">Loading your seller account…</main>
+      <main className="grid min-h-screen place-items-center">Loading your Owner account…</main>
     );
   return (
     <main className="min-h-screen bg-background">
@@ -66,9 +66,9 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
           </Link>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" aria-label="Open seller account menu">
+              <Button variant="outline" size="sm" aria-label="Open Owner account menu">
                 <UserRound className="mr-2 h-4 w-4" />
-                {profile.full_name || "Seller"}
+                {profile.full_name || "Owner"}
               </Button>
             </DropdownMenuTrigger>
             <DropdownMenuContent align="end" className="w-56">
@@ -87,7 +87,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
                 <Link to="/seller/photoshoots">My Photoshoots</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/seller/assistance">Listing Assistance</Link>
+                <Link to="/seller/assistance">Property Services</Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
                 <Link to="/seller/availability">My Availability</Link>
