@@ -8,6 +8,7 @@ Production baseline: `9c8e52d`. Work branch: `batch1/core-operations`.
 - [ ] Connect Admin verification and configuration to the application. Admin distance entry and the public quote display are wired in the working tree. Settings editing and full quote lifecycle verification remain open.
 - [x] Managed request and itinerary foundation `0029`: create one existing visit appointment per request, cap stops at three, preserve the request quote and stop snapshots, reject duplicate stops, and return the same appointment on a retried request key. Rollback-tested and unapplied.
 - [ ] Connect managed requests to Seeker and Admin screens, coordinate each stop with its owner, and add proposal acceptance, accepted price locking and scheduling constraints. The legacy scheduler is blocked from confirming managed bookings until this flow is implemented.
+- [x] Acceptance and terms migration `0030`: rollback-tested against local PostgreSQL with migrations 0000–0029 and synthetic roles. Rejects stale proposals, incorrect terms or fees, administrator acceptance and direct legacy confirmation. A valid free acceptance schedules after owner confirmation. Paid scheduling stays blocked. Unapplied.
 - [ ] Manual UPI submission and verification, expiry, cancellation, and refunds.
 - [ ] Brokerage acknowledgement, settlement, eligible visit fee adjustments, and financial tracking.
 - [ ] Owner and Seeker terminology, photographs or photoshoot requests, moderated video, and service catalogue.
