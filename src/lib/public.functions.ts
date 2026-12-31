@@ -105,6 +105,9 @@ const filterSchema = z.object({
     .optional(),
   types: z.array(z.string().max(40)).max(30).optional(),
   bhk: z.array(z.string().max(20)).max(10).optional(),
+  furnishing: z.string().max(40).optional(),
+  availableBy: z.string().date().optional(),
+  amenities: z.array(z.string().max(60)).max(50).optional(),
   minPrice: z.number().min(0).optional(),
   maxPrice: z.number().min(0).optional(),
   minArea: z.number().min(0).optional(),
@@ -121,6 +124,8 @@ const filterSchema = z.object({
     ])
     .optional(),
   featuredFirst: z.boolean().optional(),
+  featuredOnly: z.boolean().optional(),
+  includeVisitQuotes: z.boolean().optional(),
   vastuAligned: z.boolean().optional(),
   petsAllowed: z.boolean().optional(),
 });
@@ -153,12 +158,16 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     if (f.categories?.length) q = q.in("category", f.categories);
     if (f.types?.length) q = q.in("property_type", f.types);
     if (f.bhk?.length) q = q.in("bhk", f.bhk);
+    if (f.furnishing) q = q.eq("furnishing", f.furnishing);
+    if (f.availableBy) q = q.lte("listing_terms->specifications->>available_from", f.availableBy);
+    if (f.amenities?.length) q = q.contains("amenities", f.amenities);
     if (f.vastuAligned) q = q.eq("listing_terms->>vastu", "Owner declares Vastu aligned");
     if (f.petsAllowed) q = q.eq("listing_terms->rental_use->>pet_policy", "Allowed");
     if (f.minPrice != null) q = q.gte("price", f.minPrice);
     if (f.maxPrice != null) q = q.lte("price", f.maxPrice);
     if (f.minArea != null) q = q.gte("carpet_area", f.minArea);
     if (f.maxArea != null) q = q.lte("carpet_area", f.maxArea);
+    if (f.featuredOnly != null) q = q.eq("featured", f.featuredOnly);
     if (f.featuredFirst) q = q.order("featured", { ascending: false });
     switch (f.sort) {
       case "price_asc":
@@ -182,7 +191,7 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     const rows = (data ?? []) as Record<string, unknown>[];
     const [items, quotes] = await Promise.all([
       withSignedPhotos(sb, rows, true),
-      rows.length
+      rows.length && f.includeVisitQuotes !== false
         ? sb.rpc("property_visit_quotes", { properties: rows.map((row) => String(row["id"])) })
         : null,
     ]);
@@ -245,3 +254,8 @@ export const getPublicProperty = createServerFn({ method: "GET" })
     }
     return { property, similar, visitQuote: quote.success ? quote.data : null, walkthrough };
   });
+
+export const listPublicServices = createServerFn({ method: "GET" }).handler(async () => {
+  const { data, error } = await publicClient().rpc("public_owner_services");
+  return { items: data ?? [], failed: !!error };
+});

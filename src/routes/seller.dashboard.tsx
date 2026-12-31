@@ -464,6 +464,13 @@ function SellerDashboard() {
       </div>
     );
   }
+  const propertyCorrections = applications.filter(
+    (application) =>
+      application.status === "changes_requested" && !propertyByApplication.has(application.id),
+  );
+  const revisionCorrections = properties.filter(
+    (property) => property.revision?.status === "changes_requested",
+  );
   return (
     <main className="min-h-screen bg-background">
       <header className="border-b bg-card">
@@ -570,6 +577,33 @@ function SellerDashboard() {
                 properties do not count.
               </p>
             )}
+            {(propertyCorrections.length > 0 || revisionCorrections.length > 0) && (
+              <section
+                aria-labelledby="owner-action-heading"
+                className="mt-6 rounded-xl border border-gold/30 bg-gold-soft/40 p-4"
+              >
+                <h2 id="owner-action-heading" className="text-lg font-semibold text-primary">
+                  Action required
+                </h2>
+                <ul className="mt-2 space-y-2">
+                  {[...propertyCorrections, ...revisionCorrections].map((item) => (
+                    <li
+                      key={item.id}
+                      className="flex flex-wrap items-center justify-between gap-2 text-sm"
+                    >
+                      <span>Nimra requested changes to {item.title}.</span>
+                      <Link
+                        to="/seller/property/$propertyId"
+                        params={{ propertyId: item.id }}
+                        className="font-medium text-primary underline underline-offset-4"
+                      >
+                        Review changes
+                      </Link>
+                    </li>
+                  ))}
+                </ul>
+              </section>
+            )}
             <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-xl border bg-card p-5">
                 <p className="text-sm text-muted-foreground">Active properties</p>
@@ -630,13 +664,10 @@ function SellerDashboard() {
               </Link>
             </section>
             <section className="mt-6 rounded-xl border bg-card p-5">
-              <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
+              <h2 className="text-lg font-semibold text-primary">Manage your account</h2>
               <div className="mt-3 flex flex-wrap gap-3 text-sm">
-                <Link to="/seller/my-properties" className="text-primary underline">
-                  Review property updates
-                </Link>
-                <Link to="/seller/visits" className="text-primary underline">
-                  Respond to site visits
+                <Link to="/seller/availability" className="text-primary underline">
+                  Update availability
                 </Link>
                 <Link to="/seller/photoshoots" className="text-primary underline">
                   Manage photoshoots

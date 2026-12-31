@@ -40,6 +40,14 @@ async function loadEnquiryHistory() {
   return { error: legacy.error, data: legacy.data?.map((item) => ({ ...item, reference: null })) };
 }
 
+type SeekerVisit = {
+  id: string;
+  status: string;
+  kind: string;
+  start: string | null;
+  buyerConfirmed?: string | null;
+};
+
 function Dashboard() {
   const { section, appointment, enquiry } = Route.useSearch();
   const home = !["profile", "password", "visits", "enquiries", "brokerage"].includes(section || "");
@@ -48,7 +56,7 @@ function Dashboard() {
     [leads, history] = useState<
       Database["public"]["Functions"]["seeker_enquiry_history"]["Returns"]
     >([]),
-    [visits, setVisits] = useState<{ id: string; status: string; kind: string }[]>([]);
+    [visits, setVisits] = useState<SeekerVisit[]>([]);
   const [locked, lock] = useState(false),
     [busy, wait] = useState(false),
     [failed, fail] = useState(false);
@@ -97,9 +105,7 @@ function Dashboard() {
       history(l.data);
       if (!appointments.error)
         setVisits(
-          ((appointments.data ?? []) as { id: string; status: string; kind: string }[]).filter(
-            (item) => item.kind === "visit",
-          ),
+          ((appointments.data ?? []) as SeekerVisit[]).filter((item) => item.kind === "visit"),
         );
     }
     void load();
@@ -123,6 +129,17 @@ function Dashboard() {
     await supabase.auth.signOut({ scope: "local" });
     await navigate({ to: "/buyer/login" });
   }
+  const proposal = visits.find(
+    (item) =>
+      item.start &&
+      !item.buyerConfirmed &&
+      ["proposed", "awaiting_confirmation"].includes(item.status),
+  );
+  const upcoming = visits
+    .filter(
+      (item) => item.status === "scheduled" && item.start && Date.parse(item.start) > Date.now(),
+    )
+    .sort((a, b) => Date.parse(a.start ?? "") - Date.parse(b.start ?? ""))[0];
   return (
     <PublicLayout>
       <div className="mx-auto max-w-6xl space-y-8 px-4 py-10">
@@ -188,6 +205,36 @@ function Dashboard() {
           <>
             {home && (
               <section>
+                {(proposal || upcoming) && (
+                  <div className="mb-5 grid gap-3 sm:grid-cols-2">
+                    {proposal && (
+                      <Link
+                        to="/buyer/dashboard"
+                        search={{ section: "visits", appointment: proposal.id }}
+                        className="rounded-xl border border-gold/40 bg-gold-soft/40 p-4 font-medium text-primary"
+                      >
+                        Check visit progress
+                      </Link>
+                    )}
+                    {upcoming?.start && (
+                      <Link
+                        to="/buyer/dashboard"
+                        search={{ section: "visits", appointment: upcoming.id }}
+                        className="rounded-xl border bg-card p-4 text-primary"
+                      >
+                        <strong className="block">Next confirmed visit</strong>
+                        <span className="text-sm">
+                          {new Intl.DateTimeFormat("en-IN", {
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                            timeZone: "Asia/Kolkata",
+                          }).format(new Date(upcoming.start))}{" "}
+                          IST
+                        </span>
+                      </Link>
+                    )}
+                  </div>
+                )}
                 <div className="mb-7 grid gap-4 sm:grid-cols-3">
                   {[
                     ["Saved properties", ids.length],
@@ -207,17 +254,6 @@ function Dashboard() {
                 </div>
                 <h2 className="mb-4 text-xl font-semibold">Saved properties</h2>
                 <SavedList limit={3} />
-                {visits.some((item) =>
-                  ["proposed", "awaiting_confirmation"].includes(item.status),
-                ) && (
-                  <Link
-                    to="/buyer/dashboard"
-                    search={{ section: "visits" }}
-                    className="mt-5 block rounded-xl border border-amber-300 bg-amber-50 p-4 font-medium text-primary"
-                  >
-                    A site visit needs your response. Review proposed times →
-                  </Link>
-                )}
               </section>
             )}
             <section>

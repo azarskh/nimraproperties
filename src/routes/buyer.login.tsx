@@ -118,9 +118,14 @@ function Login() {
         >
           {register ? "Already registered? Sign in" : "Create Seeker account"}
         </Button>
-        <Link to="/contact" className="text-center underline">
-          Contact Nimra for account help
-        </Link>
+        {!register && (
+          <p className="text-center text-sm text-muted-foreground">
+            Forgot your password?{" "}
+            <Link to="/contact" className="font-medium text-primary underline">
+              Contact Nimra for secure account recovery
+            </Link>
+          </p>
+        )}
         <Link to="/properties" className="text-center underline">
           Browse without signing in
         </Link>

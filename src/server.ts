@@ -3,6 +3,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { publicCustomerPath } from "./lib/customer-paths";
 
 type ServerEntry = {
   fetch: (request: Request, env: unknown, ctx: unknown) => Promise<Response> | Response;
@@ -50,7 +51,14 @@ export default {
     try {
       const redirect = canonicalPage(request, process.env["VERCEL_ENV"]);
       if (redirect) return redirect;
-      const { pathname } = new URL(request.url);
+      const { pathname, search } = new URL(request.url);
+      const customerPath = publicCustomerPath(pathname);
+      if ((request.method === "GET" || request.method === "HEAD") && customerPath !== pathname) {
+        return new Response(null, {
+          status: 308,
+          headers: { Location: customerPath + search, "X-Robots-Tag": "noindex, nofollow" },
+        });
+      }
       if (pathname === "/api/workbooks") {
         const { workbookExport } = await import("./lib/workbooks.server");
         return workbookExport(request);
@@ -85,7 +93,7 @@ export default {
       const response = await handler.fetch(request, env, ctx);
       if (
         process.env["VERCEL_ENV"] === "preview" ||
-        /^\/(admin|seller|buyer|saved)(\/|$)|^\/properties\/demo-/.test(pathname)
+        /^\/(admin|owner|seeker|seller|buyer|saved)(\/|$)|^\/properties\/demo-/.test(pathname)
       )
         response.headers.set("X-Robots-Tag", "noindex, nofollow");
       return await normalizeCatastrophicSsrResponse(response);

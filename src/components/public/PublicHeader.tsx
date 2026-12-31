@@ -8,7 +8,7 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, Menu, ChevronDown, LogOut } from "lucide-react";
+import { ArrowRight, Menu, ChevronDown } from "lucide-react";
 import { useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -38,67 +38,23 @@ export function PublicHeader() {
   return (
     <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur">
       <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4 md:h-[72px] md:px-6">
-        <Sheet open={open} onOpenChange={setOpen}>
-          <SheetTrigger asChild>
-            <button className="-ml-1 p-1 text-primary xl:hidden" aria-label="Open menu">
-              <Menu className="h-6 w-6" />
-            </button>
-          </SheetTrigger>
-          <SheetContent side="left" className="w-72 bg-card">
-            <SheetTitle className="sr-only">Menu</SheetTitle>
-            <Logo className="mb-6 h-12" />
-            <nav className="flex flex-col gap-1">
-              {NAV.map((n) => (
-                <Link
-                  key={n.to}
-                  to={n.to}
-                  onClick={() => setOpen(false)}
-                  className="rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-secondary"
-                  activeProps={{ className: "bg-secondary text-primary" }}
-                  activeOptions={{ exact: n.to === "/" }}
-                >
-                  {n.label}
-                </Link>
-              ))}
-            </nav>
-            {!name && (
-              <div
-                className="mt-4 flex flex-col gap-4 border-t px-3 pt-4 text-sm font-medium"
-                onClick={() => setOpen(false)}
-              >
-                {auth}
-              </div>
-            )}
-          </SheetContent>
-        </Sheet>
-
         <Link to="/" className="min-w-0 max-[380px]:[&_img+span]:hidden">
           <Logo className="h-10 md:h-12" />
         </Link>
-
-        <nav className="mx-auto hidden items-center gap-6 xl:flex">
-          {NAV.map((n) => (
-            <Link
-              key={n.to}
-              to={n.to}
-              className="relative py-6 text-sm text-foreground/80 hover:text-primary"
-              activeProps={{
-                className:
-                  "font-semibold !text-primary after:absolute after:inset-x-0 after:bottom-4 after:h-0.5 after:bg-gold",
-              }}
-              activeOptions={{ exact: n.to === "/" }}
-            >
-              {n.label}
-            </Link>
-          ))}
+        <nav className="mx-auto hidden items-center gap-7 md:flex" aria-label="Main navigation">
+          <Link
+            to="/properties"
+            className="text-sm font-medium hover:text-primary"
+            activeProps={{ className: "text-primary underline underline-offset-8 decoration-gold" }}
+          >
+            Explore Properties
+          </Link>
+          <Link to="/" hash="services" className="text-sm font-medium hover:text-primary">
+            Services
+          </Link>
         </nav>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 xl:ml-0">
-          {!name && (
-            <div className="hidden xl:flex items-center gap-5 border-l pl-5 text-sm font-semibold text-primary">
-              {auth}
-            </div>
-          )}
+        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 md:ml-0">
           <a
             href={waHref(CONTACT.whatsappPhone)}
             target="_blank"
@@ -131,7 +87,7 @@ export function PublicHeader() {
                   <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
                   {[
                     "My Dashboard",
-                    "Saved Properties",
+                    "My Shortlist",
                     "My Enquiries",
                     "My Visits",
                     "My Brokerage",
@@ -166,16 +122,6 @@ export function PublicHeader() {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <Button
-                size="sm"
-                variant="ghost"
-                aria-label="Sign Out"
-                className="px-1 sm:px-3"
-                onClick={() => void supabase.auth.signOut({ scope: "local" })}
-              >
-                <LogOut className="size-4" />
-                <span className="hidden sm:inline">Sign Out</span>
-              </Button>
             </>
           ) : (
             <>
@@ -191,6 +137,58 @@ export function PublicHeader() {
               </Button>
             </>
           )}
+          <Sheet open={open} onOpenChange={setOpen}>
+            <SheetTrigger asChild>
+              <button
+                type="button"
+                className="grid size-10 place-items-center rounded-md text-primary hover:bg-secondary"
+                aria-label="Open menu"
+              >
+                <Menu className="h-6 w-6" />
+              </button>
+            </SheetTrigger>
+            <SheetContent side="right" className="w-72 bg-card">
+              <SheetTitle className="sr-only">Menu</SheetTitle>
+              <Logo className="mb-6 h-12" />
+              <nav className="flex flex-col gap-1">
+                {NAV.map((n) => (
+                  <Link
+                    key={n.to}
+                    to={n.to}
+                    onClick={() => setOpen(false)}
+                    className="rounded-md px-3 py-2.5 text-sm font-medium text-foreground hover:bg-secondary"
+                    activeProps={{ className: "bg-secondary text-primary" }}
+                    activeOptions={{ exact: n.to === "/" }}
+                  >
+                    {n.label}
+                  </Link>
+                ))}
+                <Link
+                  to="/"
+                  hash="services"
+                  onClick={() => setOpen(false)}
+                  className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+                >
+                  Services
+                </Link>
+                <Link
+                  to="/saved"
+                  onClick={() => setOpen(false)}
+                  className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+                >
+                  My Shortlist
+                </Link>
+              </nav>
+              {!name && (
+                <div
+                  className="mt-4 flex flex-col gap-4 border-t px-3 pt-4 text-sm font-medium"
+                  onClick={() => setOpen(false)}
+                >
+                  {auth}
+                </div>
+              )}
+            </SheetContent>
+          </Sheet>
         </div>
       </div>
     </header>

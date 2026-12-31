@@ -9,7 +9,7 @@ function Saved() {
   return (
     <PublicLayout>
       <section className="mx-auto max-w-6xl space-y-5 px-4 py-10">
-        <h1 className="text-3xl font-semibold text-primary">Saved properties</h1>
+        <h1 className="text-3xl font-semibold text-primary">My Shortlist</h1>
         {!name && (
           <p>
             Guest saves stay in this browser.{" "}

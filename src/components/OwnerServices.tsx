@@ -3,6 +3,15 @@ import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { useEffect, useState } from "react";
 import { Link } from "@tanstack/react-router";
+import { Camera, FileText, House, Paintbrush, Sparkles, Star, Truck, Wrench } from "lucide-react";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
 import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
@@ -20,6 +29,19 @@ const catalogue = z.array(
     fee_paise: z.number().nullable(),
   }),
 );
+const serviceIcons: Record<string, typeof House> = {
+  photography: Camera,
+  painting: Paintbrush,
+  cleaning: Sparkles,
+  plumbing: Wrench,
+  electrical: Wrench,
+  moving: Truck,
+  maintenance: Wrench,
+  remote_management: House,
+  rental_agreement: FileText,
+  service_agreement: FileText,
+  promotion: Star,
+};
 const records = z.array(
   z.object({
     id: z.string(),
@@ -53,6 +75,7 @@ export function OwnerServices({
   const [failed, setFailed] = useState(false);
   const [ownerTerms, setOwnerTerms] = useState<{ version: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
+  const [requestService, setRequestService] = useState("");
   const [revision, reload] = useState(0);
   const history = useAdminRecordFilters(admin ? "admin-services" : "owner-services");
   const [historyQuery, setHistoryQuery] = useState("");
@@ -136,71 +159,90 @@ export function OwnerServices({
       </h2>
       {!admin && !appointment && (
         <>
-          {services.some((service) => service.code === "photography") && (
-            <Button variant="outline" asChild>
-              <Link to="/seller/photoshoots" search={{}}>
-                Request a professional photoshoot
-              </Link>
-            </Button>
+          <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3">
+            {services
+              .filter((service) => service.available && service.code !== "video")
+              .map((service) => {
+                const Icon = serviceIcons[service.code] ?? House;
+                return (
+                  <article
+                    key={service.code}
+                    className="flex min-w-0 flex-col items-start gap-2 rounded-xl border p-4"
+                  >
+                    <Icon className="size-5 text-primary" aria-hidden="true" />
+                    <h3 className="font-semibold text-primary">{service.title}</h3>
+                    <p className="text-sm text-muted-foreground">{service.description}</p>
+                    <p className="mt-auto pt-2 text-sm font-medium">{price(service.fee_paise)}</p>
+                    {service.code === "photography" ? (
+                      <Button variant="outline" asChild>
+                        <Link to="/seller/photoshoots">Request photoshoot</Link>
+                      </Button>
+                    ) : (
+                      <Dialog
+                        open={requestService === service.code}
+                        onOpenChange={(open) => {
+                          if (!busy) setRequestService(open ? service.code : "");
+                        }}
+                      >
+                        <DialogTrigger asChild>
+                          <Button variant="outline">Request service</Button>
+                        </DialogTrigger>
+                        <DialogContent className="max-h-[90dvh] overflow-y-auto">
+                          <DialogHeader>
+                            <DialogTitle>{service.title}</DialogTitle>
+                            <DialogDescription>
+                              {service.description} {price(service.fee_paise)}.
+                            </DialogDescription>
+                          </DialogHeader>
+                          <form
+                            className="grid gap-4"
+                            onSubmit={async (event) => {
+                              event.preventDefault();
+                              const form = new FormData(event.currentTarget);
+                              const success = await save(
+                                () =>
+                                  supabase.rpc("request_owner_service", {
+                                    service: service.code,
+                                    property: String(form.get("property") ?? "") || null,
+                                    notes: String(form.get("notes") ?? ""),
+                                  }),
+                                "Service enquiry sent",
+                              );
+                              if (success) setRequestService("");
+                            }}
+                          >
+                            <label className="space-y-1 text-sm">
+                              <span>Property (optional)</span>
+                              <select
+                                name="property"
+                                className="block h-10 w-full rounded-md border bg-background px-3 pr-8"
+                              >
+                                <option value="">No listing yet</option>
+                                {properties.map((property) => (
+                                  <option key={property.id} value={property.id}>
+                                    {property.title}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label className="space-y-1 text-sm">
+                              <span>What help do you need?</span>
+                              <Textarea name="notes" required minLength={5} maxLength={2000} />
+                            </label>
+                            <Button className="justify-self-start" disabled={busy}>
+                              {busy ? "Sending…" : "Send service enquiry"}
+                            </Button>
+                          </form>
+                        </DialogContent>
+                      </Dialog>
+                    )}
+                  </article>
+                );
+              })}
+          </div>
+          {!services.some((service) => service.available && service.code !== "video") && (
+            <p className="text-sm text-muted-foreground">No services are available right now.</p>
           )}
-          <form
-            className="grid gap-3"
-            onSubmit={async (event) => {
-              event.preventDefault();
-              const target = event.currentTarget;
-              const form = new FormData(target);
-              const success = await save(
-                () =>
-                  supabase.rpc("request_owner_service", {
-                    service: String(form.get("service") ?? ""),
-                    property: String(form.get("property") ?? "") || null,
-                    notes: String(form.get("notes") ?? ""),
-                  }),
-                "Service enquiry sent",
-              );
-              if (success) target.reset();
-            }}
-          >
-            <label className="space-y-1">
-              <span>Service</span>
-              <select
-                className="block h-10 w-full rounded border bg-background px-3 pr-9"
-                name="service"
-                required
-                defaultValue=""
-              >
-                <option value="">Choose a service</option>
-                {services
-                  .filter((service) => service.code !== "photography")
-                  .map((service) => (
-                    <option key={service.code} value={service.code}>
-                      {service.title} · {price(service.fee_paise)}
-                    </option>
-                  ))}
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span>Property (optional)</span>
-              <select
-                className="block h-10 w-full rounded border bg-background px-3 pr-9"
-                name="property"
-              >
-                <option value="">No listing yet</option>
-                {properties.map((property) => (
-                  <option key={property.id} value={property.id}>
-                    {property.title}
-                  </option>
-                ))}
-              </select>
-            </label>
-            <label className="space-y-1">
-              <span>What help do you need?</span>
-              <Textarea name="notes" required minLength={5} maxLength={2000} />
-            </label>
-            <Button className="w-fit" disabled={busy}>
-              Send service enquiry
-            </Button>
-          </form>
         </>
       )}
       {admin && !appointment && (
@@ -209,54 +251,56 @@ export function OwnerServices({
             Manage service availability and indicative pricing
           </summary>
           <div className="mt-3 divide-y">
-            {services.map((service) => (
-              <form
-                key={service.code}
-                className="space-y-2 py-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = new FormData(event.currentTarget);
-                  void save(
-                    () =>
-                      supabase.rpc("manage_owner_service", {
-                        service: service.code,
-                        enabled: form.get("enabled") === "on",
-                        description: String(form.get("description") ?? ""),
-                        price_paise: paise(form),
-                      }),
-                    "Service settings updated",
-                  );
-                }}
-              >
-                <label className="flex items-center gap-2">
-                  <input type="checkbox" name="enabled" defaultChecked={service.available} />{" "}
-                  {service.title}
-                </label>
-                <label className="block">
-                  Description
-                  <Textarea
-                    name="description"
-                    required
-                    minLength={5}
-                    maxLength={1200}
-                    defaultValue={service.description}
-                  />
-                </label>
-                <label className="block">
-                  Indicative price (₹, optional)
-                  <Input
-                    type="number"
-                    name="amount"
-                    min="0"
-                    step="0.01"
-                    defaultValue={service.fee_paise == null ? "" : service.fee_paise / 100}
-                  />
-                </label>
-                <Button disabled={busy} variant="outline" size="sm">
-                  Save service
-                </Button>
-              </form>
-            ))}
+            {services
+              .filter((service) => service.code !== "video")
+              .map((service) => (
+                <form
+                  key={service.code}
+                  className="space-y-2 py-3"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = new FormData(event.currentTarget);
+                    void save(
+                      () =>
+                        supabase.rpc("manage_owner_service", {
+                          service: service.code,
+                          enabled: form.get("enabled") === "on",
+                          description: String(form.get("description") ?? ""),
+                          price_paise: paise(form),
+                        }),
+                      "Service settings updated",
+                    );
+                  }}
+                >
+                  <label className="flex items-center gap-2">
+                    <input type="checkbox" name="enabled" defaultChecked={service.available} />{" "}
+                    {service.title}
+                  </label>
+                  <label className="block">
+                    Description
+                    <Textarea
+                      name="description"
+                      required
+                      minLength={5}
+                      maxLength={1200}
+                      defaultValue={service.description}
+                    />
+                  </label>
+                  <label className="block">
+                    Indicative price (₹, optional)
+                    <Input
+                      type="number"
+                      name="amount"
+                      min="0"
+                      step="0.01"
+                      defaultValue={service.fee_paise == null ? "" : service.fee_paise / 100}
+                    />
+                  </label>
+                  <Button disabled={busy} variant="outline" size="sm">
+                    Save service
+                  </Button>
+                </form>
+              ))}
           </div>
         </details>
       )}

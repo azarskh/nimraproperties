@@ -311,37 +311,6 @@ function PropertyDetail() {
                   ? "Ask Nimra for a visit quotation."
                   : "Nimra will confirm the visit fee after verifying the distance."}
             </p>
-            {/* Mobile CTA */}
-            <div className="mt-5 space-y-2 lg:hidden">
-              <Button
-                className="w-full"
-                onClick={() =>
-                  document.getElementById("interest-card")?.scrollIntoView({ behavior: "smooth" })
-                }
-              >
-                I'm Interested
-              </Button>
-              <div className="grid grid-cols-2 gap-2">
-                <EnquiryDialog
-                  propertyId={prop.id}
-                  trigger={
-                    <Button variant="outline">
-                      <MessageSquare className="h-4 w-4" /> Ask an Enquiry
-                    </Button>
-                  }
-                />
-                <ManagedVisitRequest
-                  propertyId={prop.id}
-                  quote={visitQuote}
-                  trigger={
-                    <Button variant="outline">
-                      <CalendarCheck className="h-4 w-4" /> Guided visit
-                    </Button>
-                  }
-                />
-              </div>
-            </div>
-
             <Tabs defaultValue="overview" className="mt-6">
               <TabsList className="grid h-auto w-full grid-cols-4 gap-0 rounded-none border-b bg-transparent p-0 sm:flex sm:justify-start">
                 {["overview", "amenities", "location", "similar"].map((t) => (
@@ -433,6 +402,16 @@ function PropertyDetail() {
           </div>
 
           <aside className="space-y-4">
+            <div className="hidden lg:block">
+              <ManagedVisitRequest
+                choices={[prop]}
+                trigger={
+                  <Button className="w-full">
+                    <CalendarCheck className="size-4" /> Request guided visit
+                  </Button>
+                }
+              />
+            </div>
             <TermsSummary data={prop} publicOnly />
             {prop.slug.startsWith("demo-") && (
               <p className="mb-3 rounded-xl bg-secondary p-4 font-semibold">
@@ -449,9 +428,8 @@ function PropertyDetail() {
                 propertyId={prop.id}
                 defaultMessage={`I am interested in ${prop.title}`}
               />
-              <div className="mt-3 hidden grid-cols-2 gap-2 lg:grid">
+              <div className="mt-3 hidden gap-2 lg:grid">
                 <EnquiryDialog propertyId={prop.id} />
-                <ManagedVisitRequest propertyId={prop.id} quote={visitQuote} />
               </div>
             </div>
             {prop.landmarks.length > 0 && (
@@ -471,6 +449,27 @@ function PropertyDetail() {
               </div>
             )}
           </aside>
+        </div>
+      </div>
+
+      <div className="sticky bottom-0 z-20 border-t bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
+        <div className="mx-auto grid max-w-lg grid-cols-[1.5fr_1fr] gap-2">
+          <ManagedVisitRequest
+            choices={[prop]}
+            trigger={
+              <Button>
+                <CalendarCheck className="size-4" /> Request guided visit
+              </Button>
+            }
+          />
+          <EnquiryDialog
+            propertyId={prop.id}
+            trigger={
+              <Button variant="outline">
+                <MessageSquare className="size-4" /> Enquire
+              </Button>
+            }
+          />
         </div>
       </div>
 

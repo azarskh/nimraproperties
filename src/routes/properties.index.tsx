@@ -2,18 +2,18 @@ import { productionOrigin } from "@/lib/production-url";
 import { useSaved } from "@/components/public/saved-context";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useQuery, keepPreviousData } from "@tanstack/react-query";
-import { useEffect, useState } from "react";
+import { useEffect, useId, useState } from "react";
 import { z } from "zod";
 import {
   ChevronLeft,
   ChevronRight,
   LayoutGrid,
+  List,
   Heart,
   Map as MapIcon,
   Search,
   SlidersHorizontal,
 } from "lucide-react";
-import heroImg from "@/assets/hero-home.jpg";
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
 import { LeafletMap } from "@/components/map/LeafletMap";
@@ -30,8 +30,10 @@ import {
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { listPublicProperties } from "@/lib/public.functions";
 import {
+  AMENITY_CATEGORIES,
   BHK_OPTIONS,
   CATEGORIES,
+  FURNISHING_OPTIONS,
   PROPERTY_TYPES,
   PROPERTY_TYPES_BY_CATEGORY,
 } from "@/lib/constants";
@@ -47,6 +49,9 @@ const searchSchema = z.object({
     .catch(undefined),
   type: z.array(z.string()).optional().catch(undefined),
   bhk: z.array(z.string()).optional().catch(undefined),
+  furnishing: z.string().max(40).optional().catch(undefined),
+  availableBy: z.string().date().optional().catch(undefined),
+  amenities: z.array(z.string().max(60)).max(50).optional().catch(undefined),
   vastuAligned: z.boolean().optional().catch(undefined),
   petsAllowed: z.boolean().optional().catch(undefined),
   min: z.number().optional().catch(undefined),
@@ -55,7 +60,7 @@ const searchSchema = z.object({
   amax: z.number().optional().catch(undefined),
   sort: z.enum(["newest", "price_asc", "price_desc", "popular"]).optional().catch(undefined),
   page: z.number().int().min(1).optional().catch(undefined),
-  view: z.enum(["grid", "map"]).optional().catch(undefined),
+  view: z.enum(["grid", "list", "map"]).optional().catch(undefined),
 });
 type S = z.infer<typeof searchSchema>;
 
@@ -102,11 +107,13 @@ function Filters({
   onApply: () => void;
   onClear: () => void;
 }) {
+  const furnishingId = useId();
   const num = (v: string) => (v === "" ? undefined : Math.max(0, Number(v)));
   const availableTypes = draft.cat?.length
     ? draft.cat.flatMap((category) => [...PROPERTY_TYPES_BY_CATEGORY[category]])
     : PROPERTY_TYPES;
   const showConfiguration = !draft.cat?.length || draft.cat.includes("residential");
+  const showFurnishing = !draft.cat?.length || draft.cat.some((category) => category !== "plot");
   const selectedCount =
     [
       draft.q,
@@ -117,10 +124,13 @@ function Filters({
       draft.amax,
       draft.vastuAligned || undefined,
       draft.petsAllowed || undefined,
+      draft.furnishing,
+      draft.availableBy,
     ].filter((value) => value != null && value !== "").length +
     (draft.cat?.length ?? 0) +
     (draft.type?.length ?? 0) +
-    (draft.bhk?.length ?? 0);
+    (draft.bhk?.length ?? 0) +
+    (draft.amenities?.length ?? 0);
   function chooseCategory(category: (typeof CATEGORIES)[number]["value"]) {
     const next = toggle(draft.cat, category);
     const allowed = next?.length
@@ -132,6 +142,7 @@ function Filters({
       cat: next,
       type: draft.type?.filter((value) => allowedTypes.has(value)),
       bhk: next?.length && !next.includes("residential") ? undefined : draft.bhk,
+      furnishing: next?.length === 1 && next[0] === "plot" ? undefined : draft.furnishing,
     });
   }
   return (
@@ -153,7 +164,8 @@ function Filters({
           <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-muted-foreground" />
           <Input
             className="pl-9"
-            placeholder="Search locality, area..."
+            aria-label="Search locality or society"
+            placeholder="Locality or society"
             value={draft.q ?? ""}
             maxLength={100}
             onChange={(e) => setDraft({ ...draft, q: e.target.value || undefined })}
@@ -280,6 +292,71 @@ function Filters({
           </div>
         </div>
       </details>
+      <details
+        className="rounded-lg border p-3"
+        open={!!(draft.furnishing || draft.availableBy) || undefined}
+      >
+        <summary className="cursor-pointer font-medium">Furnishing and availability</summary>
+        <div className="mt-3 space-y-3">
+          {showFurnishing && (
+            <div className="space-y-1">
+              <label htmlFor={furnishingId}>Furnishing</label>
+              <Select
+                value={draft.furnishing ?? "any"}
+                onValueChange={(value) =>
+                  setDraft({ ...draft, furnishing: value === "any" ? undefined : value })
+                }
+              >
+                <SelectTrigger id={furnishingId}>
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="any">Any furnishing</SelectItem>
+                  {FURNISHING_OPTIONS.map((item) => (
+                    <SelectItem value={item} key={item}>
+                      {item}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </div>
+          )}
+          <label className="block space-y-1">
+            <span>Available by</span>
+            <Input
+              type="date"
+              value={draft.availableBy ?? ""}
+              onChange={(event) =>
+                setDraft({ ...draft, availableBy: event.target.value || undefined })
+              }
+            />
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Date filters include listings with a stated availability date.
+          </p>
+        </div>
+      </details>
+      <details className="rounded-lg border p-3" open={!!draft.amenities?.length || undefined}>
+        <summary className="cursor-pointer font-medium">Amenities</summary>
+        <div className="mt-3 space-y-2">
+          {AMENITY_CATEGORIES.map(({ label, items }) => (
+            <details key={label}>
+              <summary className="min-h-8 cursor-pointer py-1">{label}</summary>
+              {items.map((item) => (
+                <label key={item} className="flex min-h-8 items-center gap-2">
+                  <Checkbox
+                    checked={draft.amenities?.includes(item) ?? false}
+                    onCheckedChange={() =>
+                      setDraft({ ...draft, amenities: toggle(draft.amenities, item) })
+                    }
+                  />
+                  {item}
+                </label>
+              ))}
+            </details>
+          ))}
+        </div>
+      </details>
       <details className="rounded-lg border p-3">
         <summary className="cursor-pointer font-medium">
           Property features and rental conditions
@@ -331,6 +408,9 @@ function PropertiesPage() {
     s.cat?.length ||
     s.type?.length ||
     s.bhk?.length ||
+    s.furnishing ||
+    s.availableBy ||
+    s.amenities?.length ||
     s.vastuAligned ||
     s.petsAllowed ||
     s.min != null ||
@@ -348,6 +428,9 @@ function PropertiesPage() {
         categories: s.cat,
         types: s.type,
         bhk: s.bhk,
+        furnishing: s.furnishing,
+        availableBy: s.availableBy,
+        amenities: s.amenities,
         vastuAligned: s.vastuAligned,
         petsAllowed: s.purpose === "sell" ? undefined : s.petsAllowed,
         minPrice: s.min,
@@ -384,6 +467,7 @@ function PropertiesPage() {
     ["cat", s.cat],
     ["type", s.type],
     ["bhk", s.bhk],
+    ["amenities", s.amenities],
   ] as const) {
     for (const value of values ?? []) {
       applied.push({
@@ -399,6 +483,9 @@ function PropertiesPage() {
     applied.push({ label: "Price range", remove: { min: undefined, max: undefined } });
   if (s.amin != null || s.amax != null)
     applied.push({ label: "Area range", remove: { amin: undefined, amax: undefined } });
+  if (s.furnishing) applied.push({ label: s.furnishing, remove: { furnishing: undefined } });
+  if (s.availableBy)
+    applied.push({ label: "Available by " + s.availableBy, remove: { availableBy: undefined } });
   if (s.vastuAligned)
     applied.push({ label: "Owner-declared Vastu", remove: { vastuAligned: undefined } });
   if (s.petsAllowed && s.purpose !== "sell")
@@ -427,26 +514,10 @@ function PropertiesPage() {
 
   return (
     <PublicLayout>
-      <section className="md:px-4 md:pt-4">
-        <div className="relative mx-auto max-w-7xl overflow-hidden md:rounded-2xl">
-          <img
-            src={heroImg}
-            alt=""
-            width={1920}
-            height={912}
-            className="absolute inset-0 h-full w-full object-cover"
-          />
-          <div className="absolute inset-0 bg-gradient-to-r from-cream via-cream/90 to-cream/20 max-md:from-primary-deep/85 max-md:via-primary-deep/60 max-md:to-primary-deep/30" />
-          <div className="relative px-5 py-8 md:px-12 md:py-10">
-            <p className="text-xs font-semibold uppercase tracking-widest text-gold">Properties</p>
-            <h1 className="mt-1 text-3xl font-semibold text-primary-foreground md:text-5xl md:text-primary">
-              Properties in <span className="text-gold">Pune</span>
-            </h1>
-            <p className="mt-2 text-sm text-primary-foreground/90 md:text-base md:text-muted-foreground">
-              Explore verified properties for buying, renting and investment across Pune.
-            </p>
-          </div>
-        </div>
+      <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
+        <h1 className="text-3xl font-semibold tracking-tight text-primary md:text-4xl">
+          Explore properties in Pune
+        </h1>
       </section>
 
       <div className="mx-auto mt-6 grid max-w-7xl gap-6 px-4 lg:grid-cols-[270px_1fr]">
@@ -461,7 +532,7 @@ function PropertiesPage() {
         </Sheet>
 
         <div>
-          {bounds && view === "grid" && (
+          {bounds && view !== "map" && (
             <Button
               className="mb-3"
               variant="outline"
@@ -475,7 +546,11 @@ function PropertiesPage() {
           )}
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <h2 className="mr-auto text-lg font-semibold text-primary md:text-xl">
-              {total} {total === 1 ? "Property" : "Properties"} in Pune
+              {isLoading
+                ? "Finding properties…"
+                : data?.error
+                  ? "Results unavailable"
+                  : `${total} ${total === 1 ? "property" : "properties"}`}
             </h2>
             <Button
               variant="outline"
@@ -520,6 +595,17 @@ function PropertiesPage() {
                 )}
               >
                 <LayoutGrid className="h-4 w-4" /> Grid
+              </button>
+              <button
+                type="button"
+                onClick={() => update({ view: "list", page: undefined })}
+                aria-pressed={view === "list"}
+                className={cn(
+                  "flex items-center gap-1.5 px-3 py-2 text-sm",
+                  view === "list" && "bg-primary text-primary-foreground",
+                )}
+              >
+                <List className="size-4" /> List
               </button>
               <button
                 onClick={() => update({ view: "map", page: undefined })}
@@ -583,14 +669,19 @@ function PropertiesPage() {
             </div>
           ) : (
             <>
-              <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+              <div className={cn("grid gap-5", view === "grid" && "sm:grid-cols-2 xl:grid-cols-3")}>
                 {isLoading &&
                   Array.from({ length: 6 }).map((_, i) => <PropertyCardSkeleton key={i} />)}
                 {data?.items.map((p) => (
-                  <PropertyCard key={p.id} p={p} />
+                  <PropertyCard key={p.id} p={p} compact={view === "list"} />
                 ))}
               </div>
-              {!isLoading && !data?.items.length && (
+              {data?.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {data.error}. Please try again.
+                </p>
+              )}
+              {!isLoading && !data?.error && !data?.items.length && (
                 <EmptyState
                   title={
                     hasActiveFilters

@@ -32,7 +32,7 @@ function Cell({
 }
 
 const triggerCls =
-  "h-6 border-0 bg-transparent p-0 text-sm text-muted-foreground shadow-none focus:ring-0";
+  "h-6 border-0 bg-transparent p-0 text-sm text-muted-foreground shadow-none focus-visible:ring-2";
 
 export function SearchBar() {
   const navigate = useNavigate();
@@ -59,21 +59,22 @@ export function SearchBar() {
   return (
     <form
       onSubmit={go}
-      className="flex flex-col gap-3 rounded-xl md:bg-card md:p-2 md:shadow-card lg:flex-row lg:items-center lg:gap-0"
+      className="flex flex-col gap-3 rounded-xl md:border md:bg-card/95 md:p-2 md:shadow-card md:backdrop-blur lg:flex-row lg:items-center lg:gap-0"
     >
       <div className="grid flex-1 grid-cols-1 overflow-hidden rounded-xl bg-card shadow-card sm:grid-cols-2 lg:grid-cols-4 lg:shadow-none">
         <Cell icon={MapPin} label="Location">
           <input
+            aria-label="Location or society"
             value={q}
             onChange={(e) => setQ(e.target.value)}
-            placeholder="Search locality, area..."
+            placeholder="Locality or society"
             maxLength={100}
-            className="w-full bg-transparent text-sm text-foreground outline-none placeholder:text-muted-foreground"
+            className="w-full bg-transparent text-sm text-foreground rounded-sm focus-visible:outline-2 focus-visible:outline-primary placeholder:text-muted-foreground"
           />
         </Cell>
         <Cell icon={Tags} label="Buy / Rent / Lease">
           <Select value={purpose} onValueChange={setPurpose}>
-            <SelectTrigger className={triggerCls}>
+            <SelectTrigger aria-label="Listing purpose" className={triggerCls}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -86,20 +87,24 @@ export function SearchBar() {
         </Cell>
         <Cell icon={Home} label="Property Type">
           <Select value={type} onValueChange={setType}>
-            <SelectTrigger className={triggerCls}>
+            <SelectTrigger aria-label="Property type" className={triggerCls}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="any">Any</SelectItem>
-              {Object.values(PROPERTY_TYPES_BY_CATEGORY).flat().map((t) => (
-                <SelectItem key={t} value={t}>{t}</SelectItem>
-              ))}
+              {Object.values(PROPERTY_TYPES_BY_CATEGORY)
+                .flat()
+                .map((t) => (
+                  <SelectItem key={t} value={t}>
+                    {t}
+                  </SelectItem>
+                ))}
             </SelectContent>
           </Select>
         </Cell>
         <Cell icon={IndianRupee} label="Budget">
           <Select value={budget} onValueChange={setBudget}>
-            <SelectTrigger className={triggerCls}>
+            <SelectTrigger aria-label="Budget" className={triggerCls}>
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -118,4 +123,3 @@ export function SearchBar() {
     </form>
   );
 }
-

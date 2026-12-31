@@ -1,12 +1,14 @@
 import { key, guestIds } from "@/lib/guest-saves";
 import { useContext, useEffect, useState, type ReactNode } from "react";
-import { Heart } from "lucide-react";
+import { Heart, ImageOff } from "lucide-react";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
 import { ManagedVisitRequest } from "./ManagedVisitRequest";
 import { PropertyCard } from "./PropertyCard";
 import { Link } from "@tanstack/react-router";
+import { Button } from "@/components/ui/button";
+import { formatPrice } from "@/lib/format";
 
 import { Context } from "./saved-context";
 export function SavedProvider({ children }: { children: ReactNode }) {
@@ -142,7 +144,22 @@ export function SaveHeart({ id }: { id: string }) {
   );
 }
 export function SavedList({ limit }: { limit?: number }) {
-  const { ids, busy } = useContext(Context);
+  const { ids, busy, name, toggle } = useContext(Context);
+  const selectionKey = "nimra-shortlist-selection";
+  const [selection, select] = useState<string[]>([]);
+  useEffect(() => {
+    if (limit != null) return;
+    try {
+      const stored: unknown = JSON.parse(sessionStorage.getItem(selectionKey) ?? "[]");
+      if (Array.isArray(stored)) {
+        select(
+          [...new Set(stored.filter((id): id is string => typeof id === "string"))].slice(0, 3),
+        );
+      }
+    } catch {
+      // Selection remains available in memory when browser storage is disabled.
+    }
+  }, [limit]);
   const [items, set] = useState<PublicProperty[]>([]),
     [loading, wait] = useState(true),
     [failed, fail] = useState(false);
@@ -154,12 +171,20 @@ export function SavedList({ limit }: { limit?: number }) {
       const rows: PublicProperty[] = [];
       for (let i = 0; i < ids.length; i += 100) {
         const result = await listPublicProperties({
-          data: { ids: ids.slice(i, i + 100), pageSize: 100 },
+          data: { ids: ids.slice(i, i + 100), pageSize: 100, includeVisitQuotes: false },
         });
         if (result.error) throw Error();
         rows.push(...result.items);
       }
-      if (active) set(rows);
+      if (active) {
+        const byId = new Map(rows.map((row) => [row.id, row]));
+        set(
+          ids.flatMap((id) => {
+            const row = byId.get(id);
+            return row ? [row] : [];
+          }),
+        );
+      }
     })()
       .catch(() => {
         if (active) fail(true);
@@ -183,13 +208,147 @@ export function SavedList({ limit }: { limit?: number }) {
         and tap a heart to save one.
       </p>
     );
-  return (
-    <div className="space-y-4">
-      {limit == null && items.length > 1 && <ManagedVisitRequest choices={items} />}
+  if (limit != null)
+    return (
       <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {items.slice(0, limit).map((p) => (
           <PropertyCard key={p.id} p={p} />
         ))}
+      </div>
+    );
+
+  const selected = selection.flatMap((id) => {
+    const item = items.find((property) => property.id === id && !property.slug.startsWith("demo-"));
+    return item ? [item] : [];
+  });
+  function updateSelection(next: string[]) {
+    select(next);
+    try {
+      sessionStorage.setItem(selectionKey, JSON.stringify(next));
+    } catch {
+      // Navigation within this page still uses the current selection.
+    }
+  }
+  return (
+    <div className="space-y-4">
+      <p className="text-sm text-muted-foreground">
+        Select up to three properties for a guided visit or tour.
+      </p>
+      <ul className="divide-y rounded-xl border bg-card">
+        {items.map((p) => {
+          const checked = selected.some((property) => property.id === p.id);
+          const unavailable = p.slug.startsWith("demo-");
+          return (
+            <li
+              key={p.id}
+              className="grid grid-cols-[auto_4rem_minmax(0,1fr)] items-center gap-3 p-3 sm:grid-cols-[auto_7rem_minmax(0,1fr)_auto]"
+            >
+              <label className="flex size-10 items-center justify-center">
+                <input
+                  type="checkbox"
+                  className="size-5 accent-primary"
+                  aria-label={`Select ${p.title}`}
+                  checked={checked}
+                  disabled={unavailable || (!checked && selected.length >= 3)}
+                  onChange={(event) =>
+                    updateSelection(
+                      event.target.checked
+                        ? [...selected.map(({ id }) => id), p.id]
+                        : selected.filter(({ id }) => id !== p.id).map(({ id }) => id),
+                    )
+                  }
+                />
+              </label>
+              <Link
+                to="/properties/$slug"
+                params={{ slug: p.slug }}
+                aria-label={p.title}
+                className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-secondary sm:aspect-[4/3]"
+              >
+                {p.photo_urls[0] ? (
+                  <img
+                    className="size-full object-cover"
+                    alt=""
+                    loading="lazy"
+                    src={p.photo_urls[0]}
+                  />
+                ) : (
+                  <ImageOff className="size-5 text-muted-foreground" />
+                )}
+              </Link>
+              <div className="min-w-0">
+                <Link
+                  to="/properties/$slug"
+                  params={{ slug: p.slug }}
+                  className="font-semibold text-primary hover:underline"
+                >
+                  {p.title}
+                </Link>
+                <p className="text-sm text-muted-foreground">
+                  {[p.locality, p.city].filter(Boolean).join(", ")}
+                </p>
+                <p className="text-sm font-medium">
+                  {formatPrice(p.price, p.purpose, p.listing_terms)}
+                </p>
+                {unavailable && (
+                  <p className="text-xs text-muted-foreground">Sample property · Unavailable</p>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                className="col-start-3 justify-self-start sm:col-start-auto"
+                aria-label={`Remove ${p.title} from shortlist`}
+                onClick={() => {
+                  void toggle(p.id);
+                }}
+              >
+                Remove
+              </Button>
+            </li>
+          );
+        })}
+      </ul>
+      {selected.length > 1 && (
+        <details className="rounded-xl border bg-card p-4">
+          <summary className="cursor-pointer font-medium">Compare selected properties</summary>
+          <dl className="mt-3 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+            {selected.map((p) => (
+              <div key={p.id}>
+                <dt className="font-semibold">{p.title}</dt>
+                <dd className="text-sm">{formatPrice(p.price, p.purpose, p.listing_terms)}</dd>
+                <dd className="text-sm text-muted-foreground">
+                  {[
+                    p.locality,
+                    p.bhk === "Not applicable" ? null : p.bhk,
+                    p.carpet_area == null ? null : `${p.carpet_area} sq. ft. carpet`,
+                    p.furnishing,
+                  ]
+                    .filter(Boolean)
+                    .join(" · ")}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </details>
+      )}
+      <div
+        className={`sticky z-20 flex flex-wrap items-center justify-between gap-2 rounded-xl border bg-card p-3 shadow-sm md:bottom-4 ${name ? "bottom-[calc(4.75rem+env(safe-area-inset-bottom))]" : "bottom-2"}`}
+      >
+        <span aria-live="polite" className="text-sm font-medium">
+          {selected.length} of 3 selected
+        </span>
+        {selected.length ? (
+          <ManagedVisitRequest
+            choices={selected}
+            trigger={<Button type="button">Continue</Button>}
+          />
+        ) : (
+          <Button type="button" disabled>
+            Continue
+          </Button>
+        )}
       </div>
     </div>
   );

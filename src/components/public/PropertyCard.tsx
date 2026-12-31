@@ -1,8 +1,9 @@
 import { SaveHeart } from "./Saved";
 import { Link } from "@tanstack/react-router";
-import { BedDouble, Building2, ImageOff, MapPin, Ruler } from "lucide-react";
+import { ImageOff, MapPin } from "lucide-react";
 import type { PublicProperty } from "@/lib/public.functions";
 import { formatPrice } from "@/lib/format";
+import { readTerms } from "@/lib/listing-terms";
 import { cn } from "@/lib/utils";
 
 const visitMoney = new Intl.NumberFormat("en-IN", {
@@ -11,10 +12,41 @@ const visitMoney = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 2,
 });
 
-export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: boolean }) {
+export function PropertyCard({
+  p,
+  compact,
+  editorial,
+}: {
+  p: PublicProperty;
+  compact?: boolean;
+  editorial?: boolean;
+}) {
   const img = p.photo_urls[0];
-  const CategoryDetailIcon =
-    p.category === "plot" ? Ruler : p.category === "commercial" ? Building2 : BedDouble;
+  const configuration = p.category === "residential" && p.bhk !== "Not applicable" ? p.bhk : null;
+  const { values } = readTerms(p);
+  const plotArea =
+    values["plot_area"] && values["plot_unit"]
+      ? `${values["plot_area"]} ${values["plot_unit"]}`
+      : null;
+  const details = (
+    p.category === "plot"
+      ? [["Plot area", plotArea]]
+      : [
+          [
+            "Carpet area",
+            p.carpet_area == null ? null : `${p.carpet_area.toLocaleString("en-IN")} sq. ft.`,
+          ],
+          [
+            "Built-up area",
+            p.builtup_area == null ? null : `${p.builtup_area.toLocaleString("en-IN")} sq. ft.`,
+          ],
+          ["Furnishing", p.furnishing],
+          ["Parking", p.parking],
+          ["Floor", p.floor_number == null ? null : String(p.floor_number)],
+          ["Possession", p.possession_status],
+        ]
+  ).filter(([, value]) => value);
+
   return (
     <div className="relative">
       <div className="absolute top-2 right-2 z-10">
@@ -25,13 +57,13 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
         params={{ slug: p.slug }}
         className={cn(
           "group flex h-full overflow-hidden rounded-xl border bg-card shadow-card transition-shadow hover:shadow-md",
-          compact ? "flex-row" : "flex-col",
+          compact ? "flex-col sm:flex-row" : "flex-col",
         )}
       >
         <div
           className={cn(
             "relative shrink-0 overflow-hidden bg-secondary",
-            compact ? "w-36" : "aspect-[16/10] w-full",
+            compact ? "aspect-[16/10] w-full sm:aspect-auto sm:w-[36%]" : "aspect-[16/10] w-full",
           )}
         >
           {img ? (
@@ -57,49 +89,41 @@ export function PropertyCard({ p, compact }: { p: PublicProperty; compact?: bool
             </span>
           )}
         </div>
-        <div className="flex flex-1 flex-col gap-1 p-4">
-          <div className="text-lg font-semibold text-primary">
+        <div className={cn("flex min-w-0 flex-1 flex-col gap-1 p-4", compact && "sm:pr-16")}>
+          <h3 className="break-words font-semibold text-primary">{p.title}</h3>
+          <div className="flex items-start gap-1 text-sm text-muted-foreground">
+            <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span>{[p.locality, p.city].filter(Boolean).join(", ")}</span>
+          </div>
+          <p className="my-1 text-lg font-semibold text-primary">
             {formatPrice(p.price, p.purpose, p.listing_terms)}
-          </div>
-          <div className="text-sm font-medium text-foreground">
-            {p.bhk && p.bhk !== "Not applicable" && p.category === "residential" ? `${p.bhk} ` : ""}
-            {p.property_type}
-          </div>
-          <div className="flex items-center gap-1 text-xs text-muted-foreground">
-            <MapPin className="h-3.5 w-3.5" /> {p.locality}
-            {p.locality ? ", " : ""}
-            {p.city}
-          </div>
-          <div className="mt-1 flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-            {p.bhk && p.bhk !== "Not applicable" && (
-              <span className="flex items-center gap-1">
-                <CategoryDetailIcon className="h-3.5 w-3.5" />
-                {p.bhk}
-              </span>
-            )}
-            {p.category !== "plot" &&
-              [
-                ["Carpet", p.carpet_area],
-                ["Built-up", p.builtup_area],
-              ].map(([label, n]) =>
-                n != null ? (
-                  <span key={label} className="flex items-center gap-1">
-                    <Ruler className="h-3.5 w-3.5" />
-                    {label} {Number(n).toLocaleString("en-IN")} sq.ft.
-                  </span>
-                ) : null,
+          </p>
+          {!editorial && (
+            <p className="text-sm text-muted-foreground">
+              {[configuration, p.property_type].filter(Boolean).join(" · ")}
+            </p>
+          )}
+          {!editorial && details.length > 0 && (
+            <dl
+              className={cn(
+                "mt-2 grid gap-x-3 gap-y-2 text-xs",
+                compact ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2",
               )}
-          </div>
-          <div className="mt-2 flex items-center gap-1.5 text-xs text-foreground">
-            {p.interest_count} {p.interest_count === 1 ? "person" : "people"} interested
-          </div>
-          {p.visit_quote && (
-            <p className="text-xs text-muted-foreground">
-              {p.visit_quote.status === "priced" && p.visit_quote.fee_paise !== null
-                ? p.visit_quote.fee_paise === 0
-                  ? "Guided visit: Free"
-                  : `Guided visit: ${visitMoney.format(p.visit_quote.fee_paise / 100)}`
-                : "Guided visit: Quote pending"}
+            >
+              {details.slice(0, compact ? 6 : 2).map(([label, value]) => (
+                <div key={label} className="min-w-0 break-words">
+                  <dt className="text-muted-foreground">{label}</dt>
+                  <dd className="font-medium">{value}</dd>
+                </div>
+              ))}
+            </dl>
+          )}
+          {!editorial && p.visit_quote?.status === "priced" && p.visit_quote.fee_paise != null && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              Guided visit:{" "}
+              {p.visit_quote.fee_paise === 0
+                ? "Free"
+                : visitMoney.format(p.visit_quote.fee_paise / 100)}
             </p>
           )}
         </div>

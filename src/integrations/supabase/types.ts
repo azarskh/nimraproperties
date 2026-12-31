@@ -863,6 +863,11 @@ export type Database = {
       };
       calendar_items: { Args: never; Returns: Json };
       property_visit_quote: { Args: { property: string }; Returns: Json };
+      public_owner_services: {
+        Args: Record<PropertyKey, never>;
+        Returns: { code: string; title: string; description: string }[];
+      };
+      preview_managed_visit: { Args: { itinerary: string[] }; Returns: Json };
       property_visit_quotes: { Args: { properties: string[] }; Returns: Json };
       verify_property_distance: {
         Args: { property: string; kilometres: number; override_paise?: number; reason?: string };

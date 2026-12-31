@@ -76,6 +76,12 @@ export function ManagedVisitDetails({
         : first.start || first.status === "reschedule_requested"
           ? 1
           : 0;
+  const ownerStage =
+    first.status === "scheduled" || first.status === "completed"
+      ? 2
+      : stops.every((stop) => stop.access_status !== "pending")
+        ? 1
+        : 0;
   return (
     <section className="space-y-3 rounded-lg border p-4">
       {role === "buyer" && !closed && (
@@ -101,6 +107,25 @@ export function ManagedVisitDetails({
           ready to review.
         </p>
       )}
+      {role === "seller" && !closed && first.start && (
+        <ol aria-label="Property access progress" className="grid gap-2 sm:grid-cols-3">
+          {["Availability requested", "Response submitted", "Visit confirmed"].map(
+            (label, index) => (
+              <li
+                key={label}
+                aria-current={index === ownerStage ? "step" : undefined}
+                className={
+                  index === ownerStage
+                    ? "rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-primary"
+                    : "rounded-lg bg-muted/50 px-3 py-2 text-sm text-muted-foreground"
+                }
+              >
+                {label}
+              </li>
+            ),
+          )}
+        </ol>
+      )}
       <h3 className="font-semibold text-primary">
         {role === "seller"
           ? "Property access"
@@ -112,7 +137,8 @@ export function ManagedVisitDetails({
         {stops.map((stop) => (
           <li key={stop.position} className="space-y-2 rounded border p-3">
             <p className="font-medium">
-              {stop.position}. {stop.title} {stop.reference && <small>· {stop.reference}</small>}
+              {role !== "seller" && stops.length > 1 && `${stop.position}. `}
+              {stop.title} {stop.reference && <small>· {stop.reference}</small>}
             </p>
             <p>
               {stop.locality}
@@ -120,13 +146,15 @@ export function ManagedVisitDetails({
                 (role !== "buyer" || terms || accepted || stage === 3) &&
                 ` · ${schedule.format(new Date(stop.start))} IST`}
             </p>
-            <p className="text-sm text-muted-foreground">
-              {stop.access_status === "confirmed"
-                ? "Access confirmed"
-                : stop.access_status === "unavailable"
-                  ? "Owner unavailable"
-                  : "Access pending"}
-            </p>
+            {(role !== "buyer" || terms || accepted || stage === 3) && (
+              <p className="text-sm text-muted-foreground">
+                {stop.access_status === "confirmed"
+                  ? "Access confirmed"
+                  : stop.access_status === "unavailable"
+                    ? "Owner unavailable"
+                    : "Access pending"}
+              </p>
+            )}
             {role === "admin" && stop.admin_access && (
               <details>
                 <summary className="cursor-pointer font-medium">
@@ -224,7 +252,7 @@ export function ManagedVisitDetails({
           </li>
         ))}
       </ol>
-      {role !== "seller" && (
+      {(role === "admin" || (role === "buyer" && (terms || accepted || stage === 3))) && (
         <p>
           {first.fee_paise === null
             ? "Fee awaiting a verified quote"

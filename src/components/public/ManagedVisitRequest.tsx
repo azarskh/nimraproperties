@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { CalendarCheck } from "lucide-react";
+import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -16,25 +17,34 @@ import {
 } from "@/components/ui/dialog";
 
 type PropertyChoice = { id: string; title: string; locality: string };
+const previewSchema = z.object({
+  status: z.enum(["unverified", "custom_quote", "priced"]),
+  fee_paise: z.number().nullable(),
+  origin_label: z.string().nullable(),
+  stops: z.array(z.object({ id: z.string(), distance_km: z.number().nullable() })),
+});
+const money = new Intl.NumberFormat("en-IN", {
+  style: "currency",
+  currency: "INR",
+  maximumFractionDigits: 2,
+});
 
 export function ManagedVisitRequest({
-  propertyId,
   choices,
   trigger,
-  quote,
 }: {
-  propertyId?: string;
-  choices?: PropertyChoice[];
+  choices: PropertyChoice[];
   trigger?: ReactNode;
-  quote?: { status: string; fee_paise: number | null } | null;
 }) {
   const [open, setOpen] = useState(false);
   const [account, setAccount] = useState<"loading" | "buyer" | "other" | "error">("loading");
-  const [selected, setSelected] = useState<string[]>([]);
+  const [preview, setPreview] = useState<z.infer<typeof previewSchema> | null>(null);
+  const [loadingPreview, setLoadingPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState("");
   const request = useRef<{ itinerary: string; key: string } | null>(null);
-  const isTour = Boolean(choices);
+  const itineraryKey = choices.map((property) => property.id).join(",");
+  const isTour = choices.length > 1;
   const title = isTour ? "Request a Property Tour" : "Request a site visit";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 
@@ -50,11 +60,33 @@ export function ManagedVisitRequest({
     };
   }, [open]);
 
+  useEffect(() => {
+    if (!open || !itineraryKey) return;
+    let alive = true;
+    setPreview(null);
+    setLoadingPreview(true);
+    void (async () => {
+      try {
+        const { data } = await supabase.rpc("preview_managed_visit", {
+          itinerary: itineraryKey.split(","),
+        });
+        const result = previewSchema.safeParse(data);
+        if (alive && result.success) setPreview(result.data);
+      } catch {
+        // The request can still be sent for manual verification.
+      } finally {
+        if (alive) setLoadingPreview(false);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, [open, itineraryKey]);
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    const available = new Set(choices?.map((property) => property.id));
-    const itinerary = propertyId ? [propertyId] : selected.filter((id) => available.has(id));
-    if (busy || itinerary.length < (isTour ? 2 : 1) || itinerary.length > 3) return;
+    const itinerary = itineraryKey ? itineraryKey.split(",") : [];
+    if (busy || itinerary.length < 1 || itinerary.length > 3) return;
     const fields = new FormData(event.currentTarget);
     const date = String(fields.get("date") ?? "");
     const time = String(fields.get("time") ?? "");
@@ -83,9 +115,10 @@ export function ManagedVisitRequest({
         return;
       }
       request.current = null;
-      setSelected([]);
       setOpen(false);
       toast.success("Request sent. Follow updates in My Visits.");
+    } catch {
+      setRequestError("Could not send the request. Please try again.");
     } finally {
       setBusy(false);
     }
@@ -104,31 +137,56 @@ export function ManagedVisitRequest({
         <DialogHeader>
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
-            Share a preferred time. Nimra will coordinate access and send a proposal for your
-            review.
+            This is a request. Nimra will coordinate access and send you a proposal before your
+            visit can be confirmed.
           </DialogDescription>
         </DialogHeader>
-        <div className="space-y-2 rounded-xl bg-secondary p-4 text-sm">
-          <p className="font-semibold text-primary">
-            Request → Arrange → Review &amp; book → Confirmed
+        <div className="space-y-3 rounded-xl bg-secondary p-4 text-sm">
+          <p className="font-semibold text-primary">Estimated fee</p>
+          <p aria-live="polite">
+            {loadingPreview
+              ? "Checking verified distances…"
+              : (() => {
+                  const estimate = preview;
+                  return estimate?.status === "priced" && estimate.fee_paise != null
+                    ? estimate.fee_paise === 0
+                      ? "Free"
+                      : money.format(estimate.fee_paise / 100)
+                    : "Nimra will confirm your quote.";
+                })()}
           </p>
-          <p>
-            Your visit is only confirmed after access, schedule and any required payment are
-            settled.
-          </p>
-          <p>
+          <p className="text-muted-foreground">
             {isTour
-              ? "Choose two or three properties. The farthest verified property sets one fee for the tour. If any distance is unverified, Nimra will send a quote."
-              : quote?.status === "priced" && quote.fee_paise != null
-                ? quote.fee_paise === 0
-                  ? "This property's verified visit fee is free."
-                  : `This property's verified visit fee is ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(quote.fee_paise / 100)}.`
-                : "Nimra will confirm the visit fee before you accept a proposal."}
+              ? "One fee for the entire tour, based on the farthest property by verified one-way driving distance."
+              : "Based on the verified one-way driving distance from Nimra’s service origin."}
           </p>
+          {preview?.origin_label && (
+            <p className="text-muted-foreground">Origin: {preview.origin_label}</p>
+          )}
+          {choices.length ? (
+            <ul className="divide-y">
+              {choices.map((property) => {
+                const distance = preview?.stops.find(
+                  (stop) => stop.id === property.id,
+                )?.distance_km;
+                return (
+                  <li key={property.id} className="flex flex-wrap justify-between gap-1 py-2">
+                    <span>
+                      {property.title} · {property.locality}
+                    </span>
+                    <span className="text-muted-foreground">
+                      {distance == null
+                        ? "Distance pending"
+                        : `${distance.toLocaleString("en-IN")} km`}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          ) : null}
           <p>
-            If a fee applies, pay after accepting. Eligible visit fees reduce your final brokerage
-            on a successful deal through Nimra. Follow changes and rescheduling options in My
-            Visits.
+            No payment is due now. Eligible visit fees count toward brokerage on a successful deal
+            through Nimra. You can review the proposal or ask for a change before booking.
           </p>
         </div>
         {account === "loading" && <p role="status">Checking your account…</p>}
@@ -137,39 +195,16 @@ export function ManagedVisitRequest({
         )}
         {account === "other" && (
           <Button asChild>
-            <Link to="/buyer/login" search={{ returnTo: window.location.pathname }}>
+            <Link
+              to="/buyer/login"
+              search={{ returnTo: window.location.pathname + window.location.search }}
+            >
               Sign in as a Seeker
             </Link>
           </Button>
         )}
         {account === "buyer" && (
           <form className="space-y-4" onSubmit={submit}>
-            {choices && (
-              <fieldset className="space-y-2">
-                <legend className="font-medium">Choose two or three nearby properties</legend>
-                <p className="text-sm text-muted-foreground">{selected.length} of 3 selected</p>
-                {choices.map((property) => (
-                  <label key={property.id} className="flex items-start gap-3 rounded border p-2">
-                    <input
-                      className="mt-1"
-                      type="checkbox"
-                      checked={selected.includes(property.id)}
-                      disabled={busy || (selected.length >= 3 && !selected.includes(property.id))}
-                      onChange={(event) =>
-                        setSelected((ids) =>
-                          event.target.checked
-                            ? [...ids, property.id]
-                            : ids.filter((id) => id !== property.id),
-                        )
-                      }
-                    />
-                    <span>
-                      {property.title} · {property.locality}
-                    </span>
-                  </label>
-                ))}
-              </fieldset>
-            )}
             <div className="grid gap-3 sm:grid-cols-2">
               <label className="space-y-1 text-sm">
                 <span>Preferred date</span>
@@ -189,11 +224,7 @@ export function ManagedVisitRequest({
                 {requestError}
               </p>
             )}
-            <Button
-              type="submit"
-              className="w-full"
-              disabled={busy || (isTour && selected.length < 2)}
-            >
+            <Button type="submit" className="w-full" disabled={busy || !itineraryKey}>
               {busy ? "Sending…" : title}
             </Button>
           </form>
