@@ -20,12 +20,14 @@ export function ManagedItineraryChange({
   version,
   status,
   admin,
+  free = false,
   onSaved,
 }: {
   appointment: string;
   version: string;
   status: string;
   admin: boolean;
+  free?: boolean;
   onSaved: () => void;
 }) {
   const [offer, setOffer] = useState<z.infer<typeof proposal> | null>(null);
@@ -51,7 +53,9 @@ export function ManagedItineraryChange({
       const { error } = await action();
       if (error)
         toast.error(
-          "Could not save. Check the available properties, latest proposal and any existing payment.",
+          free
+            ? "Could not save. Check that the properties are still available and review the latest proposal."
+            : "Could not save. Check the available properties, latest proposal and any existing payment.",
         );
       else {
         toast.success(message);
@@ -63,7 +67,9 @@ export function ManagedItineraryChange({
     }
   }
 
-  const canOffer = admin && ["requested", "reschedule_requested", "cancelled"].includes(status);
+  const canOffer =
+    admin &&
+    (["requested", "reschedule_requested"].includes(status) || (!free && status === "cancelled"));
   if (!canOffer && !offer) return null;
 
   return (
@@ -80,12 +86,14 @@ export function ManagedItineraryChange({
             ))}
           </ol>
           <p className="whitespace-pre-wrap break-words">{offer.note}</p>
-          <p>
-            {offer.before_paise != null && (
-              <>Previous charge {money.format(offer.before_paise / 100)} · </>
-            )}
-            Revised charge {money.format(offer.charge_paise / 100)}
-          </p>
+          {!free && (
+            <p>
+              {offer.before_paise != null && (
+                <>Previous charge {money.format(offer.before_paise / 100)} · </>
+              )}
+              Revised charge {money.format(offer.charge_paise / 100)}
+            </p>
+          )}
           {admin ? (
             <p>Awaiting Seeker approval.</p>
           ) : (
@@ -96,13 +104,13 @@ export function ManagedItineraryChange({
                   () =>
                     supabase.rpc("accept_managed_visit_itinerary_change", {
                       offer: offer.offer,
-                      fee_paise: offer.charge_paise,
+                      fee_paise: free ? 0 : offer.charge_paise,
                     }),
                   "Revised itinerary accepted",
                 )
               }
             >
-              Accept itinerary and charge
+              {free ? "Accept updated itinerary" : "Accept itinerary and charge"}
             </Button>
           )}
         </div>

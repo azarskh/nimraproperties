@@ -35,6 +35,7 @@ export function ManagedVisitDetails({
   onChange: () => void;
 }) {
   const first = stops[0];
+  const free = first?.free_guided_visit === true;
   const actionable = ["proposed", "awaiting_confirmation"].includes(first?.status ?? "");
   const [terms, setTerms] = useState<z.infer<typeof termsSchema> | null>(null);
   const [busy, setBusy] = useState(false);
@@ -42,7 +43,7 @@ export function ManagedVisitDetails({
   useEffect(() => {
     let active = true;
     setTerms(null);
-    if (role === "buyer" && appointment && actionable && !accepted)
+    if (role === "buyer" && appointment && actionable && !accepted && !free)
       void supabase.rpc("managed_visit_terms", { appointment }).then(({ data }) => {
         const parsed = termsSchema.safeParse(data);
         if (active && parsed.success) setTerms(parsed.data);
@@ -50,7 +51,7 @@ export function ManagedVisitDetails({
     return () => {
       active = false;
     };
-  }, [accepted, actionable, appointment, role, stops]);
+  }, [accepted, actionable, appointment, free, role, stops]);
 
   async function save(operation: () => PromiseLike<{ error: unknown }>, success: string) {
     if (busy) return;
@@ -67,10 +68,19 @@ export function ManagedVisitDetails({
 
   if (!first || !appointment) return null;
   const closed = ["cancelled", "completed", "no_show"].includes(first.status);
-  const labels = ["Request", "Arrange", "Review & book", "Confirmed"];
+  const labels = free
+    ? ["Request", "Coordinate access", "Confirm schedule", "Visit completed"]
+    : ["Request", "Arrange", "Review & book", "Confirmed"];
   const accessReady = stops.every((stop) => stop.access_status === "confirmed");
-  const stage =
-    first.status === "scheduled" || first.status === "completed"
+  const stage = free
+    ? first.status === "completed"
+      ? 3
+      : first.status === "scheduled" || (actionable && accessReady)
+        ? 2
+        : first.start || first.status === "reschedule_requested"
+          ? 1
+          : 0
+    : first.status === "scheduled" || first.status === "completed"
       ? 3
       : terms ||
           accepted ||
@@ -85,16 +95,26 @@ export function ManagedVisitDetails({
       : stops.every((stop) => stop.access_status !== "pending")
         ? 1
         : 0;
-  const adminNextAction =
-    stage === 3
+  const adminNextAction = free
+    ? first.status === "scheduled"
+      ? "The schedule is confirmed and appears on the calendar."
+      : actionable && accessReady
+        ? "Confirm the schedule after the Seeker agrees to the proposed time."
+        : "Coordinate a time and confirm Owner access at each property."
+    : stage === 3
       ? "The booking is confirmed and appears on the appointment calendar."
       : stage === 2
         ? "Check the Seeker’s acceptance and verify the receipt if payment is required."
         : first.start
           ? "Coordinate access for each property before the Seeker reviews the final proposal."
           : "Verify the driving distances and arrange a time that works for each stop.";
+  const showItinerary =
+    role !== "buyer" || Boolean(terms) || accepted || stage === 3 || (free && stage === 2);
   return (
     <section className="space-y-3 rounded-lg border p-4">
+      {free && (
+        <p className="text-sm font-semibold text-primary">Free guided visit · No visit charges</p>
+      )}
       {(role === "buyer" || role === "admin") && !closed && (
         <ol aria-label="Guided booking progress" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {labels.map((label, index) => (
@@ -115,10 +135,11 @@ export function ManagedVisitDetails({
       {role === "admin" && !closed && (
         <p className="text-sm text-muted-foreground">{adminNextAction}</p>
       )}
-      {role === "buyer" && actionable && !accepted && !terms && (
+      {role === "buyer" && actionable && !accepted && !terms && (!free || !accessReady) && (
         <p className="text-sm text-muted-foreground">
-          Nimra is coordinating access and pricing. Your final proposal will appear here when it’s
-          ready to review.
+          {free
+            ? "Nimra is coordinating access. Your proposed time will appear here when it’s ready to review."
+            : "Nimra is coordinating access and pricing. Your final proposal will appear here when it’s ready to review."}
         </p>
       )}
       {role === "seller" && !closed && first.start && (
@@ -156,11 +177,9 @@ export function ManagedVisitDetails({
             </p>
             <p>
               {stop.locality}
-              {stop.start &&
-                (role !== "buyer" || terms || accepted || stage === 3) &&
-                ` · ${schedule.format(new Date(stop.start))} IST`}
+              {stop.start && showItinerary && ` · ${schedule.format(new Date(stop.start))} IST`}
             </p>
-            {(role !== "buyer" || terms || accepted || stage === 3) && (
+            {showItinerary && (
               <p className="text-sm text-muted-foreground">
                 {stop.access_status === "confirmed"
                   ? "Access confirmed"
@@ -266,7 +285,19 @@ export function ManagedVisitDetails({
           </li>
         ))}
       </ol>
-      {(role === "admin" || (role === "buyer" && (terms || accepted || stage === 3))) && (
+      {free && first.meeting_point && showItinerary && (
+        <p className="text-sm">
+          <strong>Nimra meeting point:</strong>{" "}
+          {first.meeting_map ? (
+            <a className="underline" href={first.meeting_map} target="_blank" rel="noreferrer">
+              {first.meeting_point}
+            </a>
+          ) : (
+            first.meeting_point
+          )}
+        </p>
+      )}
+      {!free && (role === "admin" || (role === "buyer" && (terms || accepted || stage === 3))) && (
         <p>
           {first.fee_paise === null
             ? "Fee awaiting a verified quote"
@@ -298,40 +329,42 @@ export function ManagedVisitDetails({
             </form>
           </details>
         )}
-      {role === "admin" && ["requested", "reschedule_requested"].includes(first.status) && (
-        <details className="rounded border p-3">
-          <summary className="cursor-pointer font-medium">Review visit quote</summary>
-          <form
-            className="mt-2 space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const form = new FormData(event.currentTarget);
-              const override = String(form.get("override") ?? "");
-              const reason = String(form.get("reason") ?? "");
-              void save(
-                () =>
-                  supabase.rpc("review_managed_visit_quote", {
-                    appointment,
-                    override_paise: override ? Math.round(Number(override) * 100) : null,
-                    reason,
-                  }),
-                "Visit quote reviewed",
-              );
-            }}
-          >
-            <label className="block space-y-1">
-              <span>Custom total in ₹ (optional)</span>
-              <Input type="number" name="override" step="0.01" min="0" max="20000000" />
-            </label>
-            <label className="block space-y-1">
-              <span>Reason for quote review</span>
-              <Textarea name="reason" required minLength={5} maxLength={1000} />
-            </label>
-            <Button disabled={busy}>Save quote review</Button>
-          </form>
-        </details>
-      )}
-      {role !== "seller" && first.fee_paise != null && first.fee_paise > 0 && (
+      {!free &&
+        role === "admin" &&
+        ["requested", "reschedule_requested"].includes(first.status) && (
+          <details className="rounded border p-3">
+            <summary className="cursor-pointer font-medium">Review visit quote</summary>
+            <form
+              className="mt-2 space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const form = new FormData(event.currentTarget);
+                const override = String(form.get("override") ?? "");
+                const reason = String(form.get("reason") ?? "");
+                void save(
+                  () =>
+                    supabase.rpc("review_managed_visit_quote", {
+                      appointment,
+                      override_paise: override ? Math.round(Number(override) * 100) : null,
+                      reason,
+                    }),
+                  "Visit quote reviewed",
+                );
+              }}
+            >
+              <label className="block space-y-1">
+                <span>Custom total in ₹ (optional)</span>
+                <Input type="number" name="override" step="0.01" min="0" max="20000000" />
+              </label>
+              <label className="block space-y-1">
+                <span>Reason for quote review</span>
+                <Textarea name="reason" required minLength={5} maxLength={1000} />
+              </label>
+              <Button disabled={busy}>Save quote review</Button>
+            </form>
+          </details>
+        )}
+      {!free && role !== "seller" && first.fee_paise != null && first.fee_paise > 0 && (
         <ManagedVisitPayment
           appointment={appointment}
           admin={role === "admin"}

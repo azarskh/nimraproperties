@@ -581,6 +581,7 @@ export function Appointments({
           const open = !isClosed(i);
           const itinerary = stops.filter((stop) => stop.appointment_id === i.id);
           const managed = itinerary.length > 0;
+          const free = itinerary[0]?.free_guided_visit === true;
           const arrangingOwnerAccess =
             role === "buyer" &&
             managed &&
@@ -619,6 +620,7 @@ export function Appointments({
                       : confirmationStatus(i, role, proposal)}
                   </p>
                 )}
+                {free && <p className="text-sm font-medium text-primary">Free guided visit</p>}
                 {i.kind === "shoot" && i.payment && (
                   <p className="text-sm">
                     Payment <StatusBadge status={i.payment} />
@@ -777,7 +779,11 @@ export function Appointments({
                 <ManagedVisitDetails
                   stops={itinerary}
                   role={role}
-                  accepted={i.buyerConfirmed === "account"}
+                  accepted={
+                    free
+                      ? ["manual", "account"].includes(i.buyerConfirmed ?? "")
+                      : i.buyerConfirmed === "account"
+                  }
                   onChange={() => refresh((value) => value + 1)}
                 />
               )}
@@ -787,10 +793,11 @@ export function Appointments({
                   version={i.version}
                   status={i.status}
                   admin={admin}
+                  free={free}
                   onSaved={() => refresh((value) => value + 1)}
                 />
               )}
-              {managed && role !== "seller" && (
+              {managed && !free && role !== "seller" && (
                 <ManagedVisitOutcome
                   appointment={i.id}
                   version={i.version}
@@ -821,7 +828,7 @@ export function Appointments({
                     {proposal &&
                       admin &&
                       i.kind === "visit" &&
-                      !managed &&
+                      (!managed || (free && i.sellerConfirmed)) &&
                       !i.buyerConfirmed &&
                       action("buyer", "Record Seeker confirmation")}
                     {proposal &&
@@ -832,9 +839,9 @@ export function Appointments({
                     {proposal && admin && ready && action("schedule", "Finalize appointment")}
                     {proposal &&
                       !admin &&
-                      !managed &&
+                      (!managed || (free && role === "buyer")) &&
                       !(role === "seller" ? i.sellerConfirmed : i.buyerConfirmed) &&
-                      action("confirm", "Confirm appointment")}
+                      action("confirm", free ? "Confirm this time" : "Confirm appointment")}
                     {proposal &&
                       !admin &&
                       i.start &&

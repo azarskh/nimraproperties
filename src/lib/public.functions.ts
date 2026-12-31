@@ -192,16 +192,7 @@ export const listPublicProperties = createServerFn({ method: "POST" })
       return { items: [] as PublicProperty[], total: 0, error: "Could not load properties" };
     }
     const rows = (data ?? []) as Record<string, unknown>[];
-    const [items, quotes] = await Promise.all([
-      withSignedPhotos(sb, rows, true),
-      rows.length && f.includeVisitQuotes !== false
-        ? sb.rpc("property_visit_quotes", { properties: rows.map((row) => String(row["id"])) })
-        : null,
-    ]);
-    const parsedQuotes = z.record(z.string(), visitQuoteSchema).safeParse(quotes?.data);
-    if (parsedQuotes.success) {
-      for (const property of items) property.visit_quote = parsedQuotes.data[property.id];
-    }
+    const items = await withSignedPhotos(sb, rows, true);
     return { items, total: count ?? 0, error: null as string | null };
   });
 
@@ -246,8 +237,6 @@ export const getPublicProperty = createServerFn({ method: "GET" })
       .neq("id", property.id)
       .limit(4);
     const similar = await withSignedPhotos(sb, (sim ?? []) as Record<string, unknown>[], true);
-    const { data: rawQuote } = await sb.rpc("property_visit_quote", { property: property.id });
-    const quote = visitQuoteSchema.safeParse(rawQuote);
     let walkthrough: string | null = null;
     try {
       const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
@@ -263,7 +252,7 @@ export const getPublicProperty = createServerFn({ method: "GET" })
     } catch {
       // Property details remain available if the walkthrough service is unavailable.
     }
-    return { property, similar, visitQuote: quote.success ? quote.data : null, walkthrough };
+    return { property, similar, visitQuote: null, walkthrough };
   });
 
 export const listPublicServices = createServerFn({ method: "GET" }).handler(async () => {

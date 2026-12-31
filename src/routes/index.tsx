@@ -15,6 +15,7 @@ import {
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PublicFaq } from "@/components/public/PublicFaq";
 import { SearchBar } from "@/components/public/SearchBar";
+import { HomeArchitecture } from "@/components/public/HomeArchitecture";
 import { HomepageServices } from "@/components/public/HomepageServices";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -137,30 +138,26 @@ function Index() {
   return (
     <PublicLayout>
       <section className="relative isolate overflow-hidden border-b bg-[#f8eee4] px-4 py-7 sm:py-10 lg:py-12">
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
-        >
-          <div className="absolute -left-16 -top-24 size-72 rounded-full border border-primary/15 sm:left-[4%]" />
-          <div className="absolute -left-12 -bottom-28 size-60 rounded-full bg-[#edd8bb]/45 sm:left-[10%]" />
-          <div className="absolute -right-12 -bottom-24 size-64 rotate-[-24deg] rounded-[3rem] border border-primary/20 sm:right-[3%]" />
-          <div className="absolute right-[13%] top-5 size-8 rotate-45 rounded-md bg-[#d5b27a]/45 sm:size-12" />
-        </div>
+        <HomeArchitecture />
         <div className="mx-auto max-w-6xl text-center">
-          <h1 className="mx-auto text-balance text-[clamp(2rem,4.3vw,3.7rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-primary">
+          <h1 className="home-hero-enter mx-auto text-balance text-[clamp(2rem,4.3vw,3.7rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-primary">
             Find a property that feels right.
           </h1>
-          <p className="mx-auto mt-2 text-pretty text-sm text-muted-foreground sm:text-base">
-            Explore Pune homes, plots and commercial spaces, with guided visits arranged by Nimra.
+          <p className="home-hero-enter home-hero-subtitle mx-auto mt-2 text-pretty text-sm text-muted-foreground sm:text-base">
+            Explore Pune homes, plots and commercial spaces, with free guided visits arranged by
+            Nimra.
           </p>
-          <div id="home-property-search" className="mt-5 text-left sm:mt-7">
+          <div
+            id="home-property-search"
+            className="home-hero-enter home-hero-search mt-5 text-left sm:mt-7"
+          >
             <SearchBar hero />
           </div>
         </div>
       </section>
 
       {!!featured?.items.length && (
-        <section className="mx-auto mt-10 max-w-7xl px-4">
+        <section className="home-section-reveal mx-auto mt-10 max-w-7xl px-4">
           <h2 className="text-2xl font-semibold tracking-tight text-primary md:text-3xl">
             Featured properties
           </h2>
@@ -168,7 +165,7 @@ function Index() {
         </section>
       )}
 
-      <section className="mx-auto mt-12 max-w-7xl px-4 md:mt-16">
+      <section className="home-section-reveal mx-auto mt-12 max-w-7xl px-4 md:mt-16">
         <div className="flex items-end justify-between">
           <h2 className="text-3xl font-semibold tracking-tight text-primary md:text-4xl">
             Properties in Pune
@@ -238,7 +235,7 @@ function Index() {
       </section>
       <HomepageServices />
       <PublicFaq />
-      <section className="mx-auto mt-10 max-w-7xl px-4 md:mt-14">
+      <section className="home-section-reveal mx-auto mt-10 max-w-7xl px-4 md:mt-14">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-gold-soft/55 px-5 py-6 md:px-8">
           <div>
             <h2 className="text-2xl font-semibold tracking-tight text-primary">

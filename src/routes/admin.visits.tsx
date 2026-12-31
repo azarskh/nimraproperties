@@ -35,6 +35,7 @@ type Appointment = {
   buyer: string | null;
   stops: number | null;
   payment: string | null;
+  free_guided_visit?: boolean;
   service_status: string | null;
   buyerConfirmed: string | null;
   sellerConfirmed: string | null;
@@ -137,7 +138,7 @@ function Visits() {
             Site Visits
           </h1>
           <p className="mt-2 text-muted-foreground">
-            Arrange access, review payment and confirm guided visits.
+            Arrange access and confirm free guided visits and tours.
           </p>
         </div>
         <VisitSettings />
@@ -190,7 +191,7 @@ function Visits() {
                 <SheetHeader>
                   <SheetTitle>Filter site visits</SheetTitle>
                   <SheetDescription>
-                    Find requests by status, visit type or payment.
+                    Find requests by status or visit type. Payments apply only to older bookings.
                   </SheetDescription>
                 </SheetHeader>
                 <form
@@ -237,26 +238,28 @@ function Visits() {
                     <option value="individual">Individual visit</option>
                     <option value="tour">Property Tour</option>
                   </select>
-                  <select
-                    aria-label="Payment status"
-                    className="h-10 rounded border bg-background px-3 pr-9"
-                    value={draft.payment}
-                    onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
-                  >
-                    <option value="all">All payment statuses</option>
-                    {[
-                      "awaiting_payment",
-                      "pending_verification",
-                      "verified",
-                      "late_review",
-                      "expired",
-                      "rejected",
-                    ].map((value) => (
-                      <option key={value} value={value}>
-                        {value.replaceAll("_", " ")}
-                      </option>
-                    ))}
-                  </select>
+                  {rows.some((row) => row.payment && !row.free_guided_visit) && (
+                    <select
+                      aria-label="Historical payment status"
+                      className="h-10 rounded border bg-background px-3 pr-9"
+                      value={draft.payment}
+                      onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
+                    >
+                      <option value="all">All historical payment statuses</option>
+                      {[
+                        "awaiting_payment",
+                        "pending_verification",
+                        "verified",
+                        "late_review",
+                        "expired",
+                        "rejected",
+                      ].map((value) => (
+                        <option key={value} value={value}>
+                          {value.replaceAll("_", " ")}
+                        </option>
+                      ))}
+                    </select>
+                  )}
 
                   <div className="flex flex-wrap gap-2 pt-2">
                     <Button type="submit">Apply filters</Button>
@@ -353,7 +356,7 @@ function Visits() {
               "Timing (IST)",
               "Seeker confirmation",
               "Owner confirmation",
-              "Payment",
+              "Visit charge",
               "Status",
             ]}
           >
@@ -364,7 +367,7 @@ function Visits() {
                   "Timing (IST)",
                   "Seeker confirmation",
                   "Owner confirmation",
-                  "Payment",
+                  "Visit charge",
                   "Status",
                 ].map((h) => (
                   <th role="columnheader" className="p-3" key={h}>
@@ -411,7 +414,13 @@ function Visits() {
                   </td>
                   <td role="cell" className="p-3">
                     <div className="min-w-0">
-                      {r.payment ? <StatusBadge status={r.payment} /> : "—"}
+                      {r.free_guided_visit ? (
+                        <span className="font-medium text-primary">Free</span>
+                      ) : r.payment ? (
+                        <StatusBadge status={r.payment} />
+                      ) : (
+                        "—"
+                      )}
                     </div>
                   </td>
                   <td role="cell" className="p-3">

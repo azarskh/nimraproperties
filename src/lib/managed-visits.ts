@@ -22,6 +22,14 @@ const stopsSchema = z.array(
     status: z.string(),
     duration_minutes: z.number(),
     grouping_approved: z.boolean(),
+    free_guided_visit: z.boolean().optional(),
+    meeting_point: z.string().nullable().optional(),
+    meeting_map: z
+      .string()
+      .url()
+      .refine((url) => url.startsWith("https://"))
+      .nullish()
+      .catch(null),
     fee_paise: z.number().nullable(),
   }),
 );

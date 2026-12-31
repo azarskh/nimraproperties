@@ -42,3 +42,11 @@ Release baseline is `92c70ff`. Work here is on `post-batch2/customer-experience`
 Reviewed seven authorized local PNGs spanning the homepage, results, Owner overview and guided visit flow. The earlier Admin workspace reference is superseded. The remaining 19 private references are pending delivery. Reference assets are kept outside Git.
 
 The next reference-dependent work is the revised Seeker proposal and checkout states, secure Owner activation, and the full service and promotion lifecycle. The Admin arranging workspace still needs a final pass on action hierarchy with real workflows. Leave payment collection disabled throughout.
+
+## Free guided visits branch
+
+- `feature/free-visits-concierge` starts at the hosted visual-review tree. Its scope is free guided visits and the architectural homepage hero.
+- Migration 0063 separates new free requests from earlier bookings. It preserves accepted prices, signed terms and historical payment records. New visits and schedule or itinerary changes use existing access confirmations and calendar protections without a payment or visit agreement step.
+- Isolated rollback covered near, far and unknown-distance properties, the three-stop cap, sample and role denial, stale and positive-price writes, revised routes, notifications, reservation replacement and cancellation, and the existing photoshoot UPI flow. It left no QA records.
+- The visual preview has no live accounts or booking writes. Browser QA used synthetic preview and loopback fixtures. Production deployment, migration application and live workbook verification are excluded.
+- Brokerage settlement still requires the existing agreement record. A new free visit does not create that record. Any separate brokerage acknowledgement for the new flow requires its own scope before release.

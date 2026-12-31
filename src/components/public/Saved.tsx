@@ -239,7 +239,7 @@ export function SavedList({ limit }: { limit?: number }) {
   return (
     <div className="space-y-4">
       <p className="text-sm text-muted-foreground">
-        Select up to three properties for a guided visit or tour.
+        Select up to three properties for a free guided visit or tour.
       </p>
       <ul className="divide-y rounded-xl border bg-card">
         {items.map((p) => {

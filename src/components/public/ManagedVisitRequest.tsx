@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Link, useLocation } from "@tanstack/react-router";
 import { CalendarCheck } from "lucide-react";
-import { z } from "zod";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
@@ -18,18 +17,6 @@ import {
 } from "@/components/ui/dialog";
 
 type PropertyChoice = { id: string; title: string; locality: string };
-const previewSchema = z.object({
-  status: z.enum(["unverified", "custom_quote", "priced"]),
-  fee_paise: z.number().nullable(),
-  origin_label: z.string().nullable(),
-  stops: z.array(z.object({ id: z.string(), distance_km: z.number().nullable() })),
-});
-const money = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 2,
-});
-
 export function ManagedVisitRequest({
   choices,
   trigger,
@@ -46,14 +33,12 @@ export function ManagedVisitRequest({
   const [attempt, retry] = useState(0);
   const returnTo =
     useLocation({ select: (location) => location.pathname + location.searchStr }) + "#guided-visit";
-  const [preview, setPreview] = useState<z.infer<typeof previewSchema> | null>(null);
-  const [loadingPreview, setLoadingPreview] = useState(false);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState("");
   const request = useRef<{ itinerary: string; key: string } | null>(null);
   const itineraryKey = choices.map((property) => property.id).join(",");
   const isTour = choices.length > 1;
-  const title = isTour ? "Request a Property Tour" : "Request a site visit";
+  const title = isTour ? "Request a free Property Tour" : "Request a free guided visit";
   const today = new Date().toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
 
   useEffect(() => {
@@ -92,29 +77,6 @@ export function ManagedVisitRequest({
     };
   }, [open, attempt, unavailable]);
 
-  useEffect(() => {
-    if (!open || !itineraryKey || account !== "buyer" || visualPreview || unavailable) return;
-    let alive = true;
-    setPreview(null);
-    setLoadingPreview(true);
-    void (async () => {
-      try {
-        const { data } = await supabase.rpc("preview_managed_visit", {
-          itinerary: itineraryKey.split(","),
-        });
-        const result = previewSchema.safeParse(data);
-        if (alive && result.success) setPreview(result.data);
-      } catch {
-        // The request can still be sent for manual verification.
-      } finally {
-        if (alive) setLoadingPreview(false);
-      }
-    })();
-    return () => {
-      alive = false;
-    };
-  }, [open, itineraryKey, account, unavailable]);
-
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
     const itinerary = itineraryKey ? itineraryKey.split(",") : [];
@@ -137,7 +99,7 @@ export function ManagedVisitRequest({
     setBusy(true);
     setRequestError("");
     try {
-      const { error } = await supabase.rpc("request_managed_visit", {
+      const { error } = await supabase.rpc("request_free_guided_visit", {
         itinerary,
         preferred_date: date,
         preferred_time: time,
@@ -171,7 +133,6 @@ export function ManagedVisitRequest({
         if (busy || unavailable) return;
         if (next) {
           setAccount("loading");
-          setPreview(null);
           setRequestError("");
         }
         setOpen(next);
@@ -189,57 +150,25 @@ export function ManagedVisitRequest({
           <DialogTitle>{title}</DialogTitle>
           <DialogDescription>
             {account === "buyer"
-              ? "Choose your preferred date and time. Nimra will confirm availability."
+              ? "Choose your preferred date and time. Nimra will coordinate property access and confirm the schedule."
               : "Use a Seeker account to request a visit and track its progress."}
           </DialogDescription>
         </DialogHeader>
+        {!unavailable && (
+          <p className="text-sm font-semibold text-primary">No visit charges, at any distance.</p>
+        )}
         {account === "buyer" && !visualPreview && (
-          <div className="space-y-3 rounded-xl bg-secondary p-4 text-sm">
-            <p className="font-semibold text-primary">Estimated fee</p>
-            <p aria-live="polite">
-              {loadingPreview
-                ? "Checking verified distances…"
-                : (() => {
-                    const estimate = preview;
-                    return estimate?.status === "priced" && estimate.fee_paise != null
-                      ? estimate.fee_paise === 0
-                        ? "Free"
-                        : money.format(estimate.fee_paise / 100)
-                      : "Nimra will confirm your quote.";
-                  })()}
-            </p>
-            <p className="text-muted-foreground">
-              {isTour
-                ? "One fee for the entire tour, based on the farthest property by verified one-way driving distance."
-                : "Based on the verified one-way driving distance from Nimra’s service origin."}
-            </p>
-            {preview?.origin_label && (
-              <p className="text-muted-foreground">Origin: {preview.origin_label}</p>
-            )}
-            {choices.length ? (
-              <ul className="divide-y">
-                {choices.map((property) => {
-                  const distance = preview?.stops.find(
-                    (stop) => stop.id === property.id,
-                  )?.distance_km;
-                  return (
-                    <li key={property.id} className="flex flex-wrap justify-between gap-1 py-2">
-                      <span>
-                        {property.title} · {property.locality}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {distance == null
-                          ? "Distance pending"
-                          : `${distance.toLocaleString("en-IN")} km`}
-                      </span>
-                    </li>
-                  );
-                })}
-              </ul>
-            ) : null}
+          <div className="space-y-2 rounded-xl bg-secondary p-4 text-sm">
+            <ul className="divide-y">
+              {choices.map((property) => (
+                <li key={property.id} className="py-2">
+                  {property.title} · {property.locality}
+                </li>
+              ))}
+            </ul>
             <p>
-              No payment is due now. Eligible visit fees count toward brokerage on a successful deal
-              through Nimra. You can review the proposal or ask for a change before booking.
+              This is a request. You’ll be able to review the proposed time or ask for a change in
+              My Visits.
             </p>
           </div>
         )}

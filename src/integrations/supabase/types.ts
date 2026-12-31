@@ -911,6 +911,16 @@ export type Database = {
         };
         Returns: string;
       };
+      request_free_guided_visit: {
+        Args: {
+          itinerary: string[];
+          preferred_date: string;
+          preferred_time: string;
+          request_key: string;
+          remarks?: string;
+        };
+        Returns: string;
+      };
       managed_visit_terms: { Args: { appointment: string }; Returns: Json };
       accept_managed_visit: {
         Args: {
@@ -1024,6 +1034,7 @@ export type Database = {
       };
       accept_owner_listing_terms: { Args: { version: string }; Returns: undefined };
       visit_operating_policy: { Args: never; Returns: Json };
+      save_free_visit_schedule: { Args: { policy: Json }; Returns: undefined };
       save_visit_operating_policy: { Args: { policy: Json }; Returns: undefined };
       admin_appointment_register: { Args: never; Returns: Json };
       propose_appointment_exception: {

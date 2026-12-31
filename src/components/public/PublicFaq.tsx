@@ -18,31 +18,31 @@ const answers = [
     topic: "Guided visits",
     question: "How do I book a guided visit or Property Tour?",
     answer:
-      "Request a visit from a property page or select up to three properties from My Shortlist. Nimra coordinates access, proposes a time and shares the final fee. Your request becomes a booking after the required confirmations and, when applicable, payment verification.",
+      "Request a visit from a property page or select up to three properties from My Shortlist. Nimra coordinates property access and proposes a time. Agree to the time and wait for Nimra to confirm your booking.",
   },
   {
     topic: "Guided visits",
-    question: "What determines the visit fee?",
+    question: "Are guided visits and Property Tours free?",
     answer:
-      "The fee is based on the farthest selected property by verified one-way driving distance from Nimra’s service landmark. Visits where every property is within 5 km are free. If a distance is missing, Nimra verifies it before confirming your quote.",
+      "Yes. Every new guided visit and Property Tour is free, regardless of distance. A Property Tour can include up to three properties.",
   },
   {
     topic: "Guided visits",
     question: "Can I change or cancel a visit?",
     answer:
-      "Open the request in My Visits to see the available options. Refund and rebooking eligibility depend on the terms you accepted and the circumstances of the change.",
+      "Open the request in My Visits to see the available options. For free visits there is no charge to change or cancel. If you already accepted a paid booking, its original terms still apply.",
   },
   {
     topic: "Brokerage",
     question: "How is brokerage calculated at closing?",
     answer:
-      "For rentals, Owners pay no brokerage and Seekers pay one month’s agreed base rent less 10%. At ₹15,000 monthly base rent, brokerage is ₹13,500. If you paid an eligible ₹150 visit fee, you pay ₹13,350 at closing. For resale, the Owner and Seeker each pay 1% of the final purchase value on a successful transaction.",
+      "For rentals, Owners pay no brokerage and Seekers pay one month’s agreed base rent less 10%. At ₹15,000 monthly base rent, brokerage is ₹13,500. For resale, the Owner and Seeker each pay 1% of the final purchase value on a successful transaction.",
   },
   {
     topic: "Brokerage",
-    question: "Does the visit fee count toward brokerage?",
+    question: "What if I previously accepted a paid visit?",
     answer:
-      "An eligible verified visit fee from the same property search counts toward final brokerage once if you complete an eligible deal through Nimra. For example, a ₹250 visit fee applied to ₹15,000 brokerage leaves ₹14,750 to pay.",
+      "Existing paid bookings keep their accepted terms, including any eligible brokerage adjustment. New guided visits are free and create no visit fees to deduct.",
   },
   {
     topic: "Owner services",

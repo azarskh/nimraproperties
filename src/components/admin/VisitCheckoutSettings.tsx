@@ -89,7 +89,7 @@ export function VisitCheckoutSettings({ embedded = false }: { embedded?: boolean
         return;
       }
       if (!embedded) setOpen(false);
-      toast.success("Visit checkout settings saved");
+      toast.success("Business payment settings saved");
     } finally {
       setBusy(false);
     }
@@ -170,15 +170,15 @@ export function VisitCheckoutSettings({ embedded = false }: { embedded?: boolean
     <Dialog open={open} onOpenChange={(value) => !busy && setOpen(value)}>
       <DialogTrigger asChild>
         <Button size="sm" variant="outline">
-          Visit checkout settings
+          Business payment settings
         </Button>
       </DialogTrigger>
       <DialogContent className="max-h-[90dvh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle>Origin, payments and terms</DialogTitle>
           <DialogDescription>
-            Configure the public service origin, approved Seeker agreement and business payment
-            details.
+            Manage the service landmark and business payment details for paid services and existing
+            paid bookings. New guided visits are free.
           </DialogDescription>
         </DialogHeader>
         {content}

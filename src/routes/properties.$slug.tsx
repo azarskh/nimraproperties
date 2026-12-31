@@ -294,7 +294,7 @@ function PropertyDetail() {
                 choices={[prop]}
                 trigger={
                   <Button>
-                    <CalendarCheck className="size-4" /> Request guided visit
+                    <CalendarCheck className="size-4" /> Request free guided visit
                   </Button>
                 }
               />
@@ -347,8 +347,9 @@ function PropertyDetail() {
                 How guided visits work
               </summary>
               <p className="mt-2 max-w-prose">
-                Nimra coordinates access and verifies driving distance before confirming the fee and
-                schedule. No payment is due when you make a request.
+                Nimra coordinates access with the Owner and arranges the visit. Every guided visit
+                and tour is free, at any distance. Your visit is booked when Nimra confirms the
+                schedule.
               </p>
             </details>
             <Tabs defaultValue="overview" className="mt-6">
