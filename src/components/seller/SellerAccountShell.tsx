@@ -65,47 +65,50 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
             Nimra Properties{" "}
             <span className="block text-xs font-normal text-muted-foreground">Owner account</span>
           </Link>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" aria-label="Open Owner account menu">
-                <UserRound className="mr-2 h-4 w-4" />
-                {profile.full_name || "Owner"}
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-56">
-              <DropdownMenuLabel className="truncate">{profile.email}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to="/seller/dashboard">My Dashboard</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/my-properties">My Properties</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/visits">My Site Visits</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/photoshoots">My Photoshoots</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/assistance">Property Services</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/availability">My Availability</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/profile">My Profile</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/change-password">Change Password</Link>
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem onSelect={() => void signOut()}>
-                <LogOut className="mr-2 h-4 w-4" />
-                Sign Out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex min-w-0 items-center gap-1">
+            <CustomerNotifications />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" aria-label="Open Owner account menu">
+                  <UserRound className="mr-2 h-4 w-4" />
+                  <span className="max-w-32 truncate">{profile.full_name || "Owner"}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuLabel className="truncate">{profile.email}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/dashboard">My Dashboard</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/my-properties">My Properties</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/visits">My Site Visits</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/photoshoots">My Photoshoots</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/assistance">Property Services</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/availability">My Availability</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/profile">My Profile</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/change-password">Change Password</Link>
+                </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem onSelect={() => void signOut()}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sign Out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-4 pt-8 pb-24 md:py-8">{children}</div>
@@ -113,3 +116,4 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
     </main>
   );
 }
+import { CustomerNotifications } from "@/components/CustomerNotifications";

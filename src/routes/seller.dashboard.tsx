@@ -1,4 +1,5 @@
 import { PasswordInput } from "@/components/auth/PasswordInput";
+import { CustomerNotifications } from "@/components/CustomerNotifications";
 import { authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
@@ -474,53 +475,56 @@ function SellerDashboard() {
   return (
     <main className="min-h-screen bg-background">
       <header className="border-b bg-card">
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-4 px-4 py-4">
+        <div className="mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-3 px-4 py-4">
           <div>
             <Link to="/" className="text-sm font-semibold text-primary">
               Nimra Properties
             </Link>
             <p className="text-xs text-muted-foreground">Owner account</p>
           </div>
-          <DropdownMenu>
-            <DropdownMenuTrigger asChild>
-              <Button variant="outline" size="sm" aria-label="Open profile menu">
-                <UserRound className="mr-2 h-4 w-4" />
-                <span className="max-w-32 truncate">{profile.full_name || "My profile"}</span>
-              </Button>
-            </DropdownMenuTrigger>
-            <DropdownMenuContent align="end" className="w-52">
-              <DropdownMenuLabel>{profile.email}</DropdownMenuLabel>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem asChild>
-                <Link to="/seller/dashboard">My Dashboard</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/my-properties">My Properties</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/visits">My Site Visits</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/photoshoots">My Photoshoots</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/assistance">Property Services</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/availability">My Availability</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/profile">My Profile</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/seller/change-password">Change Password</Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem onSelect={() => void signOut()}>
-                <LogOut className="mr-2 h-4 w-4" />
-                Sign out
-              </DropdownMenuItem>
-            </DropdownMenuContent>
-          </DropdownMenu>
+          <div className="flex min-w-0 items-center gap-1">
+            <CustomerNotifications />
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button variant="outline" size="sm" aria-label="Open profile menu">
+                  <UserRound className="mr-2 h-4 w-4" />
+                  <span className="max-w-32 truncate">{profile.full_name || "My profile"}</span>
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-52">
+                <DropdownMenuLabel>{profile.email}</DropdownMenuLabel>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/dashboard">My Dashboard</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/my-properties">My Properties</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/visits">My Site Visits</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/photoshoots">My Photoshoots</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/assistance">Property Services</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/availability">My Availability</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/profile">My Profile</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild>
+                  <Link to="/seller/change-password">Change Password</Link>
+                </DropdownMenuItem>
+                <DropdownMenuItem onSelect={() => void signOut()}>
+                  <LogOut className="mr-2 h-4 w-4" />
+                  Sign out
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </header>
       <div className="mx-auto max-w-6xl px-4 py-8">

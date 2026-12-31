@@ -32,7 +32,12 @@ export function SellerServicePage({
       active = false;
     };
   }, []);
-  const to = kind === "shoot" ? "/seller/photoshoots" : "/seller/visits";
+  const to =
+    kind === "assistance"
+      ? "/seller/assistance"
+      : kind === "shoot"
+        ? "/seller/photoshoots"
+        : "/seller/visits";
   return (
     <SellerAccountShell>
       {appointment && (
@@ -45,10 +50,18 @@ export function SellerServicePage({
         </Link>
       )}
       <h1 className="text-3xl font-semibold text-primary">
-        {appointment ? (kind === "shoot" ? "Photoshoot Details" : "Site Visit Details") : title}
+        {appointment
+          ? kind === "assistance"
+            ? "Service request details"
+            : kind === "shoot"
+              ? "Photoshoot Details"
+              : "Site Visit Details"
+          : title}
       </h1>
       {!appointment && <p className="mt-2 text-muted-foreground">{description}</p>}
-      {kind === "assistance" && <OwnerServices properties={properties} />}
+      {kind === "assistance" && (
+        <OwnerServices properties={properties} {...(appointment ? { appointment } : {})} />
+      )}
       <Appointments
         role="seller"
         kind={kind}

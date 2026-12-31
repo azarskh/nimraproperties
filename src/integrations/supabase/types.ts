@@ -36,6 +36,30 @@ export type Database = {
         Update: { read_at?: string | null };
         Relationships: [];
       };
+      customer_notifications: {
+        Row: {
+          id: string;
+          recipient_id: string;
+          event_key: string;
+          entity_type: string;
+          entity_id: string;
+          title: string;
+          created_at: string;
+          read_at: string | null;
+        };
+        Insert: {
+          id?: string;
+          recipient_id: string;
+          event_key: string;
+          entity_type: string;
+          entity_id: string;
+          title: string;
+          created_at?: string;
+          read_at?: string | null;
+        };
+        Update: { read_at?: string | null };
+        Relationships: [];
+      };
       activity_logs: {
         Row: {
           action: string;

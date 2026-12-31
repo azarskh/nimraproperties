@@ -34,6 +34,12 @@ const answers = [
   },
   {
     topic: "Brokerage",
+    question: "How is brokerage calculated at closing?",
+    answer:
+      "For rentals, Owners pay no brokerage and Seekers pay one month’s agreed base rent less 10%. At ₹15,000 monthly base rent, brokerage is ₹13,500. If you paid an eligible ₹150 visit fee, you pay ₹13,350 at closing. For resale, the Owner and Seeker each pay 1% of the final purchase value on a successful transaction.",
+  },
+  {
+    topic: "Brokerage",
     question: "Does the visit fee count toward brokerage?",
     answer:
       "An eligible verified visit fee from the same property search counts toward final brokerage once if you complete an eligible deal through Nimra. For example, a ₹250 visit fee applied to ₹15,000 brokerage leaves ₹14,750 to pay.",

@@ -68,10 +68,13 @@ export function ManagedVisitDetails({
   if (!first || !appointment) return null;
   const closed = ["cancelled", "completed", "no_show"].includes(first.status);
   const labels = ["Request", "Arrange", "Review & book", "Confirmed"];
+  const accessReady = stops.every((stop) => stop.access_status === "confirmed");
   const stage =
     first.status === "scheduled" || first.status === "completed"
       ? 3
-      : terms || accepted
+      : terms ||
+          accepted ||
+          (role === "admin" && actionable && accessReady && first.fee_paise != null)
         ? 2
         : first.start || first.status === "reschedule_requested"
           ? 1
@@ -82,9 +85,17 @@ export function ManagedVisitDetails({
       : stops.every((stop) => stop.access_status !== "pending")
         ? 1
         : 0;
+  const adminNextAction =
+    stage === 3
+      ? "The booking is confirmed and appears on the appointment calendar."
+      : stage === 2
+        ? "Check the Seeker’s acceptance and verify the receipt if payment is required."
+        : first.start
+          ? "Coordinate access for each property before the Seeker reviews the final proposal."
+          : "Verify the driving distances and arrange a time that works for each stop.";
   return (
     <section className="space-y-3 rounded-lg border p-4">
-      {role === "buyer" && !closed && (
+      {(role === "buyer" || role === "admin") && !closed && (
         <ol aria-label="Guided booking progress" className="grid grid-cols-2 gap-2 sm:grid-cols-4">
           {labels.map((label, index) => (
             <li
@@ -100,6 +111,9 @@ export function ManagedVisitDetails({
             </li>
           ))}
         </ol>
+      )}
+      {role === "admin" && !closed && (
+        <p className="text-sm text-muted-foreground">{adminNextAction}</p>
       )}
       {role === "buyer" && actionable && !accepted && !terms && (
         <p className="text-sm text-muted-foreground">
@@ -263,23 +277,26 @@ export function ManagedVisitDetails({
         stops.length > 1 &&
         !first.grouping_approved &&
         ["requested", "reschedule_requested"].includes(first.status) && (
-          <form
-            className="space-y-2"
-            onSubmit={(event) => {
-              event.preventDefault();
-              const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
-              void save(
-                () => supabase.rpc("approve_managed_visit_group", { appointment, reason }),
-                "Tour grouping approved",
-              );
-            }}
-          >
-            <label className="block space-y-1">
-              <span>Why these stops form a practical route</span>
-              <Textarea required name="reason" minLength={5} maxLength={1000} />
-            </label>
-            <Button disabled={busy}>Approve tour grouping</Button>
-          </form>
+          <details className="rounded border p-3">
+            <summary className="cursor-pointer font-medium">Review tour grouping</summary>
+            <form
+              className="mt-3 space-y-2"
+              onSubmit={(event) => {
+                event.preventDefault();
+                const reason = String(new FormData(event.currentTarget).get("reason") ?? "");
+                void save(
+                  () => supabase.rpc("approve_managed_visit_group", { appointment, reason }),
+                  "Tour grouping approved",
+                );
+              }}
+            >
+              <label className="block space-y-1">
+                <span>Why these stops form a practical route</span>
+                <Textarea required name="reason" minLength={5} maxLength={1000} />
+              </label>
+              <Button disabled={busy}>Approve tour grouping</Button>
+            </form>
+          </details>
         )}
       {role === "admin" && ["requested", "reschedule_requested"].includes(first.status) && (
         <details className="rounded border p-3">
@@ -349,7 +366,10 @@ export function ManagedVisitDetails({
               from what you owe in brokerage. For example, on ₹15,000 total brokerage, a ₹250
               eligible visit fee leaves ₹14,750 to pay at closing.
             </p>
-            <p>Brokerage is 1% of the final purchase price or one month of agreed base rent.</p>
+            <p>
+              Seeker brokerage is 1% of the final purchase price on resale. For rentals, Nimra
+              applies a 10% discount to one month’s agreed base rent at closing.
+            </p>
           </div>
           <p className="text-sm font-medium">
             Agreement {terms.version} · includes cancellation and refund terms

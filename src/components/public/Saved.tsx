@@ -47,14 +47,21 @@ export function SavedProvider({ children }: { children: ReactNode }) {
         if (profile.error) throw profile.error;
         rename(profile.data.full_name);
         setAccount(id);
-        const existing = await supabase
-          .from("buyer_favourites")
-          .select("property_id")
-          .eq("buyer_id", id)
-          .order("created_at", { ascending: false });
-        if (current !== revision) return;
-        if (existing.error) throw existing.error;
-        const saved = new Set((existing.data ?? []).map((x) => x.property_id));
+        const saved = new Set<string>();
+        const pageSize = 200;
+        for (let offset = 0; ; offset += pageSize) {
+          const existing = await supabase
+            .from("buyer_favourites")
+            .select("property_id")
+            .eq("buyer_id", id)
+            .order("created_at", { ascending: false })
+            .order("property_id")
+            .range(offset, offset + pageSize - 1);
+          if (current !== revision) return;
+          if (existing.error) throw existing.error;
+          for (const item of existing.data) saved.add(item.property_id);
+          if (existing.data.length < pageSize) break;
+        }
         const pending: string[] = [];
         for (const pid of guest) {
           if (current !== revision) return;
@@ -301,6 +308,7 @@ export function SavedList({ limit }: { limit?: number }) {
                 className="col-start-3 justify-self-start sm:col-start-auto"
                 aria-label={`Remove ${p.title} from shortlist`}
                 onClick={() => {
+                  if (checked) updateSelection(selection.filter((id) => id !== p.id));
                   void toggle(p.id);
                 }}
               >

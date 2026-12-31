@@ -714,10 +714,12 @@ export function Appointments({
                   </p>
                 )}
               {i.preferences && (
-                <section className="rounded-lg border p-4">
-                  <h3 className="font-semibold text-primary">Request notes and preferences</h3>
-                  <p className="break-words whitespace-pre-line">{i.preferences}</p>
-                </section>
+                <details className="rounded-lg border p-4">
+                  <summary className="cursor-pointer font-semibold text-primary">
+                    Request notes and preferences
+                  </summary>
+                  <p className="mt-2 break-words whitespace-pre-line">{i.preferences}</p>
+                </details>
               )}
               {admin && (
                 <>
@@ -726,7 +728,9 @@ export function Appointments({
                       {i.kind === "visit" && (
                         <ParticipantDetails role="buyer" participant={i.admin.buyer} />
                       )}
-                      <ParticipantDetails role="seller" participant={i.admin.seller} />
+                      {(!managed || itinerary.length === 1) && (
+                        <ParticipantDetails role="seller" participant={i.admin.seller} />
+                      )}
                     </div>
                   ) : (
                     i.admin?.contact && (
@@ -736,7 +740,7 @@ export function Appointments({
                       </section>
                     )
                   )}
-                  {availability && (
+                  {availability && !managed && (
                     <section className="space-y-2 rounded-lg border p-4">
                       <h3 className="font-semibold text-primary">Owner availability</h3>
                       <dl className="grid gap-2 sm:grid-cols-2">

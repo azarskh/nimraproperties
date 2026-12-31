@@ -15,6 +15,7 @@ import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import { Sheet, SheetContent, SheetTitle, SheetTrigger } from "@/components/ui/sheet";
 import { CONTACT, waHref } from "@/lib/constants";
+import { CustomerNotifications } from "@/components/CustomerNotifications";
 
 const NAV = [
   { to: "/", label: "Home" },
@@ -66,6 +67,7 @@ export function PublicHeader() {
           </a>
           {name ? (
             <>
+              <CustomerNotifications />
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className="flex items-center gap-2 rounded-full text-sm font-semibold text-primary"
