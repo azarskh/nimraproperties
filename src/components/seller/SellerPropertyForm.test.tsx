@@ -2,6 +2,10 @@ import { act } from "react";
 import { createRoot } from "react-dom/client";
 import { it, expect, vi } from "vitest";
 import { SellerPropertyForm } from "./SellerPropertyForm";
+vi.mock("@tanstack/react-router", async (original) => ({
+  ...(await original<typeof import("@tanstack/react-router")>()),
+  useBlocker: () => ({ status: "idle" }),
+}));
 const db = vi.hoisted(() => ({
   rpc: vi.fn().mockResolvedValue({ error: null }),
   remove: vi.fn(),
@@ -55,12 +59,23 @@ it("saves a reordered seller draft separately without altering live photos or ow
         />,
       ),
     );
+    async function advance() {
+      await act(async () =>
+        Array.from(host.querySelectorAll("button"))
+          .find((button) => button.textContent?.trim() === "Continue")!
+          .click(),
+      );
+    }
+    await advance();
+    await advance();
     expect(host.querySelector<HTMLInputElement>("[name=builtup_area]")?.value).toBe("980");
+    await advance();
     await act(async () =>
       host
         .querySelector<HTMLButtonElement>('button[aria-label="Move Uploaded photo 2 earlier"]')!
         .click(),
     );
+    await advance();
     await act(async () => host.querySelector<HTMLButtonElement>("button[value=draft]")!.click());
     expect(Array.from(host.querySelectorAll(":invalid"), (x) => x.outerHTML.slice(0, 150))).toEqual(
       [],

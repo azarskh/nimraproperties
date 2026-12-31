@@ -47,13 +47,17 @@ export function ListingTerms({
   onChange,
   category,
   purpose,
+  part = "all",
 }: {
   value: Terms;
   onChange: (v: Terms) => void;
   category: string;
   purpose: string;
+  part?: "all" | "pricing" | "specifications";
 }) {
   const f = value.values;
+  const pricing = part !== "specifications";
+  const specifications = part !== "pricing";
   const [customDays, setCustomDays] = useState("");
   const setAvailableAfter = (days: number) => {
     if (!Number.isSafeInteger(days) || days < 0 || days > 3650) return;
@@ -109,145 +113,149 @@ export function ListingTerms({
   }
   return (
     <section className="col-span-full space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2">
-        {category === "plot" && (
-          <>
-            {field("plot_area", "Plot area")}
-            {field("plot_unit", "Plot unit", ["sq. ft.", "sq. m.", "Guntha", "Acre"])}
-          </>
-        )}
-        {field("negotiable", "Price negotiable?", ["No", "Yes"])}
-        {field("maintenance", "Maintenance (₹)")}
-        {field("maintenance_frequency", "Maintenance frequency", periods)}
-        {field("included", "Maintenance charges", ["Separate", "Included"])}
-        {purpose !== "sell" && (
-          <>
-            {field("deposit", "Security deposit (₹)")}
-            {field("agreement_months", "Agreement duration (months)")}
-            {field("lock_months", "Lock-in period (months)")}
-          </>
-        )}
-        {purpose === "lease" &&
-          field("lease_frequency", "Lease payment frequency", [...periods, "Upfront"])}
-        {category !== "plot" && field("vastu", "Vastu (owner declared)", ["", ...vastuOptions])}
-      </div>
-      <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
-        <legend className="px-1 font-semibold text-primary">
-          Property specifications and availability
-        </legend>
-        {category !== "plot" &&
-          (["balconies", "bathrooms", "parking_spaces"] as const).map((key) => (
-            <div key={key}>{field(key, specificationLabels[key])}</div>
-          ))}
-        {field("available_from", specificationLabels.available_from)}
-        {purpose !== "sell" && (
-          <div className="col-span-full space-y-2">
-            <p className="text-sm font-medium">Quick move-in dates (IST)</p>
-            <div className="flex flex-wrap gap-2">
-              {[0, 10, 15, 30].map((days) => (
+      {pricing && (
+        <div className="grid gap-4 sm:grid-cols-2">
+          {field("negotiable", "Price negotiable?", ["No", "Yes"])}
+          {field("maintenance", "Maintenance (₹)")}
+          {field("maintenance_frequency", "Maintenance frequency", periods)}
+          {field("included", "Maintenance charges", ["Separate", "Included"])}
+          {purpose !== "sell" && (
+            <>
+              {field("deposit", "Security deposit (₹)")}
+              {field("agreement_months", "Agreement duration (months)")}
+              {field("lock_months", "Lock-in period (months)")}
+            </>
+          )}
+          {purpose === "lease" &&
+            field("lease_frequency", "Lease payment frequency", [...periods, "Upfront"])}
+          {field("available_from", specificationLabels.available_from)}
+          {purpose !== "sell" && (
+            <div className="col-span-full space-y-2">
+              <p className="text-sm font-medium">Quick move-in dates (IST)</p>
+              <div className="flex flex-wrap gap-2">
+                {[0, 10, 15, 30].map((days) => (
+                  <Button
+                    key={days}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => setAvailableAfter(days)}
+                  >
+                    {days === 0 ? "Immediately" : `After ${days} days`}
+                  </Button>
+                ))}
+              </div>
+              <div className="flex items-end gap-2">
+                <label className="grid max-w-44 gap-1 text-sm">
+                  Custom number of days
+                  <Input
+                    type="number"
+                    min={0}
+                    max={3650}
+                    step={1}
+                    value={customDays}
+                    onChange={(event) => setCustomDays(event.target.value)}
+                  />
+                </label>
                 <Button
-                  key={days}
                   type="button"
-                  size="sm"
                   variant="outline"
-                  onClick={() => setAvailableAfter(days)}
+                  disabled={
+                    !customDays ||
+                    !Number.isInteger(Number(customDays)) ||
+                    Number(customDays) < 0 ||
+                    Number(customDays) > 3650
+                  }
+                  onClick={() => setAvailableAfter(Number(customDays))}
                 >
-                  {days === 0 ? "Immediately" : `After ${days} days`}
+                  Set date
                 </Button>
-              ))}
+              </div>
             </div>
-            <div className="flex items-end gap-2">
-              <label className="grid max-w-44 gap-1 text-sm">
-                Custom number of days
-                <Input
-                  type="number"
-                  min={0}
-                  max={3650}
-                  step={1}
-                  value={customDays}
-                  onChange={(event) => setCustomDays(event.target.value)}
-                />
+          )}
+          {purpose !== "sell" && field("notice_months", specificationLabels.notice_months)}
+          {note("availability_note")}
+          {note("maintenance_note")}
+        </div>
+      )}
+      {specifications && (
+        <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
+          <legend className="px-1 font-semibold text-primary">Property specifications</legend>
+          {category === "plot" && (
+            <>
+              {field("plot_area", "Plot area")}
+              {field("plot_unit", "Plot unit", ["sq. ft.", "sq. m.", "Guntha", "Acre"])}
+            </>
+          )}
+          {category !== "plot" && field("vastu", "Vastu (owner declared)", ["", ...vastuOptions])}
+          {category !== "plot" &&
+            (["balconies", "bathrooms", "parking_spaces"] as const).map((key) => (
+              <div key={key}>{field(key, specificationLabels[key])}</div>
+            ))}
+          {category !== "plot" &&
+            existingSpecificationKeys.map((key) => (
+              <label key={key} className="grid gap-1 text-sm font-medium">
+                {existingSpecificationLabels[key]}
+                {key === "property_age" ? (
+                  <select
+                    className="h-10 rounded-md border bg-card px-3"
+                    value={f[key] || ""}
+                    onChange={(event) =>
+                      onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                    }
+                  >
+                    {Array.from(new Set(["", ...propertyAgeOptions, f[key] || ""])).map(
+                      (option) => (
+                        <option key={option} value={option}>
+                          {option || "Not specified"}
+                        </option>
+                      ),
+                    )}
+                  </select>
+                ) : key === "facing" ? (
+                  <select
+                    className="h-10 rounded-md border bg-card px-3"
+                    value={f[key] || ""}
+                    onChange={(event) =>
+                      onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                    }
+                  >
+                    {Array.from(
+                      new Set([
+                        "",
+                        "North",
+                        "North-East",
+                        "East",
+                        "South-East",
+                        "South",
+                        "South-West",
+                        "West",
+                        "North-West",
+                        f[key] || "",
+                      ]),
+                    ).map((direction) => (
+                      <option key={direction} value={direction}>
+                        {direction || "Not specified"}
+                      </option>
+                    ))}
+                  </select>
+                ) : (
+                  <Input
+                    type={key === "floor_number" || key === "total_floors" ? "number" : "text"}
+                    step={1}
+                    min={key === "total_floors" ? 0 : undefined}
+                    maxLength={100}
+                    value={f[key] || ""}
+                    onChange={(event) =>
+                      onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                    }
+                  />
+                )}
               </label>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={
-                  !customDays ||
-                  !Number.isInteger(Number(customDays)) ||
-                  Number(customDays) < 0 ||
-                  Number(customDays) > 3650
-                }
-                onClick={() => setAvailableAfter(Number(customDays))}
-              >
-                Set date
-              </Button>
-            </div>
-          </div>
-        )}
-        {purpose !== "sell" && field("notice_months", specificationLabels.notice_months)}
-        {note("availability_note")}
-        {note("maintenance_note")}
-        {category !== "plot" &&
-          existingSpecificationKeys.map((key) => (
-            <label key={key} className="grid gap-1 text-sm font-medium">
-              {existingSpecificationLabels[key]}
-              {key === "property_age" ? (
-                <select
-                  className="h-10 rounded-md border bg-card px-3"
-                  value={f[key] || ""}
-                  onChange={(event) =>
-                    onChange({ ...value, values: { ...f, [key]: event.target.value } })
-                  }
-                >
-                  {Array.from(new Set(["", ...propertyAgeOptions, f[key] || ""])).map((option) => (
-                    <option key={option} value={option}>
-                      {option || "Not specified"}
-                    </option>
-                  ))}
-                </select>
-              ) : key === "facing" ? (
-                <select
-                  className="h-10 rounded-md border bg-card px-3"
-                  value={f[key] || ""}
-                  onChange={(event) =>
-                    onChange({ ...value, values: { ...f, [key]: event.target.value } })
-                  }
-                >
-                  {Array.from(
-                    new Set([
-                      "",
-                      "North",
-                      "North-East",
-                      "East",
-                      "South-East",
-                      "South",
-                      "South-West",
-                      "West",
-                      "North-West",
-                      f[key] || "",
-                    ]),
-                  ).map((direction) => (
-                    <option key={direction} value={direction}>
-                      {direction || "Not specified"}
-                    </option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  type={key === "floor_number" || key === "total_floors" ? "number" : "text"}
-                  step={1}
-                  min={key === "total_floors" ? 0 : undefined}
-                  maxLength={100}
-                  value={f[key] || ""}
-                  onChange={(event) =>
-                    onChange({ ...value, values: { ...f, [key]: event.target.value } })
-                  }
-                />
-              )}
-            </label>
-          ))}
-      </fieldset>
-      {isResidentialRental(category, purpose) && (
+            ))}
+        </fieldset>
+      )}
+      {specifications && isResidentialRental(category, purpose) && (
         <fieldset className="grid gap-4 rounded-lg border p-4 sm:grid-cols-2">
           <legend className="px-1 font-semibold text-primary">
             Owner-declared rental conditions
@@ -287,19 +295,21 @@ export function ListingTerms({
           </fieldset>
         </fieldset>
       )}
-      <div className="space-y-3 rounded-xl bg-secondary/60 p-4">
-        <h3 className="font-semibold text-primary">Private · Seller and Nimra team only</h3>
-        {field("minimum", "Minimum acceptable price (₹)")}
-        <label className="grid gap-1 text-sm">
-          Private pricing notes
-          <Textarea
-            maxLength={1500}
-            value={f["notes"]}
-            onChange={(e) => onChange({ ...value, values: { ...f, notes: e.target.value } })}
-          />
-        </label>
-        <Availability value={value.visits} change={(visits) => onChange({ ...value, visits })} />
-      </div>
+      {pricing && (
+        <div className="space-y-3 rounded-xl bg-secondary/60 p-4">
+          <h3 className="font-semibold text-primary">Private · Owner and Nimra team only</h3>
+          {field("minimum", "Minimum acceptable price (₹)")}
+          <label className="grid gap-1 text-sm">
+            Private pricing notes
+            <Textarea
+              maxLength={1500}
+              value={f["notes"]}
+              onChange={(e) => onChange({ ...value, values: { ...f, notes: e.target.value } })}
+            />
+          </label>
+          <Availability value={value.visits} change={(visits) => onChange({ ...value, visits })} />
+        </div>
+      )}
     </section>
   );
 }

@@ -52,6 +52,7 @@ import { Route as AdminSellersIndexRouteImport } from './routes/admin.sellers.in
 import { Route as AdminSellersSellerIdRouteImport } from './routes/admin.sellers.$sellerId'
 import { Route as AdminVisitsVisitIdRouteImport } from './routes/admin.visits.$visitId'
 import { Route as SellerPropertyPropertyIdRouteImport } from './routes/seller.property.$propertyId'
+import { Route as AdminApplicationsRevisionsPropertyIdRouteImport } from './routes/admin.applications.revisions.$propertyId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -271,6 +272,12 @@ const SellerPropertyPropertyIdRoute =
     path: '/seller/property/$propertyId',
     getParentRoute: () => rootRouteImport,
   } as any)
+const AdminApplicationsRevisionsPropertyIdRoute =
+  AdminApplicationsRevisionsPropertyIdRouteImport.update({
+    id: '/revisions/$propertyId',
+    path: '/revisions/$propertyId',
+    getParentRoute: () => AdminApplicationsRoute,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -316,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/admin/applications/': typeof AdminApplicationsIndexRoute
   '/admin/properties/': typeof AdminPropertiesIndexRoute
   '/admin/sellers/': typeof AdminSellersIndexRoute
+  '/admin/applications/revisions/$propertyId': typeof AdminApplicationsRevisionsPropertyIdRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -358,6 +366,7 @@ export interface FileRoutesByTo {
   '/admin/applications': typeof AdminApplicationsIndexRoute
   '/admin/properties': typeof AdminPropertiesIndexRoute
   '/admin/sellers': typeof AdminSellersIndexRoute
+  '/admin/applications/revisions/$propertyId': typeof AdminApplicationsRevisionsPropertyIdRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -404,6 +413,7 @@ export interface FileRoutesById {
   '/admin/applications/': typeof AdminApplicationsIndexRoute
   '/admin/properties/': typeof AdminPropertiesIndexRoute
   '/admin/sellers/': typeof AdminSellersIndexRoute
+  '/admin/applications/revisions/$propertyId': typeof AdminApplicationsRevisionsPropertyIdRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -451,6 +461,7 @@ export interface FileRouteTypes {
     | '/admin/applications/'
     | '/admin/properties/'
     | '/admin/sellers/'
+    | '/admin/applications/revisions/$propertyId'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -493,6 +504,7 @@ export interface FileRouteTypes {
     | '/admin/applications'
     | '/admin/properties'
     | '/admin/sellers'
+    | '/admin/applications/revisions/$propertyId'
   id:
     | '__root__'
     | '/'
@@ -538,6 +550,7 @@ export interface FileRouteTypes {
     | '/admin/applications/'
     | '/admin/properties/'
     | '/admin/sellers/'
+    | '/admin/applications/revisions/$propertyId'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -878,17 +891,27 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerPropertyPropertyIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/applications/revisions/$propertyId': {
+      id: '/admin/applications/revisions/$propertyId'
+      path: '/revisions/$propertyId'
+      fullPath: '/admin/applications/revisions/$propertyId'
+      preLoaderRoute: typeof AdminApplicationsRevisionsPropertyIdRouteImport
+      parentRoute: typeof AdminApplicationsRoute
+    }
   }
 }
 
 interface AdminApplicationsRouteChildren {
   AdminApplicationsApplicationIdRoute: typeof AdminApplicationsApplicationIdRoute
   AdminApplicationsIndexRoute: typeof AdminApplicationsIndexRoute
+  AdminApplicationsRevisionsPropertyIdRoute: typeof AdminApplicationsRevisionsPropertyIdRoute
 }
 
 const AdminApplicationsRouteChildren: AdminApplicationsRouteChildren = {
   AdminApplicationsApplicationIdRoute: AdminApplicationsApplicationIdRoute,
   AdminApplicationsIndexRoute: AdminApplicationsIndexRoute,
+  AdminApplicationsRevisionsPropertyIdRoute:
+    AdminApplicationsRevisionsPropertyIdRoute,
 }
 
 const AdminApplicationsRouteWithChildren =

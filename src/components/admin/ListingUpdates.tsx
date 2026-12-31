@@ -4,13 +4,6 @@ import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-  DialogDescription,
-} from "@/components/ui/dialog";
 import { toast } from "sonner";
 import { parsePhotoMetadata } from "@/lib/property-listing";
 type Fields = Record<string, unknown> & { photos: string[]; photo_metadata: unknown };
@@ -64,7 +57,7 @@ function Review({ row, done }: { row: Update; done: () => void }) {
   async function decide(decision: string) {
     if (saving) return;
     if (decision !== "approved" && !note.trim())
-      return void toast.error("Explain the decision to the seller.");
+      return void toast.error("Explain the decision to the Owner.");
     setSaving(true);
     const { error } = await supabase.rpc("review_revision", {
       pid: row.id,
@@ -76,20 +69,19 @@ function Review({ row, done }: { row: Update; done: () => void }) {
     if (error)
       return void toast.error("Could not review this update. Refresh to check the latest version.");
     toast.success(
-      decision === "approved" ? "Live listing updated." : "Decision sent to the seller.",
+      decision === "approved" ? "Live listing updated." : "Decision sent to the Owner.",
     );
     done();
   }
   return (
-    <>
-      <DialogHeader>
-        <DialogTitle>
-          {row.ref} · {row.title}
-        </DialogTitle>
-        <DialogDescription>
-          Compare changed fields and check the photo order before publishing.
-        </DialogDescription>
-      </DialogHeader>
+    <section className="space-y-5">
+      <header>
+        <p className="text-sm text-muted-foreground">{row.ref}</p>
+        <h1 className="text-2xl font-semibold text-primary">{row.title}</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Compare the proposed changes before updating the published listing.
+        </p>
+      </header>
       {row.stale && (
         <p role="alert">
           The live listing has changed. Request a fresh edit or reject this update.
@@ -97,7 +89,7 @@ function Review({ row, done }: { row: Update; done: () => void }) {
       )}
       <div className="grid grid-cols-2 gap-3 text-sm">
         <strong>Live listing</strong>
-        <strong>Seller proposal</strong>
+        <strong>Owner proposal</strong>
         {Object.keys(row.current)
           .filter(
             (k) =>
@@ -118,35 +110,46 @@ function Review({ row, done }: { row: Update; done: () => void }) {
               )}
             </div>
           ))}
-        {[row.current, row.proposal].map((v, i) => (
-          <div key={i} className="space-y-2">
-            <strong>
-              {i ? "Proposed" : "Current"} photos ({v.photos.length})
-            </strong>
-            {parsePhotoMetadata(v.photo_metadata, v.photos).map((p, j) => (
-              <a
-                key={p.path}
-                href={urls[p.path]}
-                target="_blank"
-                rel="noreferrer"
-                className="block"
-              >
-                <img
-                  className="aspect-video w-full rounded-md bg-secondary object-contain"
-                  src={urls[p.path]}
-                  alt={p.category}
-                  onError={() => fail(true)}
-                />
-                {j === 0 ? "Cover · " : ""}
-                {p.category}
-              </a>
-            ))}
-          </div>
-        ))}
       </div>
+      <details
+        className="rounded-xl border bg-card p-4"
+        open={
+          JSON.stringify([row.current.photos, row.current.photo_metadata]) !==
+            JSON.stringify([row.proposal.photos, row.proposal.photo_metadata]) || undefined
+        }
+      >
+        <summary className="cursor-pointer font-medium">Photo comparison</summary>
+        <div className="mt-3 grid grid-cols-2 gap-3 text-sm">
+          {[row.current, row.proposal].map((v, i) => (
+            <div key={i} className="space-y-2">
+              <strong>
+                {i ? "Proposed" : "Current"} photos ({v.photos.length})
+              </strong>
+              {parsePhotoMetadata(v.photo_metadata, v.photos).map((p, j) => (
+                <a
+                  key={p.path}
+                  href={urls[p.path]}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="block"
+                >
+                  <img
+                    className="aspect-video w-full rounded-md bg-secondary object-contain"
+                    src={urls[p.path]}
+                    alt={p.category}
+                    onError={() => fail(true)}
+                  />
+                  {j === 0 ? "Cover · " : ""}
+                  {p.category}
+                </a>
+              ))}
+            </div>
+          ))}
+        </div>
+      </details>
       {failed && <p role="alert">Some photos could not be loaded. Please refresh.</p>}
       <label className="text-sm font-medium">
-        Remarks for seller
+        Remarks for the Owner
         <Textarea
           value={note}
           onChange={(e) => setNote(e.target.value)}
@@ -172,13 +175,13 @@ function Review({ row, done }: { row: Update; done: () => void }) {
           Reject
         </Button>
       </div>
-    </>
+    </section>
   );
 }
-export function ListingUpdates({ compact = false }: { compact?: boolean }) {
-  const [rows, set] = useState<Update[]>([]),
-    [selected, select] = useState<Update | null>(null),
-    [failed, fail] = useState(false);
+
+function usePendingRevisions() {
+  const [rows, set] = useState<Update[] | null>(null);
+  const [failed, fail] = useState(false);
   useEffect(() => {
     let active = true;
     void supabase.rpc("pending_revisions").then(({ data, error }) => {
@@ -191,8 +194,31 @@ export function ListingUpdates({ compact = false }: { compact?: boolean }) {
       active = false;
     };
   }, []);
+  return { rows, failed };
+}
+
+export function ListingRevisionRecord({
+  propertyId,
+  onReviewed,
+}: {
+  propertyId: string;
+  onReviewed: () => void;
+}) {
+  const { rows, failed } = usePendingRevisions();
+  if (failed) return <p role="alert">Could not load this property update.</p>;
+  if (!rows) return <p role="status">Loading proposed changes...</p>;
+  const row = rows.find((item) => item.id === propertyId);
+  return row ? (
+    <Review row={row} done={onReviewed} />
+  ) : (
+    <p>This property has no pending revision to review.</p>
+  );
+}
+
+export function ListingUpdates({ compact = false }: { compact?: boolean }) {
+  const { rows, failed } = usePendingRevisions();
   if (failed) return <p role="alert">Could not load pending property updates.</p>;
-  if (!rows.length) return null;
+  if (!rows?.length) return null;
   if (compact)
     return (
       <Link
@@ -206,33 +232,18 @@ export function ListingUpdates({ compact = false }: { compact?: boolean }) {
     <section className="mt-5 rounded-xl border bg-card p-4">
       <h2 className="mb-2 font-semibold">Pending property updates ({rows.length})</h2>
       {rows.map((row) => (
-        <button
+        <Link
           key={row.id}
-          className="flex w-full flex-wrap justify-between gap-2 border-t py-3 text-left text-sm"
-          onClick={() => select(row)}
+          to="/admin/applications/revisions/$propertyId"
+          params={{ propertyId: row.id }}
+          className="flex flex-wrap justify-between gap-2 border-t py-3 text-left text-sm hover:bg-muted/30"
         >
-          {row.ref} · {row.title}
-          <span className="font-semibold text-primary">Review changes →</span>
-        </button>
+          <span>
+            {row.ref} · {row.title}
+          </span>
+          <span className="font-semibold text-primary">Review changes</span>
+        </Link>
       ))}
-      <Dialog
-        open={!!selected}
-        onOpenChange={(open) => {
-          if (!open) select(null);
-        }}
-      >
-        <DialogContent className="max-h-[90dvh] overflow-y-auto sm:max-w-3xl">
-          {selected && (
-            <Review
-              row={selected}
-              done={() => {
-                set((items) => items.filter((r) => r.id !== selected.id));
-                select(null);
-              }}
-            />
-          )}
-        </DialogContent>
-      </Dialog>
     </section>
   );
 }

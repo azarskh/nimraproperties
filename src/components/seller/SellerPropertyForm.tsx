@@ -2,7 +2,9 @@ import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { OwnerListingOptions, type MediaPlan } from "@/components/property/OwnerListingOptions";
 import { useOwnerListingAgreement } from "@/lib/owner-agreement";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { useBlocker } from "@tanstack/react-router";
+import { formatPrice } from "@/lib/format";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ImagePlus } from "lucide-react";
@@ -99,6 +101,14 @@ const emptyForm: FormState = {
   owner_phone: "",
 };
 
+const steps = [
+  "Basics and location",
+  "Pricing and availability",
+  "Specifications and amenities",
+  "Photos and description",
+  "Review and submit",
+] as const;
+
 export function SellerPropertyForm({
   onCancel,
   onSubmitted,
@@ -110,6 +120,24 @@ export function SellerPropertyForm({
   initialApplication?: ApplicationInput;
   revision?: { pid: string; expected: string | null; listed_at: string; restart: boolean };
 }) {
+  const [step, setStep] = useState(0);
+  const [leave, setLeave] = useState(false);
+  const changed = useRef(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  const blocker = useBlocker({
+    shouldBlockFn: () => changed.current,
+    enableBeforeUnload: () => changed.current,
+    withResolver: true,
+  });
+  function goToStep(next: number) {
+    setStep(next);
+    heading.current?.focus({ preventScroll: true });
+    heading.current?.scrollIntoView?.({ block: "start" });
+  }
+  function cancel() {
+    if (changed.current) setLeave(true);
+    else onCancel();
+  }
   const initialDetails =
     initialApplication?.details && typeof initialApplication.details === "object"
       ? (initialApplication.details as Record<string, unknown>)
@@ -140,6 +168,7 @@ export function SellerPropertyForm({
   );
   const [order, sort] = useState<string[]>(existingPhotoPaths);
   function move(id: string, offset: number) {
+    changed.current = true;
     const next = [...order],
       i = next.indexOf(id);
     next.splice(i, 1);
@@ -147,6 +176,7 @@ export function SellerPropertyForm({
     sort(next);
   }
   function remove(id: string) {
+    changed.current = true;
     setExistingPhotoPaths((prev) => prev.filter((p) => p !== id));
     setFiles((prev) => prev.filter((p) => p.id !== id));
     sort((prev) => prev.filter((p) => p !== id));
@@ -240,6 +270,18 @@ export function SellerPropertyForm({
   }
   function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step === 2) {
+      const invalid = areaError(terms, form.category, form.carpet_area);
+      if (invalid) return void toast.error(invalid);
+    }
+    if (step === 3 && newListing && files.length === 0 && mediaPlan === "own_photos") {
+      toast.error("Upload a photo or choose a Nimra photoshoot.");
+      return;
+    }
+    if (step < steps.length - 1) {
+      goToStep(step + 1);
+      return;
+    }
     const parsed = schema.safeParse(
       revision ? { ...form, owner_name: undefined, owner_phone: undefined } : form,
     );
@@ -351,6 +393,7 @@ export function SellerPropertyForm({
             : "Update sent for review. Your current listing stays live.",
         );
         setConfirmOpen(false);
+        changed.current = false;
         onSubmitted();
         return;
       }
@@ -390,6 +433,7 @@ export function SellerPropertyForm({
           : "Your property has been sent for review.",
       );
       setConfirmOpen(false);
+      changed.current = false;
       onSubmitted();
     } catch (error) {
       if (uploaded.length) await supabase.storage.from("property-photos").remove(uploaded);
@@ -431,231 +475,334 @@ export function SellerPropertyForm({
             </p>
           )}
         </div>
-        <Button type="button" variant="outline" onClick={onCancel}>
+        <Button type="button" variant="outline" onClick={cancel}>
           Back to dashboard
         </Button>
       </div>
-      <form onSubmit={submit} className="grid gap-4 md:grid-cols-2">
-        {newListing && (
-          <OwnerListingOptions consent={consent} mediaPlan={mediaPlan} onMediaPlan={setMediaPlan} />
-        )}
-        <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="seller-property-title">Property title *</Label>
-          <Input
-            id="seller-property-title"
-            required
-            minLength={3}
-            maxLength={120}
-            value={form.title}
-            onChange={set("title")}
-            placeholder="e.g. 2 BHK apartment in Dhanori"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-category">Category *</Label>
-          <select
-            id="seller-category"
-            className={selectClass}
-            value={form.category}
-            onChange={(event) => {
-              const category = event.target.value as FormState["category"];
-              setForm((current) => ({
-                ...current,
-                category,
-                property_type: propertyTypesFor(category)[0] ?? "",
-                bhk: "",
-              }));
-            }}
+      <ol aria-label="Listing progress" className="mb-5 grid gap-2 sm:grid-cols-5">
+        {steps.map((label, index) => (
+          <li
+            key={label}
+            aria-current={index === step ? "step" : undefined}
+            className={
+              index === step
+                ? "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
+                : "hidden rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground sm:block"
+            }
           >
-            <option value="residential">Residential</option>
-            <option value="commercial">Commercial</option>
-            <option value="plot">Plot / Land</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-purpose">Listing purpose *</Label>
-          <select
-            id="seller-purpose"
-            className={selectClass}
-            value={form.purpose}
-            onChange={set("purpose")}
-          >
-            <option value="sell">For Sale</option>
-            <option value="rent">For Rent</option>
-            <option value="lease">For Lease</option>
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-type">Property type *</Label>
-          <select
-            id="seller-type"
-            className={selectClass}
-            value={form.property_type}
-            onChange={set("property_type")}
-          >
-            {propertyTypesFor(form.category).map((type) => (
-              <option key={type}>{type}</option>
-            ))}
-          </select>
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-locality">Locality *</Label>
-          <Input
-            id="seller-locality"
-            required
-            value={form.locality}
-            onChange={set("locality")}
-            placeholder="e.g. Kharadi"
-          />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-price">Expected price (₹)</Label>
-          <Input
-            id="seller-price"
-            type="number"
-            min={0}
-            value={form.expected_price}
-            onChange={set("expected_price")}
-          />
-        </div>
-        {form.category !== "plot" && (
-          <div className="space-y-1.5">
-            <Label htmlFor="seller-area">Carpet area (sq ft)</Label>
-            <Input
-              id="seller-area"
-              step="any"
-              type="number"
-              min={0}
-              value={form.carpet_area}
-              onChange={set("carpet_area")}
-            />
-          </div>
-        )}
-        {form.category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
-        <ListingTerms
-          category={form.category}
-          purpose={form.purpose}
-          value={terms}
-          onChange={setTerms}
-        />
-        <div className="space-y-1.5">
-          <Label htmlFor="seller-bhk">{detailCopy.label}</Label>
-          {form.category === "residential" ? (
-            <select id="seller-bhk" className={selectClass} value={form.bhk} onChange={set("bhk")}>
-              <option value="">Select configuration</option>
-              {BHK_OPTIONS.filter(
-                (option) => option !== "Not applicable" && option !== "5+ BHK",
-              ).map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-          ) : (
-            <Input
-              id="seller-bhk"
-              value={form.bhk}
-              onChange={set("bhk")}
-              placeholder={detailCopy.placeholder}
-            />
-          )}
-        </div>
-        <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="seller-address">Property address (shared with Nimra team)</Label>
-          <Input id="seller-address" value={form.address} onChange={set("address")} />
-        </div>
-        <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="seller-description">Description</Label>
-          <Textarea
-            id="seller-description"
-            rows={4}
-            maxLength={2000}
-            value={form.description}
-            onChange={set("description")}
-            placeholder="Tell buyers about the property and nearby facilities."
-          />
-        </div>
-        <div className="space-y-2 md:col-span-2">
-          <Label>Amenities</Label>
-          <p className="text-xs text-muted-foreground">
-            Select the facilities and features available at the property.
-          </p>
-          <AmenitySelector value={amenities} onChange={setAmenities} />
-        </div>
-        <div className="space-y-2 md:col-span-2">
-          <Label htmlFor="seller-photos">Property photos (up to 8, 10 MB each)</Label>
-          <label
-            htmlFor="seller-photos"
-            className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed bg-background px-4 py-5 text-sm text-muted-foreground hover:border-primary hover:text-primary"
-          >
-            <ImagePlus className="h-5 w-5" /> Choose photos
-          </label>
-          <input
-            id="seller-photos"
-            className="sr-only"
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={selectFiles}
-          />
-          <PhotoPreviewGrid
-            photos={[
-              ...existingPhotoPaths.map((path, index) => ({
-                id: path,
-                name: `Uploaded photo ${index + 1}`,
-                src: existingPhotoUrls[path] ?? "",
-                category: photoCategories[path] ?? ("Other" as PhotoCategory),
-              })),
-              ...files.map((photo) => ({
-                id: photo.id,
-                name: photo.file.name,
-                src: photoPreviews[photo.id] ?? "",
-                category: photo.category,
-              })),
-            ].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))}
-            onMove={move}
-            onReplace={replace}
-            onCover={(id) => move(id, -order.indexOf(id))}
-            onCategoryChange={(id, category) => {
-              if (existingPhotoPaths.includes(id))
-                setPhotoCategories((current) => ({ ...current, [id]: category }));
-              else
-                setFiles((current) =>
-                  current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
-                );
-            }}
-            onRemove={remove}
-          />
-        </div>
-        {!revision && (
+            {index + 1}. {label}
+          </li>
+        ))}
+      </ol>
+      <h3
+        ref={heading}
+        tabIndex={-1}
+        className="mb-3 scroll-mt-24 text-lg font-semibold text-primary outline-none"
+      >
+        {steps[step]}
+      </h3>
+      <form
+        onSubmit={submit}
+        onChangeCapture={() => {
+          changed.current = true;
+        }}
+        className="grid gap-4 md:grid-cols-2"
+      >
+        {step === 0 && (
           <>
-            <h3 className="text-lg font-semibold text-primary md:col-span-2">
-              Your contact details
-            </h3>
-            <div className="space-y-1.5">
-              <Label htmlFor="seller-owner-name">Name *</Label>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="seller-property-title">Property title *</Label>
               <Input
-                id="seller-owner-name"
+                id="seller-property-title"
                 required
-                value={form.owner_name}
-                onChange={set("owner_name")}
+                minLength={3}
+                maxLength={120}
+                value={form.title}
+                onChange={set("title")}
+                placeholder="e.g. 2 BHK apartment in Dhanori"
               />
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="seller-owner-phone">Mobile *</Label>
+              <Label htmlFor="seller-category">Category *</Label>
+              <select
+                id="seller-category"
+                className={selectClass}
+                value={form.category}
+                onChange={(event) => {
+                  const category = event.target.value as FormState["category"];
+                  setForm((current) => ({
+                    ...current,
+                    category,
+                    property_type: propertyTypesFor(category)[0] ?? "",
+                    bhk: "",
+                  }));
+                }}
+              >
+                <option value="residential">Residential</option>
+                <option value="commercial">Commercial</option>
+                <option value="plot">Plot / Land</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-purpose">Listing purpose *</Label>
+              <select
+                id="seller-purpose"
+                className={selectClass}
+                value={form.purpose}
+                onChange={set("purpose")}
+              >
+                <option value="sell">For Sale</option>
+                <option value="rent">For Rent</option>
+                <option value="lease">For Lease</option>
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-type">Property type *</Label>
+              <select
+                id="seller-type"
+                className={selectClass}
+                value={form.property_type}
+                onChange={set("property_type")}
+              >
+                {propertyTypesFor(form.category).map((type) => (
+                  <option key={type}>{type}</option>
+                ))}
+              </select>
+            </div>
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-locality">Locality *</Label>
               <Input
-                id="seller-owner-phone"
+                id="seller-locality"
                 required
-                inputMode="tel"
-                value={form.owner_phone}
-                onChange={set("owner_phone")}
+                value={form.locality}
+                onChange={set("locality")}
+                placeholder="e.g. Kharadi"
+              />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="seller-address">Property address (shared with Nimra team)</Label>
+              <Input id="seller-address" value={form.address} onChange={set("address")} />
+            </div>
+          </>
+        )}
+        {step === 1 && (
+          <>
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-price">Expected price (₹)</Label>
+              <Input
+                id="seller-price"
+                type="number"
+                min={0}
+                value={form.expected_price}
+                onChange={set("expected_price")}
+              />
+            </div>
+            <ListingTerms
+              part="pricing"
+              category={form.category}
+              purpose={form.purpose}
+              value={terms}
+              onChange={setTerms}
+            />
+          </>
+        )}
+        {step === 2 && (
+          <>
+            {form.category !== "plot" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="seller-area">Carpet area (sq ft)</Label>
+                <Input
+                  id="seller-area"
+                  step="any"
+                  type="number"
+                  min={0}
+                  value={form.carpet_area}
+                  onChange={set("carpet_area")}
+                />
+              </div>
+            )}
+            {form.category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
+            <div className="space-y-1.5">
+              <Label htmlFor="seller-bhk">{detailCopy.label}</Label>
+              {form.category === "residential" ? (
+                <select
+                  id="seller-bhk"
+                  className={selectClass}
+                  value={form.bhk}
+                  onChange={set("bhk")}
+                >
+                  <option value="">Select configuration</option>
+                  {BHK_OPTIONS.filter(
+                    (option) => option !== "Not applicable" && option !== "5+ BHK",
+                  ).map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              ) : (
+                <Input
+                  id="seller-bhk"
+                  value={form.bhk}
+                  onChange={set("bhk")}
+                  placeholder={detailCopy.placeholder}
+                />
+              )}
+            </div>
+            <ListingTerms
+              part="specifications"
+              category={form.category}
+              purpose={form.purpose}
+              value={terms}
+              onChange={setTerms}
+            />
+            <div className="space-y-2 md:col-span-2">
+              <Label>Amenities</Label>
+              <p className="text-xs text-muted-foreground">
+                Select the facilities and features available at the property.
+              </p>
+              <AmenitySelector value={amenities} onChange={setAmenities} />
+            </div>
+          </>
+        )}
+        {step === 3 && (
+          <>
+            {newListing && (
+              <OwnerListingOptions
+                part="media"
+                consent={consent}
+                mediaPlan={mediaPlan}
+                onMediaPlan={setMediaPlan}
+              />
+            )}
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="seller-description">Description</Label>
+              <Textarea
+                id="seller-description"
+                rows={4}
+                maxLength={2000}
+                value={form.description}
+                onChange={set("description")}
+                placeholder="Tell buyers about the property and nearby facilities."
+              />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label htmlFor="seller-photos">Property photos (up to 8, 10 MB each)</Label>
+              <label
+                htmlFor="seller-photos"
+                className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed bg-background px-4 py-5 text-sm text-muted-foreground hover:border-primary hover:text-primary"
+              >
+                <ImagePlus className="h-5 w-5" /> Choose photos
+              </label>
+              <input
+                id="seller-photos"
+                className="sr-only"
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={selectFiles}
+              />
+              <PhotoPreviewGrid
+                photos={[
+                  ...existingPhotoPaths.map((path, index) => ({
+                    id: path,
+                    name: `Uploaded photo ${index + 1}`,
+                    src: existingPhotoUrls[path] ?? "",
+                    category: photoCategories[path] ?? ("Other" as PhotoCategory),
+                  })),
+                  ...files.map((photo) => ({
+                    id: photo.id,
+                    name: photo.file.name,
+                    src: photoPreviews[photo.id] ?? "",
+                    category: photo.category,
+                  })),
+                ].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id))}
+                onMove={move}
+                onReplace={replace}
+                onCover={(id) => move(id, -order.indexOf(id))}
+                onCategoryChange={(id, category) => {
+                  if (existingPhotoPaths.includes(id))
+                    setPhotoCategories((current) => ({ ...current, [id]: category }));
+                  else
+                    setFiles((current) =>
+                      current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
+                    );
+                }}
+                onRemove={remove}
               />
             </div>
           </>
         )}
+        {step === 4 && (
+          <>
+            <div className="space-y-3 rounded-xl border bg-secondary/30 p-4 md:col-span-2">
+              <p className="font-semibold">{form.title}</p>
+              <p className="text-sm text-muted-foreground">{form.locality}, Pune</p>
+              {form.expected_price && (
+                <p>{formatPrice(Number(form.expected_price), form.purpose)}</p>
+              )}
+              <p className="text-sm">
+                {order.length} {order.length === 1 ? "photo" : "photos"}
+                {amenities.length ? ` · ${amenities.length} amenities` : ""}
+              </p>
+              <div className="flex flex-wrap gap-2">
+                {steps.slice(0, -1).map((label, index) => (
+                  <Button
+                    key={label}
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    onClick={() => goToStep(index)}
+                  >
+                    Edit {label.toLowerCase()}
+                  </Button>
+                ))}
+              </div>
+            </div>
+            {newListing && (
+              <OwnerListingOptions
+                part="agreement"
+                consent={consent}
+                mediaPlan={mediaPlan}
+                onMediaPlan={setMediaPlan}
+              />
+            )}
+            {!revision && (
+              <>
+                <h3 className="text-lg font-semibold text-primary md:col-span-2">
+                  Your contact details
+                </h3>
+                <div className="space-y-1.5">
+                  <Label htmlFor="seller-owner-name">Name *</Label>
+                  <Input
+                    id="seller-owner-name"
+                    required
+                    value={form.owner_name}
+                    onChange={set("owner_name")}
+                  />
+                </div>
+                <div className="space-y-1.5">
+                  <Label htmlFor="seller-owner-phone">Mobile *</Label>
+                  <Input
+                    id="seller-owner-phone"
+                    required
+                    inputMode="tel"
+                    value={form.owner_phone}
+                    onChange={set("owner_phone")}
+                  />
+                </div>
+              </>
+            )}
+          </>
+        )}
         <div className="flex flex-col-reverse gap-2 border-t pt-4 sm:flex-row sm:justify-end md:col-span-2">
-          <Button type="button" variant="outline" onClick={onCancel}>
+          <Button type="button" variant="outline" onClick={cancel}>
             Cancel
           </Button>
-          {revision && (
+          {step > 0 && (
+            <Button type="button" variant="outline" onClick={() => goToStep(step - 1)}>
+              Back
+            </Button>
+          )}
+          {revision && step === steps.length - 1 && (
             <Button
               type="button"
               value="draft"
@@ -669,16 +816,49 @@ export function SellerPropertyForm({
             </Button>
           )}
           <Button type="submit" disabled={busy}>
-            {busy
-              ? "Sending for review…"
-              : revision
-                ? "Submit for Review"
-                : initialApplication
-                  ? "Review and resubmit"
-                  : "Review and submit"}
+            {step < steps.length - 1
+              ? "Continue"
+              : busy
+                ? "Sending for review…"
+                : revision
+                  ? "Submit for Review"
+                  : initialApplication
+                    ? "Review and resubmit"
+                    : "Review and submit"}
           </Button>
         </div>
       </form>
+      <AlertDialog
+        open={leave || blocker.status === "blocked"}
+        onOpenChange={(open) => {
+          if (open) return;
+          setLeave(false);
+          if (blocker.status === "blocked") blocker.reset();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Leave the listing editor?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Changes made since you last saved will be lost.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>Keep editing</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={(event) => {
+                event.preventDefault();
+                changed.current = false;
+                setLeave(false);
+                if (blocker.status === "blocked") blocker.proceed();
+                else onCancel();
+              }}
+            >
+              Leave editor
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
         <AlertDialogContent>
           <AlertDialogHeader>
