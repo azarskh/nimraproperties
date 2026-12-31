@@ -15,13 +15,12 @@ import {
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PublicFaq } from "@/components/public/PublicFaq";
 import { SearchBar } from "@/components/public/SearchBar";
-import { ValuePillars } from "@/components/public/ValuePillars";
+import { HomepageServices } from "@/components/public/HomepageServices";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
 import {
   listPublicProperties,
-  listPublicServices,
   type PropertyFilters,
   type PublicProperty,
 } from "@/lib/public.functions";
@@ -119,10 +118,6 @@ function ListingCarousel({ properties, label }: { properties: PublicProperty[]; 
 }
 
 function Index() {
-  const { data: services } = useQuery({
-    queryKey: ["public-owner-services"],
-    queryFn: () => listPublicServices(),
-  });
   const { data: featured } = useQuery({
     queryKey: ["home-featured-properties"],
     queryFn: () =>
@@ -141,17 +136,25 @@ function Index() {
 
   return (
     <PublicLayout>
-      <section className="border-b bg-gold-soft/25 px-4 py-10 sm:py-14 lg:py-18">
+      <section className="relative isolate overflow-hidden border-b bg-[#f8eee4] px-4 py-7 sm:py-10 lg:py-12">
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 overflow-hidden"
+        >
+          <div className="absolute -left-16 -top-24 size-72 rounded-full border border-primary/15 sm:left-[4%]" />
+          <div className="absolute -left-12 -bottom-28 size-60 rounded-full bg-[#edd8bb]/45 sm:left-[10%]" />
+          <div className="absolute -right-12 -bottom-24 size-64 rotate-[-24deg] rounded-[3rem] border border-primary/20 sm:right-[3%]" />
+          <div className="absolute right-[13%] top-5 size-8 rotate-45 rounded-md bg-[#d5b27a]/45 sm:size-12" />
+        </div>
         <div className="mx-auto max-w-6xl text-center">
-          <h1 className="mx-auto max-w-[20ch] text-[clamp(2.4rem,6vw,5rem)] font-semibold leading-[1.04] tracking-[-0.045em] text-primary">
+          <h1 className="mx-auto text-balance text-[clamp(2rem,4.3vw,3.7rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-primary">
             Find a property that feels right.
           </h1>
-          <p className="mx-auto mt-4 max-w-md text-muted-foreground sm:text-lg">
-            Explore Pune homes, plots and commercial spaces. Nimra can arrange a guided visit when
-            you find a match.
+          <p className="mx-auto mt-2 text-pretty text-sm text-muted-foreground sm:text-base">
+            Explore Pune homes, plots and commercial spaces, with guided visits arranged by Nimra.
           </p>
-          <div className="mt-7 text-left sm:mt-9">
-            <SearchBar />
+          <div id="home-property-search" className="mt-5 text-left sm:mt-7">
+            <SearchBar hero />
           </div>
         </div>
       </section>
@@ -233,53 +236,25 @@ function Index() {
           </EmptyState>
         )}
       </section>
-      <section id="services" className="mx-auto mt-12 max-w-7xl scroll-mt-24 px-4 md:mt-16">
-        <h2 className="text-2xl font-semibold tracking-tight text-primary md:text-3xl">
-          Property services
-        </h2>
-        {services?.items.length ? (
-          <ul className="mt-4 grid gap-2 sm:grid-cols-2 lg:grid-cols-3">
-            {services.items.map(({ code, title }) => (
-              <li
-                key={code}
-                className="flex items-center gap-3 rounded-xl bg-card p-3 text-sm font-medium"
-              >
-                <House className="size-5 shrink-0 text-primary" aria-hidden="true" /> {title}
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-muted-foreground">
-            Contact Nimra for service availability.
-          </p>
-        )}
-        <Link
-          to="/seller/login"
-          className="mt-4 inline-flex items-center gap-2 text-sm font-medium text-primary hover:underline"
-        >
-          Owner services <ArrowRight className="size-4" />
-        </Link>
-      </section>
-      <section className="mx-auto mt-12 max-w-7xl px-4 md:mt-16">
-        <div className="grid items-center gap-6 rounded-2xl border bg-gold-soft/50 p-5 md:grid-cols-[1fr_1.4fr] md:p-8">
+      <HomepageServices />
+      <PublicFaq />
+      <section className="mx-auto mt-10 max-w-7xl px-4 md:mt-14">
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-gold-soft/55 px-5 py-6 md:px-8">
           <div>
-            <h2 className="text-2xl font-semibold text-primary md:text-3xl">
-              Want to <span className="text-gold">list your property?</span>
+            <h2 className="text-2xl font-semibold tracking-tight text-primary">
+              Want to list your property?
             </h2>
-            <p className="mt-2 text-sm text-muted-foreground md:text-base">
-              Get professional support and wider exposure for your property through Nimra
-              Properties.
+            <p className="mt-1 text-sm text-muted-foreground">
+              Reach buyers and tenants with a Nimra property listing.
             </p>
-            <Button asChild className="mt-4">
-              <Link to="/list-property">
-                List Your Property <ArrowRight className="h-4 w-4" />
-              </Link>
-            </Button>
           </div>
-          <ValuePillars />
+          <Button asChild>
+            <Link to="/list-property">
+              List Your Property <ArrowRight className="size-4" />
+            </Link>
+          </Button>
         </div>
       </section>
-      <PublicFaq />
     </PublicLayout>
   );
 }

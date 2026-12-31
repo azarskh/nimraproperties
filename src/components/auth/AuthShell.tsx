@@ -1,5 +1,6 @@
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
+import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
 import { Logo } from "@/components/brand/Logo";
 
 export function AuthShell({
@@ -20,11 +21,16 @@ export function AuthShell({
         <section className="rounded-2xl border bg-card p-6 shadow-card sm:p-8">
           <h1 className="text-2xl font-semibold text-primary">{title}</h1>
           <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-          {children}
+          {visualPreview ? (
+            <p role="status" className="mt-4 rounded-lg border bg-secondary p-4 text-sm">
+              {visualPreviewNotice}
+            </p>
+          ) : (
+            children
+          )}
         </section>
         <p className="mt-5 text-center text-xs text-muted-foreground">Nimra Properties · Pune</p>
       </div>
     </main>
   );
 }
-

@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { visualPreview, visualPreviewNotice } from "./visual-preview";
 import { CONTACT } from "./constants";
 
 export const phoneField = z
@@ -36,7 +37,7 @@ export function authMessage(
   const { code, status, name } = (error ?? {}) as { code?: string; status?: number; name?: string };
   if (status === 429) return "Too many attempts. Please wait a few minutes before trying again.";
   if (error instanceof TypeError || name === "AuthRetryableFetchError" || status === 0)
-    return "Check your internet connection and try again.";
+    return "We couldn’t reach the account service. Please try again.";
   switch (code) {
     case "invalid_credentials":
       return "Email or password is incorrect. Please try again.";
@@ -71,6 +72,7 @@ export async function sellerAccess(
   phone: string,
   kind: "seller" | "buyer" = "seller",
 ) {
+  if (visualPreview) throw new FormError(visualPreviewNotice);
   if (mode === "signin") {
     const parsed = emailField.safeParse(email);
     if (!parsed.success) throw new FormError("Enter a valid email address.");
@@ -80,7 +82,11 @@ export async function sellerAccess(
     });
     if (error) throw error;
     const access = await supabase.rpc("customer_kind");
-    if (access.error || (access.data !== kind && access.data !== "locked")) {
+    if (access.error) {
+      await supabase.auth.signOut({ scope: "local" });
+      throw new FormError("The account service couldn’t verify your access. Please try again.");
+    }
+    if (access.data !== kind && access.data !== "locked") {
       await supabase.auth.signOut({ scope: "local" });
       throw new FormError("Use the sign-in page for your account type.");
     }

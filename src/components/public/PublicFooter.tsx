@@ -23,6 +23,11 @@ export function PublicFooter() {
               </Link>
             </li>
             <li>
+              <Link to="/services" className="hover:text-primary">
+                Services
+              </Link>
+            </li>
+            <li>
               <Link to="/properties" className="hover:text-primary">
                 Properties
               </Link>
@@ -76,7 +81,12 @@ export function PublicFooter() {
       <div className="border-t">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row md:px-6">
           <span>© {new Date().getFullYear()} Nimra Properties. All rights reserved.</span>
-          <span>Your Dream Home • Our Priority</span>
+          <a
+            href="https://muskaanlabs.com/"
+            className="w-fit underline underline-offset-4 hover:text-primary"
+          >
+            Built by Muskaan Labs
+          </a>
         </div>
       </div>
     </footer>

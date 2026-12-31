@@ -887,6 +887,10 @@ export type Database = {
       };
       calendar_items: { Args: never; Returns: Json };
       property_visit_quote: { Args: { property: string }; Returns: Json };
+      public_service_catalogue: {
+        Args: Record<PropertyKey, never>;
+        Returns: { code: string; title: string; description: string; fee_paise: number | null }[];
+      };
       public_owner_services: {
         Args: Record<PropertyKey, never>;
         Returns: { code: string; title: string; description: string }[];

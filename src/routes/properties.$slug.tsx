@@ -1,3 +1,4 @@
+import { cn } from "@/lib/utils";
 import { productionOrigin } from "@/lib/production-url";
 import { Engagement, shared } from "@/components/property/Engagement";
 import { TermsSummary } from "@/components/property/ListingTerms";
@@ -110,7 +111,7 @@ function Row({ k, v }: { k: string; v: React.ReactNode }) {
 }
 
 function PropertyDetail() {
-  const { property: p, similar, visitQuote, walkthrough } = Route.useLoaderData();
+  const { property: p, similar, walkthrough } = Route.useLoaderData();
   const [idx, setIdx] = useState(0);
   const [lightbox, setLightbox] = useState(false);
   const [galleryApi, setGalleryApi] =
@@ -118,6 +119,7 @@ function PropertyDetail() {
   const photos = p!.photo_urls;
   const n = photos.length;
   const prop = p!;
+  const demo = prop.slug.startsWith("demo-");
   const photoMetadata = parsePhotoMetadata(prop.photo_metadata, prop.photos);
   const CategoryDetailIcon =
     prop.category === "plot" ? Ruler : prop.category === "commercial" ? Building2 : BedDouble;
@@ -168,21 +170,32 @@ function PropertyDetail() {
         </nav>
 
         {/* Gallery */}
-        <div className="grid gap-2 md:grid-cols-[1.5fr_1fr]">
+        <div
+          className={cn(
+            "grid gap-2",
+            n > 1 && "md:grid-cols-[1.5fr_1fr] md:h-[clamp(20rem,39vw,33rem)]",
+          )}
+        >
           {n > 0 ? (
             <Carousel
               key={prop.slug}
               aria-label="Property photos"
               setApi={setGalleryApi}
               opts={{ breakpoints: { "(prefers-reduced-motion: reduce)": { duration: 0 } } }}
-              className="min-w-0 overflow-hidden rounded-xl"
+              className={cn(
+                "min-w-0 overflow-hidden rounded-xl",
+                n > 1 && "md:h-full md:[&>div:first-child]:h-full",
+              )}
             >
-              <CarouselContent>
+              <CarouselContent className={n > 1 ? "md:h-full" : ""}>
                 {photos.map((photo, position) => (
                   <CarouselItem key={photo}>
                     <button
                       type="button"
-                      className="relative block aspect-[16/10] w-full overflow-hidden bg-secondary"
+                      className={cn(
+                        "relative block aspect-[16/10] w-full overflow-hidden bg-secondary",
+                        n > 1 && "md:h-full md:aspect-auto",
+                      )}
                       aria-label={`Open photo ${position + 1} of ${n}`}
                       onClick={() => {
                         setIdx(position);
@@ -217,20 +230,29 @@ function PropertyDetail() {
             </div>
           )}
           {n > 1 && (
-            <div className="grid grid-cols-5 gap-2 md:grid-cols-2">
+            <div
+              className={cn(
+                "hidden min-h-0 gap-2 md:grid",
+                n >= 4 ? "grid-cols-2 grid-rows-2" : n === 3 ? "grid-rows-2" : "grid-rows-1",
+              )}
+            >
               {photos.slice(1, 5).map((src, i) => {
                 const real = i + 1;
                 const isLast = i === 3 && n > 5;
                 return (
                   <button
                     key={src}
+                    type="button"
                     aria-label={`View photo ${real + 1}`}
                     onClick={() => {
                       setIdx(real);
                       galleryApi?.scrollTo(real);
                       if (isLast) setLightbox(true);
                     }}
-                    className="relative aspect-square overflow-hidden rounded-lg md:aspect-auto"
+                    className={cn(
+                      "relative min-h-0 overflow-hidden rounded-xl",
+                      n === 4 && i === 2 && "col-span-2",
+                    )}
                   >
                     <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
                     {isLast && (
@@ -245,24 +267,43 @@ function PropertyDetail() {
           )}
         </div>
 
-        <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_360px]">
+        <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
-            <div className="flex flex-wrap items-start gap-4">
-              <div className="mr-auto min-w-0">
-                <div className="flex items-start gap-3 [&>button]:shrink-0">
-                  <h1 className="text-2xl font-semibold text-primary md:text-3xl">{prop.title}</h1>
-                  <SaveHeart id={prop.id} />
-                </div>
-                <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
-                  <MapPin className="h-4 w-4" />
-                  {prop.locality}, {prop.city}
-                </p>
-              </div>
-              <Engagement id={prop.id} publicPage />{" "}
-              <Button variant="outline" onClick={share}>
-                <Share2 className="h-4 w-4" /> Share
-              </Button>
-            </div>
+            <h1 className="break-words text-2xl font-semibold tracking-tight text-primary md:text-3xl">
+              {prop.title}
+            </h1>
+            <p className="mt-1 flex items-center gap-1 text-sm text-muted-foreground">
+              <MapPin className="size-4 shrink-0" aria-hidden="true" /> {prop.locality}, {prop.city}
+            </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-2">
+            <SaveHeart id={prop.id} />
+            <Button
+              variant="outline"
+              size="icon"
+              className="size-10 rounded-full"
+              aria-label="Share property"
+              onClick={share}
+            >
+              <Share2 className="size-4" aria-hidden="true" />
+            </Button>
+            {demo ? (
+              <Button disabled>Sample · Visits unavailable</Button>
+            ) : (
+              <ManagedVisitRequest
+                choices={[prop]}
+                trigger={
+                  <Button>
+                    <CalendarCheck className="size-4" /> Request guided visit
+                  </Button>
+                }
+              />
+            )}
+          </div>
+        </div>
+
+        <div className="mt-3 grid gap-6 lg:grid-cols-[1fr_360px]">
+          <div className="min-w-0">
             <div className="mt-3 text-3xl font-bold text-primary">
               {formatPrice(prop.price, prop.purpose, prop.listing_terms)}
               {prop.price_negotiable && (
@@ -301,16 +342,15 @@ function PropertyDetail() {
               )}
             </div>
 
-            <p className="mt-3 text-sm text-muted-foreground">
-              Nimra coordinates all visits.{" "}
-              {visitQuote?.status === "priced" && visitQuote.fee_paise != null
-                ? visitQuote.fee_paise === 0
-                  ? "Verified visit fee: Free."
-                  : `Verified visit fee: ${new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(visitQuote.fee_paise / 100)}. Nimra will confirm the charge before booking.`
-                : visitQuote?.status === "custom_quote"
-                  ? "Ask Nimra for a visit quotation."
-                  : "Nimra will confirm the visit fee after verifying the distance."}
-            </p>
+            <details className="mt-4 text-sm text-muted-foreground">
+              <summary className="w-fit cursor-pointer font-medium text-primary">
+                How guided visits work
+              </summary>
+              <p className="mt-2 max-w-prose">
+                Nimra coordinates access and verifies driving distance before confirming the fee and
+                schedule. No payment is due when you make a request.
+              </p>
+            </details>
             <Tabs defaultValue="overview" className="mt-6">
               <TabsList className="grid h-auto w-full grid-cols-4 gap-0 rounded-none border-b bg-transparent p-0 sm:flex sm:justify-start">
                 {["overview", "amenities", "location", "similar"].map((t) => (
@@ -402,20 +442,11 @@ function PropertyDetail() {
           </div>
 
           <aside className="space-y-4">
-            <div className="hidden lg:block">
-              <ManagedVisitRequest
-                choices={[prop]}
-                trigger={
-                  <Button className="w-full">
-                    <CalendarCheck className="size-4" /> Request guided visit
-                  </Button>
-                }
-              />
-            </div>
             <TermsSummary data={prop} publicOnly />
+            <Engagement id={prop.id} publicPage />
             {prop.slug.startsWith("demo-") && (
               <p className="mb-3 rounded-xl bg-secondary p-4 font-semibold">
-                Fictional demonstration property. All requests are for testing only.
+                Sample listing. Guided visits are unavailable.
               </p>
             )}
             <div id="interest-card" className="rounded-xl border bg-card p-5 shadow-card">
@@ -428,7 +459,7 @@ function PropertyDetail() {
                 propertyId={prop.id}
                 defaultMessage={`I am interested in ${prop.title}`}
               />
-              <div className="mt-3 hidden gap-2 lg:grid">
+              <div className="mt-3 grid gap-2">
                 <EnquiryDialog propertyId={prop.id} />
               </div>
             </div>
@@ -449,27 +480,6 @@ function PropertyDetail() {
               </div>
             )}
           </aside>
-        </div>
-      </div>
-
-      <div className="sticky bottom-0 z-20 border-t bg-card px-4 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] lg:hidden">
-        <div className="mx-auto grid max-w-lg grid-cols-[1.5fr_1fr] gap-2">
-          <ManagedVisitRequest
-            choices={[prop]}
-            trigger={
-              <Button>
-                <CalendarCheck className="size-4" /> Request guided visit
-              </Button>
-            }
-          />
-          <EnquiryDialog
-            propertyId={prop.id}
-            trigger={
-              <Button variant="outline">
-                <MessageSquare className="size-4" /> Enquire
-              </Button>
-            }
-          />
         </div>
       </div>
 

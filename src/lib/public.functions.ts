@@ -1,3 +1,5 @@
+import { visualPreview } from "./visual-preview";
+import { previewProperties, filterPreviewProperties } from "./preview-properties";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
 import { z } from "zod";
@@ -134,6 +136,7 @@ export type PropertyFilters = z.infer<typeof filterSchema>;
 export const listPublicProperties = createServerFn({ method: "POST" })
   .validator((d: unknown) => filterSchema.parse(d ?? {}))
   .handler(async ({ data: f }) => {
+    if (visualPreview) return filterPreviewProperties(f);
     const sb = publicClient();
     const page = f.page ?? 1;
     const size = f.pageSize ?? 12;
@@ -205,6 +208,14 @@ export const listPublicProperties = createServerFn({ method: "POST" })
 export const getPublicProperty = createServerFn({ method: "GET" })
   .validator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
+    if (visualPreview) {
+      return {
+        property: previewProperties.find((p) => p.slug === data.slug) ?? null,
+        similar: previewProperties.filter((p) => p.slug !== data.slug),
+        visitQuote: null,
+        walkthrough: null,
+      };
+    }
     const sb = publicClient();
     const { data: row } = await sb
       .from("properties")
@@ -256,6 +267,13 @@ export const getPublicProperty = createServerFn({ method: "GET" })
   });
 
 export const listPublicServices = createServerFn({ method: "GET" }).handler(async () => {
-  const { data, error } = await publicClient().rpc("public_owner_services");
-  return { items: data ?? [], failed: !!error };
+  if (visualPreview) return { items: [], failed: true };
+  const client = publicClient();
+  const priced = await client.rpc("public_service_catalogue");
+  if (!priced.error) return { items: priced.data ?? [], failed: false };
+  const { data, error } = await client.rpc("public_owner_services");
+  return {
+    items: (data ?? []).map((service) => ({ ...service, fee_paise: null })),
+    failed: !!error,
+  };
 });

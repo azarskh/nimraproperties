@@ -1,16 +1,10 @@
 import { SaveHeart } from "./Saved";
 import { Link } from "@tanstack/react-router";
-import { ImageOff, MapPin } from "lucide-react";
+import { ImageOff, MapPin, Ruler, Armchair, CarFront, Building2 } from "lucide-react";
 import type { PublicProperty } from "@/lib/public.functions";
-import { formatPrice } from "@/lib/format";
+import { formatPrice, purposeLabel } from "@/lib/format";
 import { readTerms } from "@/lib/listing-terms";
 import { cn } from "@/lib/utils";
-
-const visitMoney = new Intl.NumberFormat("en-IN", {
-  style: "currency",
-  currency: "INR",
-  maximumFractionDigits: 2,
-});
 
 export function PropertyCard({
   p,
@@ -43,12 +37,28 @@ export function PropertyCard({
           ["Furnishing", p.furnishing],
           ["Parking", p.parking],
           ["Floor", p.floor_number == null ? null : String(p.floor_number)],
-          ["Possession", p.possession_status],
         ]
   ).filter(([, value]) => value);
 
+  const detailIcons = {
+    "Plot area": Ruler,
+    "Carpet area": Ruler,
+    "Built-up area": Ruler,
+    Furnishing: Armchair,
+    Parking: CarFront,
+    Floor: Building2,
+  };
+  const type = [
+    configuration && !p.property_type.toLowerCase().includes(configuration.toLowerCase())
+      ? configuration
+      : null,
+    p.property_type,
+    purposeLabel(p.purpose),
+  ]
+    .filter(Boolean)
+    .join(" · ");
   return (
-    <div className="relative">
+    <div className="relative min-w-0">
       <div className="absolute top-2 right-2 z-10">
         <SaveHeart id={p.id} />
       </div>
@@ -57,13 +67,15 @@ export function PropertyCard({
         params={{ slug: p.slug }}
         className={cn(
           "group flex h-full overflow-hidden rounded-xl border bg-card shadow-card transition-shadow hover:shadow-md",
-          compact ? "flex-col sm:flex-row" : "flex-col",
+          compact ? "flex-row items-start p-2.5 sm:gap-2" : "flex-col",
         )}
       >
         <div
           className={cn(
             "relative shrink-0 overflow-hidden bg-secondary",
-            compact ? "aspect-[16/10] w-full sm:aspect-auto sm:w-[36%]" : "aspect-[16/10] w-full",
+            compact
+              ? "aspect-square w-[29%] max-w-32 rounded-lg sm:aspect-[5/4] sm:w-[29%] sm:max-w-44"
+              : "aspect-[1.55] w-full",
           )}
         >
           {img ? (
@@ -89,8 +101,15 @@ export function PropertyCard({
             </span>
           )}
         </div>
-        <div className={cn("flex min-w-0 flex-1 flex-col gap-1 p-4", compact && "sm:pr-16")}>
-          <h3 className="break-words font-semibold text-primary">{p.title}</h3>
+        <div
+          className={cn(
+            "flex min-w-0 flex-1 flex-col gap-1 p-3",
+            compact && "py-0 pl-2 pr-10 sm:pl-2",
+          )}
+        >
+          <h3 className="break-words text-sm font-semibold leading-tight text-primary md:text-base">
+            {p.title}
+          </h3>
           <div className="flex items-start gap-1 text-sm text-muted-foreground">
             <MapPin className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             <span>{[p.locality, p.city].filter(Boolean).join(", ")}</span>
@@ -98,33 +117,33 @@ export function PropertyCard({
           <p className="my-1 text-lg font-semibold text-primary">
             {formatPrice(p.price, p.purpose, p.listing_terms)}
           </p>
-          {!editorial && (
-            <p className="text-sm text-muted-foreground">
-              {[configuration, p.property_type].filter(Boolean).join(" · ")}
-            </p>
-          )}
+          {!editorial && <p className="text-sm text-muted-foreground">{type}</p>}
           {!editorial && details.length > 0 && (
             <dl
               className={cn(
                 "mt-2 grid gap-x-3 gap-y-2 text-xs",
-                compact ? "grid-cols-2 lg:grid-cols-3" : "grid-cols-2",
+                compact ? "grid-cols-1 sm:grid-cols-2 lg:grid-cols-3" : "grid-cols-2",
               )}
             >
-              {details.slice(0, compact ? 6 : 2).map(([label, value]) => (
-                <div key={label} className="min-w-0 break-words">
-                  <dt className="text-muted-foreground">{label}</dt>
-                  <dd className="font-medium">{value}</dd>
-                </div>
-              ))}
+              {details.slice(0, compact ? 5 : 4).map(([label, value]) => {
+                const Icon = detailIcons[label as keyof typeof detailIcons];
+                return (
+                  <div
+                    key={label}
+                    className="flex min-w-0 flex-wrap items-baseline gap-x-1 break-words"
+                  >
+                    <dt className="inline-flex items-center gap-1 text-muted-foreground">
+                      {Icon && <Icon className="size-3 shrink-0" aria-hidden="true" />}
+                      {label}
+                    </dt>
+                    <dd className="font-medium">{value}</dd>
+                  </div>
+                );
+              })}
             </dl>
           )}
-          {!editorial && p.visit_quote?.status === "priced" && p.visit_quote.fee_paise != null && (
-            <p className="mt-2 text-xs text-muted-foreground">
-              Guided visit:{" "}
-              {p.visit_quote.fee_paise === 0
-                ? "Free"
-                : visitMoney.format(p.visit_quote.fee_paise / 100)}
-            </p>
+          {!editorial && !p.slug.startsWith("demo-") && p.possession_status && (
+            <p className="text-xs text-muted-foreground">{p.possession_status}</p>
           )}
         </div>
       </Link>

@@ -1,3 +1,4 @@
+import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
 import type { ReactNode } from "react";
 import { PublicHeader } from "./PublicHeader";
 import { PublicFooter } from "./PublicFooter";
@@ -6,13 +7,26 @@ export function PublicLayout({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
+      {visualPreview && (
+        <p className="bg-secondary px-4 py-1.5 text-center text-xs text-foreground">
+          {visualPreviewNotice}
+        </p>
+      )}
       <main className="flex-1">{children}</main>
       <PublicFooter />
     </div>
   );
 }
 
-export function EmptyState({ title, text, children }: { title: string; text?: string; children?: ReactNode }) {
+export function EmptyState({
+  title,
+  text,
+  children,
+}: {
+  title: string;
+  text?: string;
+  children?: ReactNode;
+}) {
   return (
     <div className="rounded-xl border border-dashed bg-card px-6 py-14 text-center">
       <h3 className="text-base font-semibold text-primary">{title}</h3>

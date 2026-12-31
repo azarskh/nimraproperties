@@ -2,14 +2,21 @@
 
 Release baseline is `92c70ff`. Work here is on `post-batch2/customer-experience`. QA uses synthetic fixtures. Production changes require the complete release checks and verified database and Storage backups.
 
+## Visual review
+
+- Public services and the homepage cards use the configured catalogue when present. The compatibility catalogue shows descriptions and asks for a quote when configuration is unavailable.
+- The preview branch defaults to synthetic listings and a disconnected Supabase client. Auth forms, server credentials, workbook export and booking writes are disabled. A local auth fixture can opt in with `NIMRA_LOCAL_AUTH_QA=1` and a loopback Supabase URL.
+- The Seeker sign-in and registration links preserve the selected listing or shortlist, and the request checks the account before requesting any estimate. Account recovery directs users to Nimra support while mail delivery is unavailable.
+- Draft migration 0062 adds the public fee projection and prevents sample properties from being added to a managed visit. Isolated rollback checked configured fees, disabled services and sample booking rejection. No migrations ran on production.
+
 | Area | Verified work and remaining acceptance |
 | --- | --- |
 | 1. Design system | Reused existing logo, palette, fonts, controls and motion tokens in the public experience. Cross-role consistency and accessibility review pending. |
 | 2. Mobile | Public catalogue and shortlist tested at 390, 768 and 1440 px. Admin, Owner and Seeker mobile review pending. |
-| 3. Homepage and navigation | Search-first homepage, active Featured collection, enabled service summaries, compact header and footer credit. Browser-checked with synthetic records. |
+| 3. Homepage and navigation | Compact one-line desktop hero, sticky search with shared fields, active Featured collection, guest-accessible service catalogue, Owner banner below FAQ, and Muskaan Labs footer credit. Browser-checked with synthetic records at 1440, 1280, 768 and 390 px. |
 | 4. Search and filters | Compact heading, loading count, Grid/List/Map and added furnishing, date and amenity facets. List and location search state browser-checked. Map and new facet data acceptance pending. |
 | 5. Cards | Minimal homepage cards and detailed List layout with available specs. Browser-checked with synthetic records. |
-| 6. Property details | Guided-visit action and mobile sticky bar updated. Mobile request dialog browser-checked. Remaining media and section hierarchy pending. |
+| 6. Property details | Aligned desktop gallery, mobile carousel and a common title/action row. Guide details are disclosed on demand. Guest-first account flow and unavailable sample states browser-checked. |
 | 7. Shortlist | Separate selection and removal, up to 3, comparison, refresh retention and no visit quote before Continue. Guest browser acceptance passed. A synthetic signed-in session displayed all 201 favourites across API pages. Live signed-in merge acceptance pending. |
 | 8. Visit request and distance | Draft 0058 returns a fee for the farthest verified property and preserves existing quotes. Free, paid, unknown, custom and invalid input tested in rollback. Exact default Google Maps place and live request acceptance pending. |
 | 9. Seeker dashboard | Recent visit progress and next confirmed visit precede summary counts. Canonical dashboard and deep link browser-checked with a synthetic Seeker session. Live acceptance pending. |

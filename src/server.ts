@@ -3,6 +3,7 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
+import { visualPreview } from "./lib/visual-preview";
 import { publicCustomerPath } from "./lib/customer-paths";
 
 type ServerEntry = {
@@ -49,6 +50,19 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      if (!visualPreview) {
+        const localHost = new URL(request.url).hostname;
+        const fixture = process.env["SUPABASE_URL"] ?? "";
+        if (
+          !["127.0.0.1", "localhost"].includes(localHost) ||
+          !/^http:\/\/127\.0\.0\.1:\d+$/.test(fixture)
+        ) {
+          return new Response("The authentication test build requires a local fixture.", {
+            status: 503,
+            headers: { "X-Robots-Tag": "noindex, nofollow" },
+          });
+        }
+      }
       const redirect = canonicalPage(request, process.env["VERCEL_ENV"]);
       if (redirect) return redirect;
       const { pathname, search } = new URL(request.url);
@@ -59,12 +73,18 @@ export default {
           headers: { Location: customerPath + search, "X-Robots-Tag": "noindex, nofollow" },
         });
       }
+      if (visualPreview && ["/api/workbooks", "/sitemap.xml"].includes(pathname)) {
+        return new Response(null, {
+          status: 404,
+          headers: { "X-Robots-Tag": "noindex, nofollow" },
+        });
+      }
       if (pathname === "/api/workbooks") {
         const { workbookExport } = await import("./lib/workbooks.server");
         return workbookExport(request);
       }
       if (pathname === "/sitemap.xml") {
-        const paths = ["/", "/about", "/contact", "/properties", "/list-property"];
+        const paths = ["/", "/about", "/contact", "/properties", "/services", "/list-property"];
         const endpoint = new URL("/rest/v1/properties", process.env["SUPABASE_URL"]);
         endpoint.searchParams.set("select", "slug");
         endpoint.searchParams.set("status", "eq.published");
@@ -91,7 +111,9 @@ export default {
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
+      if (visualPreview) response.headers.set("Content-Security-Policy", "connect-src 'self'");
       if (
+        visualPreview ||
         process.env["VERCEL_ENV"] === "preview" ||
         /^\/(admin|owner|seeker|seller|buyer|saved)(\/|$)|^\/properties\/demo-/.test(pathname)
       )

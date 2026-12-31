@@ -65,8 +65,10 @@ export function OwnerServices({
   appointment,
   admin = false,
   properties = [],
+  initialService,
 }: {
   appointment?: string;
+  initialService?: string | undefined;
   admin?: boolean;
   properties?: { id: string; title: string }[];
 }) {
@@ -75,7 +77,7 @@ export function OwnerServices({
   const [failed, setFailed] = useState(false);
   const [ownerTerms, setOwnerTerms] = useState<{ version: string; text: string } | null>(null);
   const [busy, setBusy] = useState(false);
-  const [requestService, setRequestService] = useState("");
+  const [requestService, setRequestService] = useState(initialService ?? "");
   const [revision, reload] = useState(0);
   const history = useAdminRecordFilters(admin ? "admin-services" : "owner-services");
   const [historyQuery, setHistoryQuery] = useState("");

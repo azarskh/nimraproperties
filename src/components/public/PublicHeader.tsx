@@ -1,3 +1,12 @@
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogHeader,
+  DialogTitle,
+  DialogTrigger,
+} from "@/components/ui/dialog";
+import { SearchBar } from "./SearchBar";
 import { useSaved } from "@/components/public/saved-context";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -8,8 +17,8 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, Menu, ChevronDown } from "lucide-react";
-import { useState } from "react";
+import { ArrowRight, Menu, ChevronDown, Search } from "lucide-react";
+import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
 import { Button } from "@/components/ui/button";
@@ -35,6 +44,43 @@ export function PublicHeader() {
       <Link to="/seller/login">Owner Sign In</Link>
     </>
   );
+  const pathname = useLocation({ select: (l) => l.pathname });
+  const [heroVisible, setHeroVisible] = useState(pathname === "/");
+  const [searchOpen, setSearchOpen] = useState(false);
+  useEffect(() => {
+    const hero = pathname === "/" && document.getElementById("home-property-search");
+    if (!hero) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => setHeroVisible(!!entry?.isIntersecting),
+      {
+        rootMargin: "-72px 0px 0px 0px",
+      },
+    );
+    observer.observe(hero);
+    return () => observer.disconnect();
+  }, [pathname]);
+  const showSearch = pathname !== "/" || !heroVisible || searchOpen;
+  const searchControl = (
+    <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
+      <DialogTrigger asChild>
+        <Button
+          variant="ghost"
+          size="icon"
+          aria-label="Search properties"
+          className={!showSearch ? "invisible" : ""}
+        >
+          <Search className="size-5" aria-hidden="true" />
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[90dvh] w-[calc(100%-1.5rem)] overflow-y-auto rounded-xl">
+        <DialogHeader>
+          <DialogTitle>Search properties</DialogTitle>
+          <DialogDescription>Choose a location and narrow down your search.</DialogDescription>
+        </DialogHeader>
+        <SearchBar onSearch={() => setSearchOpen(false)} />
+      </DialogContent>
+    </Dialog>
+  );
   const [open, setOpen] = useState(false);
   return (
     <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur">
@@ -42,20 +88,31 @@ export function PublicHeader() {
         <Link to="/" className="min-w-0 max-[380px]:[&_img+span]:hidden">
           <Logo className="h-10 md:h-12" />
         </Link>
-        <nav className="mx-auto hidden items-center gap-7 md:flex" aria-label="Main navigation">
-          <Link
-            to="/properties"
-            className="text-sm font-medium hover:text-primary"
-            activeProps={{ className: "text-primary underline underline-offset-8 decoration-gold" }}
-          >
-            Explore Properties
-          </Link>
-          <Link to="/" hash="services" className="text-sm font-medium hover:text-primary">
-            Services
-          </Link>
-        </nav>
+        <div className="ml-auto flex items-center gap-1 md:mx-auto md:gap-3">
+          <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+            <Link
+              to="/properties"
+              className="text-sm font-medium hover:text-primary"
+              activeProps={{
+                className: "text-primary underline underline-offset-8 decoration-gold",
+              }}
+            >
+              Explore Properties
+            </Link>
+            <Link
+              to="/services"
+              className="text-sm font-medium hover:text-primary"
+              activeProps={{
+                className: "text-primary underline underline-offset-8 decoration-gold",
+              }}
+            >
+              Services
+            </Link>
+          </nav>
+          {searchControl}
+        </div>
 
-        <div className="ml-auto flex shrink-0 items-center gap-1.5 sm:gap-3 md:ml-0">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-3 md:ml-0">
           <a
             href={waHref(CONTACT.whatsappPhone)}
             target="_blank"
@@ -166,8 +223,7 @@ export function PublicHeader() {
                   </Link>
                 ))}
                 <Link
-                  to="/"
-                  hash="services"
+                  to="/services"
                   onClick={() => setOpen(false)}
                   className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-secondary"
                 >

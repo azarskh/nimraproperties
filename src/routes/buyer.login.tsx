@@ -7,17 +7,18 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { sellerAccess, authMessage } from "@/lib/seller-auth";
 export const Route = createFileRoute("/buyer/login")({
-  validateSearch: (s): { returnTo?: string | undefined } => ({
+  validateSearch: (s): { returnTo?: string | undefined; mode?: "register" | undefined } => ({
+    mode: s["mode"] === "register" ? "register" : undefined,
     returnTo: typeof s["returnTo"] === "string" ? s["returnTo"] : undefined,
   }),
   component: Login,
   head: () => ({ meta: [{ title: "Seeker sign in | Nimra Properties" }] }),
 });
 function Login() {
-  const [register, mode] = useState(false),
+  const { returnTo, mode: entryMode } = Route.useSearch();
+  const [register, mode] = useState(entryMode === "register"),
     [busy, wait] = useState(false),
     [error, set] = useState("");
-  const { returnTo } = Route.useSearch();
   const navigate = useNavigate();
   return (
     <AuthShell
@@ -43,11 +44,12 @@ function Login() {
               "buyer",
             );
             const kind = await supabase.rpc("customer_kind");
+            if (kind.error) throw kind.error;
             if (kind.data !== "buyer") await navigate({ to: "/buyer/dashboard", replace: true });
             else
               window.location.replace(
                 returnTo &&
-                  /^\/(?:properties(?:\/[\w%-]+)?|saved|contact|about)?\/?(?:[?#].*)?$/.test(
+                  /^\/(?:properties(?:\/[\w%-]+)?|saved|contact|about|services)?\/?(?:[?#].*)?$/.test(
                     returnTo,
                   ) &&
                   !returnTo.startsWith("//")

@@ -10,11 +10,13 @@ export function SellerServicePage({
   title,
   description,
   appointment,
+  service,
 }: {
   kind: "visit" | "shoot" | "assistance";
   title: string;
   description: string;
   appointment?: string | undefined;
+  service?: string | undefined;
 }) {
   const [properties, setProperties] = useState<{ id: string; title: string }[]>([]);
   useEffect(() => {
@@ -60,7 +62,11 @@ export function SellerServicePage({
       </h1>
       {!appointment && <p className="mt-2 text-muted-foreground">{description}</p>}
       {kind === "assistance" && (
-        <OwnerServices properties={properties} {...(appointment ? { appointment } : {})} />
+        <OwnerServices
+          properties={properties}
+          initialService={service}
+          {...(appointment ? { appointment } : {})}
+        />
       )}
       <Appointments
         role="seller"

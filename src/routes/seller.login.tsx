@@ -1,27 +1,53 @@
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { sellerAccess, authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { CONTACT, telHref, waHref } from "@/lib/constants";
+import { supabase } from "@/integrations/supabase/client";
+import { visualPreview } from "@/lib/visual-preview";
 
 export const Route = createFileRoute("/seller/login")({
+  validateSearch: (input): { service?: string } =>
+    typeof input["service"] === "string" && /^[a-z_]{1,32}$/.test(input["service"])
+      ? { service: input["service"] }
+      : {},
   head: () => ({ meta: [{ title: "Seller account | Nimra Properties" }] }),
   component: SellerLogin,
 });
 
 function SellerLogin() {
   const navigate = useNavigate();
+  const { service } = Route.useSearch();
   const [mode, setMode] = useState<"signin" | "signup">("signin");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  const continueToOwnerPage = useCallback(async () => {
+    if (service === "photography") await navigate({ to: "/seller/photoshoots" });
+    else if (service) await navigate({ to: "/seller/assistance", search: { service } });
+    else await navigate({ to: "/seller/dashboard" });
+  }, [navigate, service]);
+
+  useEffect(() => {
+    if (!service || visualPreview) return;
+    let active = true;
+    void (async () => {
+      const { data } = await supabase.auth.getSession();
+      if (!active || !data.session) return;
+      const kind = await supabase.rpc("customer_kind");
+      if (active && kind.data === "seller") await continueToOwnerPage();
+    })().catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [continueToOwnerPage, service]);
 
   async function submit(e: React.FormEvent) {
     e.preventDefault();
@@ -30,7 +56,7 @@ function SellerLogin() {
     try {
       await sellerAccess(mode, email, password, fullName, phone);
       if (mode === "signup") toast.success("Your Owner account is ready.");
-      await navigate({ to: "/seller/dashboard" });
+      await continueToOwnerPage();
     } catch (error) {
       toast.error(
         authMessage(
