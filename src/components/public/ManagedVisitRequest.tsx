@@ -58,11 +58,6 @@ export function ManagedVisitRequest({
 
   useEffect(() => {
     if (!unavailable && itineraryKey && window.location.hash === "#guided-visit") {
-      window.history.replaceState(
-        window.history.state,
-        "",
-        window.location.pathname + window.location.search,
-      );
       setOpen(true);
     }
   }, [unavailable, itineraryKey]);
