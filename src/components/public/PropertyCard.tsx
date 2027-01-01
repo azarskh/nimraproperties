@@ -2,6 +2,7 @@ import { SaveHeart } from "./Saved";
 import { Link } from "@tanstack/react-router";
 import { MapPin, Ruler, Armchair, CarFront, Building2 } from "lucide-react";
 import { PropertyPhotoPlaceholder } from "./PropertyPhotoPlaceholder";
+import { RepresentativePhotoLabel, isRepresentativePhoto } from "./RepresentativePhotoLabel";
 import type { PublicProperty } from "@/lib/public.functions";
 import { formatPrice, purposeLabel } from "@/lib/format";
 import { readTerms } from "@/lib/listing-terms";
@@ -82,13 +83,18 @@ export function PropertyCard({
           {img ? (
             <img
               src={img}
-              alt={p.title}
+              alt={
+                isRepresentativePhoto(p.photos[0])
+                  ? "Representative image, not an actual photo of " + p.title
+                  : p.title
+              }
               loading="lazy"
               className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035] motion-safe:group-focus-visible:scale-[1.035]"
             />
           ) : (
             <PropertyPhotoPlaceholder property={p} size={compact ? "compact" : "card"} />
           )}
+          {img && <RepresentativePhotoLabel path={p.photos[0]} small={Boolean(compact)} />}
           {p.slug.startsWith("demo-") && (
             <span className="absolute bottom-2 left-2 rounded-md bg-primary px-2 py-1 text-xs font-semibold text-white">
               Sample · Unavailable

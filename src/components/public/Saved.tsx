@@ -2,6 +2,7 @@ import { key, guestIds } from "@/lib/guest-saves";
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { Heart } from "lucide-react";
 import { PropertyPhotoPlaceholder } from "./PropertyPhotoPlaceholder";
+import { RepresentativePhotoLabel, isRepresentativePhoto } from "./RepresentativePhotoLabel";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
@@ -277,18 +278,23 @@ export function SavedList({ limit }: { limit?: number }) {
                 to="/properties/$slug"
                 params={{ slug: p.slug }}
                 aria-label={p.title}
-                className="grid aspect-square place-items-center overflow-hidden rounded-lg bg-secondary sm:aspect-[4/3]"
+                className="relative grid aspect-square place-items-center overflow-hidden rounded-lg bg-secondary sm:aspect-[4/3]"
               >
                 {p.photo_urls[0] ? (
                   <img
                     className="size-full object-cover"
-                    alt=""
+                    alt={
+                      isRepresentativePhoto(p.photos[0])
+                        ? "Representative image, not actual property"
+                        : ""
+                    }
                     loading="lazy"
                     src={p.photo_urls[0]}
                   />
                 ) : (
                   <PropertyPhotoPlaceholder property={p} size="thumbnail" />
                 )}
+                {p.photo_urls[0] && <RepresentativePhotoLabel path={p.photos[0]} small />}
               </Link>
               <div className="min-w-0">
                 <Link

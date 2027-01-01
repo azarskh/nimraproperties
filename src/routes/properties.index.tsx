@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
+import { isRepresentativePhoto } from "@/components/public/RepresentativePhotoLabel";
 import { LeafletMap } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -509,6 +510,7 @@ function PropertiesPage() {
       label: p.title,
       price: formatPrice(p.price, p.purpose, p.listing_terms),
       image: p.photo_urls[0] ?? "",
+      representativeImage: isRepresentativePhoto(p.photos[0]),
       href: `/properties/${p.slug}`,
     }));
 

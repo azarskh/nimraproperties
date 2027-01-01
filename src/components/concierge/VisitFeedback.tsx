@@ -4,6 +4,10 @@ import { listPublicProperties, type PublicProperty } from "@/lib/public.function
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  RepresentativePhotoLabel,
+  isRepresentativePhoto,
+} from "@/components/public/RepresentativePhotoLabel";
 
 const options = [
   ["interested", "Interested, let’s proceed"],
@@ -70,6 +74,7 @@ export function VisitFeedback({
         <StopFeedback
           key={stop.id}
           photo={photos.find((item) => item.id === stop.property_id)?.photo_urls[0] ?? ""}
+          photoPath={photos.find((item) => item.id === stop.property_id)?.photos[0]}
           stop={stop}
           token={token ?? null}
           secret={secret ?? null}
@@ -81,11 +86,13 @@ export function VisitFeedback({
 
 function StopFeedback({
   photo,
+  photoPath,
   stop,
   token,
   secret,
 }: {
   photo: string;
+  photoPath: string | undefined;
   stop: z.infer<typeof stopSchema>;
   token?: string | null;
   secret?: string | null;
@@ -121,12 +128,17 @@ function StopFeedback({
       }}
     >
       {photo && (
-        <img
-          src={photo}
-          alt=""
-          loading="lazy"
-          className="aspect-[2/1] w-full max-w-64 rounded-md object-cover"
-        />
+        <div className="relative w-full max-w-64">
+          <img
+            src={photo}
+            alt={
+              isRepresentativePhoto(photoPath) ? "Representative image, not actual property" : ""
+            }
+            loading="lazy"
+            className="aspect-[2/1] w-full rounded-md object-cover"
+          />
+          <RepresentativePhotoLabel path={photoPath} small />
+        </div>
       )}
       <h3 className="font-medium">{stop.title}</h3>
       <label className="block space-y-1 text-sm">

@@ -21,6 +21,10 @@ import {
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { PropertyCard } from "@/components/public/PropertyCard";
 import { PropertyPhotoPlaceholder } from "@/components/public/PropertyPhotoPlaceholder";
+import {
+  RepresentativePhotoLabel,
+  isRepresentativePhoto,
+} from "@/components/public/RepresentativePhotoLabel";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
 import { ManagedVisitRequest } from "@/components/public/ManagedVisitRequest";
 import { LeadForm, EnquiryDialog } from "@/components/public/LeadForms";
@@ -74,7 +78,12 @@ export const Route = createFileRoute("/properties/$slug")({
         },
       ],
       meta: [
-        { property: "og:image", content: p.photo_urls[0] ?? productionOrigin + "/favicon.png" },
+        {
+          property: "og:image",
+          content:
+            (!isRepresentativePhoto(p.photos[0]) ? p.photo_urls[0] : undefined) ??
+            productionOrigin + "/favicon.png",
+        },
         ...(p.slug.startsWith("demo-") ? [{ name: "robots", content: "noindex,nofollow" }] : []),
         { title },
         { name: "description", content: desc },
@@ -196,7 +205,7 @@ function PropertyDetail() {
                         "relative block aspect-[16/10] w-full overflow-hidden bg-secondary",
                         n > 1 && "md:h-full md:aspect-auto",
                       )}
-                      aria-label={`Open photo ${position + 1} of ${n}`}
+                      aria-label={`Open ${isRepresentativePhoto(prop.photos[position]) ? "representative image" : "photo"} ${position + 1} of ${n}`}
                       onClick={() => {
                         setIdx(position);
                         setLightbox(true);
@@ -204,15 +213,24 @@ function PropertyDetail() {
                     >
                       <img
                         src={photo}
-                        alt={`${prop.title} photo ${position + 1}`}
+                        alt={
+                          isRepresentativePhoto(prop.photos[position])
+                            ? `Representative image, not an actual photograph of ${prop.title}`
+                            : `${prop.title} photo ${position + 1}`
+                        }
                         loading={position ? "lazy" : "eager"}
                         className="h-full w-full object-cover"
                       />
-                      {photoMetadata[position]?.category && (
-                        <span className="absolute bottom-3 left-3 rounded-full bg-primary-deep px-3 py-1 text-xs text-primary-foreground">
-                          {photoMetadata[position]?.category}
-                        </span>
-                      )}
+                      <RepresentativePhotoLabel
+                        path={prop.photos[position]}
+                        className="left-auto right-3 bottom-3"
+                      />
+                      {photoMetadata[position]?.category &&
+                        !isRepresentativePhoto(prop.photos[position]) && (
+                          <span className="absolute bottom-3 left-3 rounded-full bg-primary-deep px-3 py-1 text-xs text-primary-foreground">
+                            {photoMetadata[position]?.category}
+                          </span>
+                        )}
                     </button>
                   </CarouselItem>
                 ))}
@@ -243,7 +261,7 @@ function PropertyDetail() {
                   <button
                     key={src}
                     type="button"
-                    aria-label={`View photo ${real + 1}`}
+                    aria-label={`View ${isRepresentativePhoto(prop.photos[real]) ? "representative image" : "photo"} ${real + 1}`}
                     onClick={() => {
                       setIdx(real);
                       galleryApi?.scrollTo(real);
@@ -255,6 +273,7 @@ function PropertyDetail() {
                     )}
                   >
                     <img src={src} alt="" loading="lazy" className="h-full w-full object-cover" />
+                    <RepresentativePhotoLabel path={prop.photos[real]} small />
                     {isLast && (
                       <span className="absolute inset-0 flex items-center justify-center bg-foreground/50 text-sm font-medium text-background">
                         +{n - 5} Photos
@@ -267,6 +286,11 @@ function PropertyDetail() {
           )}
         </div>
 
+        {prop.photos.some(isRepresentativePhoto) && (
+          <p className="mt-2 text-xs text-muted-foreground">
+            Representative images are illustrative and do not show the actual property.
+          </p>
+        )}
         <div className="mt-5 flex flex-wrap items-center justify-between gap-3">
           <div className="min-w-0">
             <h1 className="break-words text-2xl font-semibold tracking-tight text-primary md:text-3xl">
@@ -491,9 +515,14 @@ function PropertyDetail() {
             <div className="relative">
               <img
                 src={photos[idx]}
-                alt=""
+                alt={
+                  isRepresentativePhoto(prop.photos[idx])
+                    ? "Representative image, not actual property"
+                    : ""
+                }
                 className="max-h-[80vh] w-full rounded object-contain"
               />
+              <RepresentativePhotoLabel path={prop.photos[idx]} className="top-2 bottom-auto" />
               <button
                 onClick={() => setIdx((idx - 1 + n) % n)}
                 className="absolute left-2 top-1/2 rounded-full bg-card/90 p-2"
@@ -516,9 +545,11 @@ function PropertyDetail() {
               <button
                 key={src}
                 onClick={() => setIdx(i)}
-                className={`h-16 w-24 shrink-0 overflow-hidden rounded border-2 ${i === idx ? "border-primary" : "border-transparent"}`}
+                className={`relative h-16 w-24 shrink-0 overflow-hidden rounded border-2 ${i === idx ? "border-primary" : "border-transparent"}`}
+                aria-label={`View ${isRepresentativePhoto(prop.photos[i]) ? "representative image" : "photo"} ${i + 1}`}
               >
                 <img src={src} alt="" className="h-full w-full object-cover" />
+                <RepresentativePhotoLabel path={prop.photos[i]} small />
               </button>
             ))}
           </div>

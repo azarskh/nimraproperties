@@ -11,6 +11,7 @@ export type MapMarker = {
   href?: string;
   price?: string;
   image?: string;
+  representativeImage?: boolean;
 };
 
 /** Browser-only map. Leaflet is imported dynamically after mount so SSR never touches it. */
@@ -140,9 +141,23 @@ export function LeafletMap({
           if (property.image) {
             const photo = document.createElement("img");
             photo.src = property.image;
-            photo.alt = "";
-            photo.className = "mb-1 aspect-video w-40 rounded object-cover";
-            link.append(photo);
+            photo.alt = property.representativeImage
+              ? "Representative image, not actual property"
+              : "";
+            photo.className = "aspect-video w-40 rounded object-cover";
+            if (property.representativeImage) {
+              const frame = document.createElement("div");
+              frame.className = "relative mb-1";
+              const disclosure = document.createElement("span");
+              disclosure.className =
+                "absolute bottom-1 left-1 rounded bg-[#17382f] px-1.5 py-0.5 text-[10px] font-semibold text-white";
+              disclosure.textContent = "Representative image";
+              frame.append(photo, disclosure);
+              link.append(frame);
+            } else {
+              photo.classList.add("mb-1");
+              link.append(photo);
+            }
           }
           link.append(
             document.createTextNode([property.label, property.price].filter(Boolean).join(" · ")),

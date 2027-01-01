@@ -7,6 +7,10 @@ import { ConciergeVisitSchedule } from "@/components/concierge/ConciergeVisitSch
 import { VisitFeedback } from "@/components/concierge/VisitFeedback";
 import { SaveHeart } from "@/components/public/Saved";
 import { PropertyPhotoPlaceholder } from "@/components/public/PropertyPhotoPlaceholder";
+import {
+  RepresentativePhotoLabel,
+  isRepresentativePhoto,
+} from "@/components/public/RepresentativePhotoLabel";
 import { supabase } from "@/integrations/supabase/client";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
 import { conciergeVisit, requirementSecret } from "@/lib/concierge";
@@ -129,12 +133,19 @@ function Collection() {
                 return (
                   <li key={item.id ?? index} className="overflow-hidden rounded-xl border bg-card">
                     {image ? (
-                      <img
-                        src={image}
-                        alt=""
-                        loading="lazy"
-                        className="aspect-[16/9] w-full object-cover"
-                      />
+                      <div className="relative">
+                        <img
+                          src={image}
+                          alt={
+                            isRepresentativePhoto(listing?.photos[0])
+                              ? "Representative image, not actual property"
+                              : ""
+                          }
+                          loading="lazy"
+                          className="aspect-[16/9] w-full object-cover"
+                        />
+                        <RepresentativePhotoLabel path={listing?.photos[0]} />
+                      </div>
                     ) : listing && item.available ? (
                       <div className="aspect-[16/9]">
                         <PropertyPhotoPlaceholder property={listing} />
