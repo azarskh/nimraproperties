@@ -1,3 +1,4 @@
+import { OwnerIntakeProgress } from "@/components/property/OwnerIntakeProgress";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { OwnerListingOptions, type MediaPlan } from "@/components/property/OwnerListingOptions";
 import { useOwnerListingAgreement } from "@/lib/owner-agreement";
@@ -479,21 +480,9 @@ export function SellerPropertyForm({
           Back to dashboard
         </Button>
       </div>
-      <ol aria-label="Listing progress" className="mb-5 grid gap-2 sm:grid-cols-5">
-        {steps.map((label, index) => (
-          <li
-            key={label}
-            aria-current={index === step ? "step" : undefined}
-            className={
-              index === step
-                ? "rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground"
-                : "hidden rounded-lg bg-muted px-3 py-2 text-sm text-muted-foreground sm:block"
-            }
-          >
-            {index + 1}. {label}
-          </li>
-        ))}
-      </ol>
+      <div className="mb-5">
+        <OwnerIntakeProgress step={step} onBack={goToStep} labels={steps} />
+      </div>
       <h3
         ref={heading}
         tabIndex={-1}
