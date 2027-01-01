@@ -129,6 +129,12 @@ function AdminDashboard() {
     { label: "Unpaid photoshoots", value: operations?.unpaidShoots ?? "—", icon: HandCoins },
   ];
   const actions = [
+    ["New Seeker requirement", "/admin/requirements", "Capture a call or review incoming requests"],
+    [
+      "Service and photoshoot requests",
+      "/admin/photoshoots",
+      "Review service needs and upcoming appointments",
+    ],
     ["Review applications", "/admin/applications", "Check new Owner submissions"],
     ["View Owner accounts", "/admin/sellers", "Find an Owner and their properties"],
     ["Manage properties", "/admin/properties", "Publish or update listings"],

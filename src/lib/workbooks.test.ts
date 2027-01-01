@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import vm from "node:vm";
 import { expect, it } from "vitest";
 import { workbookExport, workbookExportTarget, workbooks } from "./workbooks.server";
 import { publicPage } from "./public-page";
@@ -44,6 +46,26 @@ it("keeps separate property leads, excludes staff and never exports extra privat
         receipt_reference: "not-for-workbook",
       },
     ],
+    concierge_collections: [
+      {
+        id: "collection-1",
+        requirement_id: "rq-1",
+        token_hash: "not-for-workbook",
+        opened_at: null,
+      },
+    ],
+    concierge_collection_properties: [
+      { collection_id: "collection-1", property_id: "a", position: 1, snapshot_title: "Apartment" },
+    ],
+    concierge_visit_feedback: [
+      {
+        id: "feedback-1",
+        stop_id: "stop-1",
+        requirement_id: "rq-1",
+        response: "interested",
+        comment: "not-for-workbook",
+      },
+    ],
     property_status_requests: [],
     activity_logs: [],
   };
@@ -57,6 +79,10 @@ it("keeps separate property leads, excludes staff and never exports extra privat
   expect(b.Leads?.[1]).toContain("scheduled");
   expect(b["Tour Stops"][1]).toContain("PR1");
   expect(b["Visit Payments"][1]).toContain(25000);
+  expect(b["Concierge Collection Properties"][1]?.[0]).toBe("collection-1:a");
+  expect(b["Concierge Visit Feedback"][1]).toContain("interested");
+  expect(JSON.stringify(b["Concierge Collections"])).not.toContain("not-for-workbook");
+  expect(JSON.stringify(b["Concierge Visit Feedback"])).not.toContain("not-for-workbook");
   expect(JSON.stringify(b["Visit Payments"])).not.toContain("not-for-workbook");
 });
 it("drops private analytics routes and removes identifiers", () => {
@@ -92,4 +118,44 @@ it("requires a separate project and Apps Script audience for preview workbook sy
   expect(workbookExportTarget({ ...preview, VERCEL_ENV: "production" })).toMatchObject({
     mode: "production",
   });
+});
+
+it("upserts the same concierge ID and leaves local formula columns intact", () => {
+  const cells: (string | number)[][] = [
+    ["id", "status", "Calculation"],
+    ["RQ-1", "matching", "=1+1"],
+  ];
+  const sheet = {
+    getLastRow: () => cells.length,
+    getMaxRows: () => 100,
+    getRange: (row: number, col: number, height = 1, width = 1) => ({
+      getNote: () => "Nimra managed",
+      getValues: () =>
+        cells.slice(row - 1, row + height - 1).map((line) => line.slice(col - 1, col + width - 1)),
+      setValues: (values: (string | number)[][]) => {
+        values.forEach((line, y) => {
+          const existing = (cells[row + y - 1] ??= []);
+          line.forEach((value, x) => {
+            existing[col + x - 1] = value;
+          });
+        });
+      },
+    }),
+  };
+  const context = vm.createContext({
+    book: { getSheetByName: () => sheet },
+    rows: [
+      ["id", "status"],
+      ["RQ-1", "review"],
+      ["RQ-2", "=unsafe()"],
+    ],
+  });
+  vm.runInContext(readFileSync("integrations/workbooks/Code.gs", "utf8"), context);
+  vm.runInContext("upsertConcierge_(book,'Concierge Requirements',rows)", context);
+  vm.runInContext("upsertConcierge_(book,'Concierge Requirements',rows)", context);
+  expect(cells).toEqual([
+    ["id", "status", "Calculation"],
+    ["RQ-1", "review", "=1+1"],
+    ["RQ-2", "'=unsafe()"],
+  ]);
 });

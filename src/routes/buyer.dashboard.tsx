@@ -1,3 +1,4 @@
+import { AccountConciergeRequests } from "@/components/concierge/AccountConciergeRequests";
 import { SeekerBrokerage } from "@/components/SeekerBrokerage";
 import { SeekerDock } from "@/components/ui/customer-dock";
 import { StatusBadge } from "@/components/ui/status-badge";
@@ -205,6 +206,7 @@ function Dashboard() {
           <>
             {home && (
               <section>
+                <AccountConciergeRequests />
                 {(proposal || upcoming) && (
                   <div className="mb-5 grid gap-3 sm:grid-cols-2">
                     {proposal && (

@@ -22,6 +22,7 @@ import { AdminNotifications } from "@/components/admin/AdminNotifications";
 const NAV = [
   { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
   { label: "Properties", to: "/admin/properties", icon: Building2 },
+  { label: "Requirements", to: "/admin/requirements", icon: MessageSquare },
   { label: "Seekers", to: "/admin/buyers", icon: Users },
   { label: "Owners", to: "/admin/sellers", icon: Users },
   { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },

@@ -151,7 +151,7 @@ export function ManagedVisitRequest({
           <DialogDescription>
             {account === "buyer"
               ? "Choose your preferred date and time. Nimra will coordinate property access and confirm the schedule."
-              : "Use a Seeker account to request a visit and track its progress."}
+              : "Continue as a guest or sign in to track this visit in your Seeker account."}
           </DialogDescription>
         </DialogHeader>
         {!unavailable && (
@@ -189,6 +189,11 @@ export function ManagedVisitRequest({
         {account === "guest" && (
           <div className="flex flex-wrap gap-2">
             <Button asChild>
+              <Link to="/property-help" search={{ properties: itineraryKey }}>
+                Continue as guest
+              </Link>
+            </Button>
+            <Button asChild variant="outline">
               <Link to="/buyer/login" search={{ returnTo }}>
                 Sign in
               </Link>

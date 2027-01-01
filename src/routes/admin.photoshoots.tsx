@@ -1,3 +1,4 @@
+import { ConciergeServiceQueue } from "@/components/admin/ConciergeServiceQueue";
 import { useRecordPreference } from "@/lib/admin-record-filters";
 import { RecordTable } from "@/components/ui/record-table";
 import { useRecordPage } from "@/lib/admin-record-filters";
@@ -324,6 +325,7 @@ function Photoshoots() {
       {view === "list" && (
         <RecordPagination page={page.page} pages={page.pages} select={page.select} />
       )}
+      <ConciergeServiceQueue />
     </AdminShell>
   );
 }

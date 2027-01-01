@@ -47,6 +47,23 @@ const operationsColumns = {
   brokerage_settlements:
     "id,reference,property_reference,seeker_id,transaction_kind,final_value_paise,base_rent_paise,owner_fee_paise,seeker_fee_paise,adjustment_paise,excess_adjustment_paise,closed_at",
   brokerage_receipts: "id,settlement_id,payer,amount_paise,received_at,recorded_at",
+  concierge_contacts:
+    "id,account_id,owner_contact_id,contact_via,verified_at,created_at,updated_at",
+  concierge_requirements: "id,reference,contact_id,source,status,created_at,updated_at",
+  concierge_collections:
+    "id,requirement_id,version,expires_at,revoked_at,opened_at,manually_shared_at,created_at",
+  concierge_collection_properties: "collection_id,property_id,position,snapshot_title",
+  concierge_visit_selections:
+    "id,requirement_id,collection_id,appointment_id,preferred_date,preferred_time,created_at",
+  concierge_stop_outcomes: "id,appointment_id,property_id,position,outcome,recorded_at",
+  concierge_visit_feedback: "id,stop_id,requirement_id,response,created_at,updated_at",
+  concierge_deals:
+    "id,reference,requirement_id,property_id,property_reference,transaction_kind,final_value_paise,owner_fee_paise,seeker_fee_paise,status,created_at,updated_at",
+  concierge_listing_reviews:
+    "id,property_id,owner_contact_id,version,status,expires_at,revoked_at,responded_at,created_at",
+  concierge_service_requests:
+    "id,reference,contact_id,source,location,property_id,preferred_date,created_at",
+  concierge_service_quotes: "id,line_id,version,fee_paise,status,created_at,responded_at",
   brokerage_visit_adjustments:
     "payment_acceptance_id,settlement_id,eligible_fee_paise,applied_paise",
 };
@@ -65,6 +82,7 @@ async function read(table: Table | OperationsTable) {
       .select(table === "properties" ? projection + "," + extraPropertyColumns : projection)
       .order(projection.split(",")[0]!);
     if (table === "managed_visit_stops") query = query.order("position");
+    if (table === "concierge_collection_properties") query = query.order("property_id");
     const { data, error } = await query.range(rows.length, rows.length + 499);
     if (error || !data) throw Error("Database read failed");
     rows.push(...(data as unknown as Row[]));
@@ -94,6 +112,16 @@ export function workbooks(db: Snapshot) {
     const fields = operationsColumns[table].split(",");
     return [fields, ...(db[table] ?? []).map((row) => fields.map((field) => row[field]))];
   };
+  const collectionProperties = [
+    ["id", "collection_id", "property_id", "position", "snapshot_title"],
+    ...(db.concierge_collection_properties ?? []).map((row) => [
+      String(row["collection_id"]) + ":" + String(row["property_id"]),
+      row["collection_id"],
+      row["property_id"],
+      row["position"],
+      row["snapshot_title"],
+    ]),
+  ];
   const tourStops = new Map<Row[string], Set<Row[string]>>();
   for (const stop of db.managed_visit_stops ?? []) {
     const appointment = stop["appointment_id"];
@@ -184,6 +212,9 @@ export function workbooks(db: Snapshot) {
         code(r),
       ]),
       Assistance: appointments(false),
+      "Concierge Listing Reviews": exportedOperations("concierge_listing_reviews"),
+      "Concierge Service Requests": exportedOperations("concierge_service_requests"),
+      "Concierge Service Quotes": exportedOperations("concierge_service_quotes"),
       "Service Enquiries": exportedOperations("owner_service_requests"),
       "Photoshoot Charges": exportedOperations("owner_photoshoot_charges"),
       "Status Requests": grid("property_status_requests"),
@@ -225,6 +256,14 @@ export function workbooks(db: Snapshot) {
         },
       ),
       Visits: appointments(true),
+      "Concierge Contacts": exportedOperations("concierge_contacts"),
+      "Concierge Requirements": exportedOperations("concierge_requirements"),
+      "Concierge Collections": exportedOperations("concierge_collections"),
+      "Concierge Collection Properties": collectionProperties,
+      "Concierge Visit Selections": exportedOperations("concierge_visit_selections"),
+      "Concierge Stop Outcomes": exportedOperations("concierge_stop_outcomes"),
+      "Concierge Visit Feedback": exportedOperations("concierge_visit_feedback"),
+      "Concierge Deals": exportedOperations("concierge_deals"),
       "Visit Bookings": exportedOperations("managed_visit_requests"),
       "Tour Stops": exportedOperations("managed_visit_stops"),
       "Visit Payments": exportedOperations("managed_visit_payments"),

@@ -55,7 +55,10 @@ function syncNimraTo_(url, ids, environment) {
     });
     books.forEach((book,i) => {
       stage='write '+i;
-      Object.entries(data[i]).forEach(([name,rows]) => mirror_(book,name,rows));
+      Object.entries(data[i]).forEach(([name,rows]) => {
+        if (name.startsWith('Concierge ')) upsertConcierge_(book,name,rows);
+        else mirror_(book,name,rows);
+      });
       mirror_(book,'Sync',[['latest_success'],[new Date().toISOString()]]);
     });
     SpreadsheetApp.flush();
@@ -75,4 +78,45 @@ function mirror_(book,name,rows) {
   if (height > rows.length) sheet.getRange(rows.length+1,1,height-rows.length,rows[0].length).clearContent();
   sheet.setFrozenRows(1);
   sheet.getRange(1,1,1,rows[0].length).setBackground('#12382b').setFontColor('#ffffff');
+}
+
+
+function upsertConcierge_(book,name,rows) {
+  const [header,...records] = rows;
+  const tab = 'Nimra - ' + name;
+  const sheet = book.getSheetByName(tab) || book.insertSheet(tab);
+  const height = sheet.getLastRow();
+  const width = header.length;
+  if (!width || header[0] !== 'id') throw Error('Missing stable ID for service export');
+  if (height) {
+    if (sheet.getRange('A1').getNote() !== 'Nimra managed') throw Error('Occupied sheet');
+    const current = sheet.getRange(1,1,1,width).getValues()[0];
+    if (JSON.stringify(current) !== JSON.stringify(header)) throw Error('Confirm concierge header changes');
+  } else {
+    sheet.getRange(1,1,1,width).setValues([header]);
+    sheet.getRange('A1').setNote('Nimra managed');
+    sheet.setFrozenRows(1);
+    sheet.getRange(1,1,1,width).setBackground('#12382b').setFontColor('#ffffff');
+  }
+  const snapshot = height > 1 ? sheet.getRange(2,1,height-1,width).getValues() : [];
+  const positions = new Map();
+  snapshot.forEach((row,index) => {
+    if (!row[0]) return;
+    if (positions.has(row[0])) throw Error('Duplicate stable record ID');
+    positions.set(row[0],index);
+  });
+  // Update only exported columns, preserving worksheet formulas to the right.
+  records.forEach(record => {
+    const safe=record.map(value => typeof value === 'string' && /^[\s]*[=+@'-]/.test(value)
+      ? "'" + value : value == null ? '' : value);
+    const previous=positions.get(record[0]);
+    if (previous == null) {
+      positions.set(record[0],snapshot.length);
+      snapshot.push(safe);
+    } else {
+      snapshot[previous]=safe;
+    }
+  });
+  if (snapshot.length+1 > sheet.getMaxRows()) sheet.insertRowsAfter(sheet.getMaxRows(),snapshot.length+1-sheet.getMaxRows());
+  if (snapshot.length) sheet.getRange(2,1,snapshot.length,width).setValues(snapshot);
 }

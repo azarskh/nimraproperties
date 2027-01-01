@@ -8,6 +8,11 @@ export function Engagement({ id, publicPage = false }: { id: string; publicPage?
     shares?: number;
     saved?: number;
     enquiries?: number;
+    signed_in_viewers?: number;
+    confirmed_visits?: number;
+    visited_stops?: number;
+    active_deals?: number;
+    successful_deals?: number;
   } | null>(null);
   useEffect(() => {
     let active = true;
@@ -42,6 +47,20 @@ export function Engagement({ id, publicPage = false }: { id: string; publicPage?
         <Eye className="size-4" />
         {counts.views} views
       </span>
+      {!publicPage && counts.signed_in_viewers != null && (
+        <span>{counts.signed_in_viewers} identified Seeker accounts</span>
+      )}
+      {!publicPage && counts.confirmed_visits != null && (
+        <span>
+          {counts.confirmed_visits} upcoming confirmed visits · {counts.visited_stops} completed
+          stops
+        </span>
+      )}
+      {!publicPage && counts.active_deals != null && (
+        <span>
+          {counts.active_deals} active deals · {counts.successful_deals} successful deals
+        </span>
+      )}
       {!publicPage && counts.saved != null && (
         <span>
           {counts.saved} saved · {counts.shares} shares · {counts.enquiries} enquiries

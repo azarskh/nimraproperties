@@ -111,6 +111,15 @@ export default {
       }
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
+      if (
+        /^\/(collection|request-status|listing-review|service-status|visit-feedback|property-intake)(\/|$)/.test(
+          pathname,
+        )
+      ) {
+        response.headers.set("Cache-Control", "private, no-store");
+        response.headers.set("Referrer-Policy", "no-referrer");
+        response.headers.set("X-Robots-Tag", "noindex, nofollow");
+      }
       if (visualPreview) response.headers.set("Content-Security-Policy", "connect-src 'self'");
       if (
         visualPreview ||

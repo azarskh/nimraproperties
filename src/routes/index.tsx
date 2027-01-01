@@ -153,6 +153,16 @@ function Index() {
           >
             <SearchBar hero />
           </div>
+          <p className="home-hero-enter home-hero-search mt-4 text-sm text-muted-foreground">
+            Tired of searching?{" "}
+            <Link
+              to="/property-help"
+              search={{ properties: "" }}
+              className="font-semibold text-primary underline underline-offset-4"
+            >
+              Find a property for me
+            </Link>
+          </p>
         </div>
       </section>
 

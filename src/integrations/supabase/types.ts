@@ -911,6 +911,166 @@ export type Database = {
         };
         Returns: string;
       };
+      submit_concierge_requirement: {
+        Args: { form: Json; request_key: string; access_secret: string };
+        Returns: Json;
+      };
+      concierge_requirement_status: {
+        Args: { requirement: string; access_secret?: string | null };
+        Returns: Json;
+      };
+      my_concierge_requirements: { Args: never; Returns: Json };
+      prepare_concierge_deal: {
+        Args: {
+          requirement: string;
+          property: string;
+          consideration_paise: number;
+          version: string;
+          terms: string;
+          rental_offer?: string;
+        };
+        Returns: string;
+      };
+      record_concierge_deal_agreement: {
+        Args: { deal: string; party: string; evidence: string; accepted_at: string };
+        Returns: undefined;
+      };
+      resolve_concierge_deal: {
+        Args: { deal: string; outcome: string; closed: string | null; notes: string };
+        Returns: string | null;
+      };
+      admin_concierge_deals: { Args: { requirement: string }; Returns: Json };
+      prepare_concierge_listing_review: {
+        Args: { property: string; verification: string };
+        Returns: Json;
+      };
+      admin_concierge_listing_status: { Args: { property: string }; Returns: Json };
+      open_concierge_listing_review: {
+        Args: { review: string; token?: string | null };
+        Returns: Json;
+      };
+      respond_concierge_listing_review: {
+        Args: { review: string; token: string | null; response: string; corrections?: string };
+        Returns: undefined;
+      };
+      submit_concierge_services: {
+        Args: { form: Json; request_key: string; access_secret: string };
+        Returns: Json;
+      };
+      open_concierge_service: { Args: { request: string; token?: string | null }; Returns: Json };
+      admin_concierge_service_queue: { Args: never; Returns: Json };
+      admin_service_share_link: { Args: { request: string }; Returns: string };
+      admin_offer_concierge_service: {
+        Args: { line: string; scope: string; fee_paise: number };
+        Returns: undefined;
+      };
+      respond_concierge_service: {
+        Args: { quote: string; token: string | null; response: string; notes?: string };
+        Returns: undefined;
+      };
+      concierge_appointment_view: {
+        Args: { appointment: string; token?: string | null; access_secret?: string | null };
+        Returns: Json;
+      };
+      respond_concierge_appointment: {
+        Args: {
+          appointment: string;
+          version: string;
+          operation: string;
+          token: string | null;
+          access_secret: string | null;
+          explanation: string | null;
+          keep_original: boolean | null;
+        };
+        Returns: undefined;
+      };
+      admin_link_concierge_contact: {
+        Args: { contact: string; account: string; verification: string };
+        Returns: undefined;
+      };
+      prepare_concierge_intake: { Args: { contact: string; channel: string }; Returns: Json };
+      revoke_concierge_intake: { Args: { link: string }; Returns: undefined };
+      concierge_intake_link_available: { Args: { link: string; token: string }; Returns: boolean };
+      submit_concierge_linked_intake: {
+        Args: {
+          link: string;
+          token: string;
+          criteria: Json;
+          request_key: string;
+          access_secret: string;
+          consent: boolean;
+        };
+        Returns: Json;
+      };
+      admin_concierge_detail: { Args: { requirement: string }; Returns: Json };
+      update_concierge_criteria: {
+        Args: { requirement: string; criteria: Json; access_secret?: string | null };
+        Returns: undefined;
+      };
+      admin_concierge_queue: { Args: never; Returns: Json };
+      admin_verify_concierge_contact: {
+        Args: { contact: string; checks: string };
+        Returns: undefined;
+      };
+      admin_concierge_matches: { Args: { requirement: string }; Returns: Json };
+      admin_publish_concierge_collection: {
+        Args: { requirement: string; properties: string[] };
+        Returns: Json;
+      };
+      admin_manage_concierge_collection: {
+        Args: { collection: string; operation: string };
+        Returns: undefined;
+      };
+      open_concierge_collection: {
+        Args: { collection: string; token?: string | null; access_secret?: string | null };
+        Returns: Json;
+      };
+      submit_concierge_visit: {
+        Args: {
+          requirement: string;
+          collection: string | null;
+          token: string | null;
+          access_secret: string | null;
+          itinerary: string[];
+          preferred_date: string;
+          preferred_time: string;
+          request_key: string;
+          contact_confirmed: boolean;
+        };
+        Returns: string;
+      };
+      add_concierge_stop: {
+        Args: {
+          appointment: string;
+          version: string;
+          property: string;
+          starts_at: string;
+          reason: string;
+          seeker_consent: string;
+          owner_confirmation: string;
+        };
+        Returns: undefined;
+      };
+      issue_concierge_feedback_link: { Args: { appointment: string }; Returns: string };
+      admin_record_concierge_stop: {
+        Args: { appointment: string; property: string; outcome: string; notes?: string };
+        Returns: undefined;
+      };
+      admin_concierge_visit: { Args: { appointment: string }; Returns: Json };
+      concierge_feedback_stops: {
+        Args: { appointment: string; token?: string | null; access_secret?: string | null };
+        Returns: Json;
+      };
+      save_concierge_feedback: {
+        Args: {
+          stop: string;
+          response: string;
+          comment: string;
+          token?: string | null;
+          access_secret?: string | null;
+        };
+        Returns: undefined;
+      };
       request_free_guided_visit: {
         Args: {
           itinerary: string[];

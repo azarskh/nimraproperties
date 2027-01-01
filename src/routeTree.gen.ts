@@ -13,6 +13,8 @@ import { Route as IndexRouteImport } from './routes/index'
 import { Route as AboutRouteImport } from './routes/about'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as ListPropertyRouteImport } from './routes/list-property'
+import { Route as PropertyHelpRouteImport } from './routes/property-help'
+import { Route as RequestServiceRouteImport } from './routes/request-service'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as ServicesRouteImport } from './routes/services'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
@@ -25,13 +27,18 @@ import { Route as AdminLoginRouteImport } from './routes/admin.login'
 import { Route as AdminNotificationsRouteImport } from './routes/admin.notifications'
 import { Route as AdminPhotoshootsRouteImport } from './routes/admin.photoshoots'
 import { Route as AdminPropertiesRouteImport } from './routes/admin.properties'
+import { Route as AdminRequirementsRouteImport } from './routes/admin.requirements'
 import { Route as AdminResetPasswordRouteImport } from './routes/admin.reset-password'
 import { Route as AdminSellersRouteImport } from './routes/admin.sellers'
 import { Route as AdminVisitsRouteImport } from './routes/admin.visits'
 import { Route as BuyerDashboardRouteImport } from './routes/buyer.dashboard'
 import { Route as BuyerLoginRouteImport } from './routes/buyer.login'
+import { Route as CollectionCollectionIdRouteImport } from './routes/collection.$collectionId'
+import { Route as ListingReviewReviewIdRouteImport } from './routes/listing-review.$reviewId'
 import { Route as PropertiesIndexRouteImport } from './routes/properties.index'
 import { Route as PropertiesSlugRouteImport } from './routes/properties.$slug'
+import { Route as PropertyIntakeLinkIdRouteImport } from './routes/property-intake.$linkId'
+import { Route as RequestStatusRequirementIdRouteImport } from './routes/request-status.$requirementId'
 import { Route as SellerAssistanceRouteImport } from './routes/seller.assistance'
 import { Route as SellerAvailabilityRouteImport } from './routes/seller.availability'
 import { Route as SellerChangePasswordRouteImport } from './routes/seller.change-password'
@@ -41,6 +48,8 @@ import { Route as SellerMyPropertiesRouteImport } from './routes/seller.my-prope
 import { Route as SellerPhotoshootsRouteImport } from './routes/seller.photoshoots'
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
 import { Route as SellerVisitsRouteImport } from './routes/seller.visits'
+import { Route as ServiceStatusRequestIdRouteImport } from './routes/service-status.$requestId'
+import { Route as VisitFeedbackVisitIdRouteImport } from './routes/visit-feedback.$visitId'
 import { Route as AdminApplicationsIndexRouteImport } from './routes/admin.applications.index'
 import { Route as AdminApplicationsApplicationIdRouteImport } from './routes/admin.applications.$applicationId'
 import { Route as AdminBuyersBuyerIdRouteImport } from './routes/admin.buyers.$buyerId'
@@ -49,8 +58,10 @@ import { Route as AdminPhotoshootsShootIdRouteImport } from './routes/admin.phot
 import { Route as AdminPropertiesIndexRouteImport } from './routes/admin.properties.index'
 import { Route as AdminPropertiesPropertyIdRouteImport } from './routes/admin.properties.$propertyId'
 import { Route as AdminPropertiesNewRouteImport } from './routes/admin.properties.new'
+import { Route as AdminRequirementsRequirementIdRouteImport } from './routes/admin.requirements.$requirementId'
 import { Route as AdminSellersIndexRouteImport } from './routes/admin.sellers.index'
 import { Route as AdminSellersSellerIdRouteImport } from './routes/admin.sellers.$sellerId'
+import { Route as AdminServiceRequestsRequestIdRouteImport } from './routes/admin.service-requests.$requestId'
 import { Route as AdminVisitsVisitIdRouteImport } from './routes/admin.visits.$visitId'
 import { Route as SellerPropertyPropertyIdRouteImport } from './routes/seller.property.$propertyId'
 import { Route as AdminApplicationsRevisionsPropertyIdRouteImport } from './routes/admin.applications.revisions.$propertyId'
@@ -73,6 +84,16 @@ const ContactRoute = ContactRouteImport.update({
 const ListPropertyRoute = ListPropertyRouteImport.update({
   id: '/list-property',
   path: '/list-property',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PropertyHelpRoute = PropertyHelpRouteImport.update({
+  id: '/property-help',
+  path: '/property-help',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestServiceRoute = RequestServiceRouteImport.update({
+  id: '/request-service',
+  path: '/request-service',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SavedRoute = SavedRouteImport.update({
@@ -135,6 +156,11 @@ const AdminPropertiesRoute = AdminPropertiesRouteImport.update({
   path: '/admin/properties',
   getParentRoute: () => rootRouteImport,
 } as any)
+const AdminRequirementsRoute = AdminRequirementsRouteImport.update({
+  id: '/admin/requirements',
+  path: '/admin/requirements',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminResetPasswordRoute = AdminResetPasswordRouteImport.update({
   id: '/admin/reset-password',
   path: '/admin/reset-password',
@@ -160,6 +186,16 @@ const BuyerLoginRoute = BuyerLoginRouteImport.update({
   path: '/buyer/login',
   getParentRoute: () => rootRouteImport,
 } as any)
+const CollectionCollectionIdRoute = CollectionCollectionIdRouteImport.update({
+  id: '/collection/$collectionId',
+  path: '/collection/$collectionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ListingReviewReviewIdRoute = ListingReviewReviewIdRouteImport.update({
+  id: '/listing-review/$reviewId',
+  path: '/listing-review/$reviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const PropertiesIndexRoute = PropertiesIndexRouteImport.update({
   id: '/properties/',
   path: '/properties/',
@@ -170,6 +206,17 @@ const PropertiesSlugRoute = PropertiesSlugRouteImport.update({
   path: '/properties/$slug',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PropertyIntakeLinkIdRoute = PropertyIntakeLinkIdRouteImport.update({
+  id: '/property-intake/$linkId',
+  path: '/property-intake/$linkId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const RequestStatusRequirementIdRoute =
+  RequestStatusRequirementIdRouteImport.update({
+    id: '/request-status/$requirementId',
+    path: '/request-status/$requirementId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SellerAssistanceRoute = SellerAssistanceRouteImport.update({
   id: '/seller/assistance',
   path: '/seller/assistance',
@@ -215,6 +262,16 @@ const SellerVisitsRoute = SellerVisitsRouteImport.update({
   path: '/seller/visits',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ServiceStatusRequestIdRoute = ServiceStatusRequestIdRouteImport.update({
+  id: '/service-status/$requestId',
+  path: '/service-status/$requestId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const VisitFeedbackVisitIdRoute = VisitFeedbackVisitIdRouteImport.update({
+  id: '/visit-feedback/$visitId',
+  path: '/visit-feedback/$visitId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const AdminApplicationsIndexRoute = AdminApplicationsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -257,6 +314,12 @@ const AdminPropertiesNewRoute = AdminPropertiesNewRouteImport.update({
   path: '/new',
   getParentRoute: () => AdminPropertiesRoute,
 } as any)
+const AdminRequirementsRequirementIdRoute =
+  AdminRequirementsRequirementIdRouteImport.update({
+    id: '/$requirementId',
+    path: '/$requirementId',
+    getParentRoute: () => AdminRequirementsRoute,
+  } as any)
 const AdminSellersIndexRoute = AdminSellersIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -267,6 +330,12 @@ const AdminSellersSellerIdRoute = AdminSellersSellerIdRouteImport.update({
   path: '/$sellerId',
   getParentRoute: () => AdminSellersRoute,
 } as any)
+const AdminServiceRequestsRequestIdRoute =
+  AdminServiceRequestsRequestIdRouteImport.update({
+    id: '/admin/service-requests/$requestId',
+    path: '/admin/service-requests/$requestId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const AdminVisitsVisitIdRoute = AdminVisitsVisitIdRouteImport.update({
   id: '/$visitId',
   path: '/$visitId',
@@ -290,6 +359,8 @@ export interface FileRoutesByFullPath {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/list-property': typeof ListPropertyRoute
+  '/property-help': typeof PropertyHelpRoute
+  '/request-service': typeof RequestServiceRoute
   '/saved': typeof SavedRoute
   '/services': typeof ServicesRoute
   '/admin/applications': typeof AdminApplicationsRouteWithChildren
@@ -302,12 +373,17 @@ export interface FileRoutesByFullPath {
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/photoshoots': typeof AdminPhotoshootsRouteWithChildren
   '/admin/properties': typeof AdminPropertiesRouteWithChildren
+  '/admin/requirements': typeof AdminRequirementsRouteWithChildren
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sellers': typeof AdminSellersRouteWithChildren
   '/admin/visits': typeof AdminVisitsRouteWithChildren
   '/buyer/dashboard': typeof BuyerDashboardRoute
   '/buyer/login': typeof BuyerLoginRoute
+  '/collection/$collectionId': typeof CollectionCollectionIdRoute
+  '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
+  '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
+  '/request-status/$requirementId': typeof RequestStatusRequirementIdRoute
   '/seller/assistance': typeof SellerAssistanceRoute
   '/seller/availability': typeof SellerAvailabilityRoute
   '/seller/change-password': typeof SellerChangePasswordRoute
@@ -317,6 +393,8 @@ export interface FileRoutesByFullPath {
   '/seller/photoshoots': typeof SellerPhotoshootsRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/visits': typeof SellerVisitsRoute
+  '/service-status/$requestId': typeof ServiceStatusRequestIdRoute
+  '/visit-feedback/$visitId': typeof VisitFeedbackVisitIdRoute
   '/properties/': typeof PropertiesIndexRoute
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
   '/admin/buyers/$buyerId': typeof AdminBuyersBuyerIdRoute
@@ -324,7 +402,9 @@ export interface FileRoutesByFullPath {
   '/admin/photoshoots/$shootId': typeof AdminPhotoshootsShootIdRoute
   '/admin/properties/$propertyId': typeof AdminPropertiesPropertyIdRoute
   '/admin/properties/new': typeof AdminPropertiesNewRoute
+  '/admin/requirements/$requirementId': typeof AdminRequirementsRequirementIdRoute
   '/admin/sellers/$sellerId': typeof AdminSellersSellerIdRoute
+  '/admin/service-requests/$requestId': typeof AdminServiceRequestsRequestIdRoute
   '/admin/visits/$visitId': typeof AdminVisitsVisitIdRoute
   '/seller/property/$propertyId': typeof SellerPropertyPropertyIdRoute
   '/admin/applications/': typeof AdminApplicationsIndexRoute
@@ -337,6 +417,8 @@ export interface FileRoutesByTo {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/list-property': typeof ListPropertyRoute
+  '/property-help': typeof PropertyHelpRoute
+  '/request-service': typeof RequestServiceRoute
   '/saved': typeof SavedRoute
   '/services': typeof ServicesRoute
   '/admin/availability': typeof AdminAvailabilityRoute
@@ -347,11 +429,16 @@ export interface FileRoutesByTo {
   '/admin/login': typeof AdminLoginRoute
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/photoshoots': typeof AdminPhotoshootsRouteWithChildren
+  '/admin/requirements': typeof AdminRequirementsRouteWithChildren
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/visits': typeof AdminVisitsRouteWithChildren
   '/buyer/dashboard': typeof BuyerDashboardRoute
   '/buyer/login': typeof BuyerLoginRoute
+  '/collection/$collectionId': typeof CollectionCollectionIdRoute
+  '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
+  '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
+  '/request-status/$requirementId': typeof RequestStatusRequirementIdRoute
   '/seller/assistance': typeof SellerAssistanceRoute
   '/seller/availability': typeof SellerAvailabilityRoute
   '/seller/change-password': typeof SellerChangePasswordRoute
@@ -361,6 +448,8 @@ export interface FileRoutesByTo {
   '/seller/photoshoots': typeof SellerPhotoshootsRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/visits': typeof SellerVisitsRoute
+  '/service-status/$requestId': typeof ServiceStatusRequestIdRoute
+  '/visit-feedback/$visitId': typeof VisitFeedbackVisitIdRoute
   '/properties': typeof PropertiesIndexRoute
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
   '/admin/buyers/$buyerId': typeof AdminBuyersBuyerIdRoute
@@ -368,7 +457,9 @@ export interface FileRoutesByTo {
   '/admin/photoshoots/$shootId': typeof AdminPhotoshootsShootIdRoute
   '/admin/properties/$propertyId': typeof AdminPropertiesPropertyIdRoute
   '/admin/properties/new': typeof AdminPropertiesNewRoute
+  '/admin/requirements/$requirementId': typeof AdminRequirementsRequirementIdRoute
   '/admin/sellers/$sellerId': typeof AdminSellersSellerIdRoute
+  '/admin/service-requests/$requestId': typeof AdminServiceRequestsRequestIdRoute
   '/admin/visits/$visitId': typeof AdminVisitsVisitIdRoute
   '/seller/property/$propertyId': typeof SellerPropertyPropertyIdRoute
   '/admin/applications': typeof AdminApplicationsIndexRoute
@@ -382,6 +473,8 @@ export interface FileRoutesById {
   '/about': typeof AboutRoute
   '/contact': typeof ContactRoute
   '/list-property': typeof ListPropertyRoute
+  '/property-help': typeof PropertyHelpRoute
+  '/request-service': typeof RequestServiceRoute
   '/saved': typeof SavedRoute
   '/services': typeof ServicesRoute
   '/admin/applications': typeof AdminApplicationsRouteWithChildren
@@ -394,12 +487,17 @@ export interface FileRoutesById {
   '/admin/notifications': typeof AdminNotificationsRoute
   '/admin/photoshoots': typeof AdminPhotoshootsRouteWithChildren
   '/admin/properties': typeof AdminPropertiesRouteWithChildren
+  '/admin/requirements': typeof AdminRequirementsRouteWithChildren
   '/admin/reset-password': typeof AdminResetPasswordRoute
   '/admin/sellers': typeof AdminSellersRouteWithChildren
   '/admin/visits': typeof AdminVisitsRouteWithChildren
   '/buyer/dashboard': typeof BuyerDashboardRoute
   '/buyer/login': typeof BuyerLoginRoute
+  '/collection/$collectionId': typeof CollectionCollectionIdRoute
+  '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
+  '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
+  '/request-status/$requirementId': typeof RequestStatusRequirementIdRoute
   '/seller/assistance': typeof SellerAssistanceRoute
   '/seller/availability': typeof SellerAvailabilityRoute
   '/seller/change-password': typeof SellerChangePasswordRoute
@@ -409,6 +507,8 @@ export interface FileRoutesById {
   '/seller/photoshoots': typeof SellerPhotoshootsRoute
   '/seller/profile': typeof SellerProfileRoute
   '/seller/visits': typeof SellerVisitsRoute
+  '/service-status/$requestId': typeof ServiceStatusRequestIdRoute
+  '/visit-feedback/$visitId': typeof VisitFeedbackVisitIdRoute
   '/properties/': typeof PropertiesIndexRoute
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
   '/admin/buyers/$buyerId': typeof AdminBuyersBuyerIdRoute
@@ -416,7 +516,9 @@ export interface FileRoutesById {
   '/admin/photoshoots/$shootId': typeof AdminPhotoshootsShootIdRoute
   '/admin/properties/$propertyId': typeof AdminPropertiesPropertyIdRoute
   '/admin/properties/new': typeof AdminPropertiesNewRoute
+  '/admin/requirements/$requirementId': typeof AdminRequirementsRequirementIdRoute
   '/admin/sellers/$sellerId': typeof AdminSellersSellerIdRoute
+  '/admin/service-requests/$requestId': typeof AdminServiceRequestsRequestIdRoute
   '/admin/visits/$visitId': typeof AdminVisitsVisitIdRoute
   '/seller/property/$propertyId': typeof SellerPropertyPropertyIdRoute
   '/admin/applications/': typeof AdminApplicationsIndexRoute
@@ -431,6 +533,8 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/list-property'
+    | '/property-help'
+    | '/request-service'
     | '/saved'
     | '/services'
     | '/admin/applications'
@@ -443,12 +547,17 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/photoshoots'
     | '/admin/properties'
+    | '/admin/requirements'
     | '/admin/reset-password'
     | '/admin/sellers'
     | '/admin/visits'
     | '/buyer/dashboard'
     | '/buyer/login'
+    | '/collection/$collectionId'
+    | '/listing-review/$reviewId'
     | '/properties/$slug'
+    | '/property-intake/$linkId'
+    | '/request-status/$requirementId'
     | '/seller/assistance'
     | '/seller/availability'
     | '/seller/change-password'
@@ -458,6 +567,8 @@ export interface FileRouteTypes {
     | '/seller/photoshoots'
     | '/seller/profile'
     | '/seller/visits'
+    | '/service-status/$requestId'
+    | '/visit-feedback/$visitId'
     | '/properties/'
     | '/admin/applications/$applicationId'
     | '/admin/buyers/$buyerId'
@@ -465,7 +576,9 @@ export interface FileRouteTypes {
     | '/admin/photoshoots/$shootId'
     | '/admin/properties/$propertyId'
     | '/admin/properties/new'
+    | '/admin/requirements/$requirementId'
     | '/admin/sellers/$sellerId'
+    | '/admin/service-requests/$requestId'
     | '/admin/visits/$visitId'
     | '/seller/property/$propertyId'
     | '/admin/applications/'
@@ -478,6 +591,8 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/list-property'
+    | '/property-help'
+    | '/request-service'
     | '/saved'
     | '/services'
     | '/admin/availability'
@@ -488,11 +603,16 @@ export interface FileRouteTypes {
     | '/admin/login'
     | '/admin/notifications'
     | '/admin/photoshoots'
+    | '/admin/requirements'
     | '/admin/reset-password'
     | '/admin/visits'
     | '/buyer/dashboard'
     | '/buyer/login'
+    | '/collection/$collectionId'
+    | '/listing-review/$reviewId'
     | '/properties/$slug'
+    | '/property-intake/$linkId'
+    | '/request-status/$requirementId'
     | '/seller/assistance'
     | '/seller/availability'
     | '/seller/change-password'
@@ -502,6 +622,8 @@ export interface FileRouteTypes {
     | '/seller/photoshoots'
     | '/seller/profile'
     | '/seller/visits'
+    | '/service-status/$requestId'
+    | '/visit-feedback/$visitId'
     | '/properties'
     | '/admin/applications/$applicationId'
     | '/admin/buyers/$buyerId'
@@ -509,7 +631,9 @@ export interface FileRouteTypes {
     | '/admin/photoshoots/$shootId'
     | '/admin/properties/$propertyId'
     | '/admin/properties/new'
+    | '/admin/requirements/$requirementId'
     | '/admin/sellers/$sellerId'
+    | '/admin/service-requests/$requestId'
     | '/admin/visits/$visitId'
     | '/seller/property/$propertyId'
     | '/admin/applications'
@@ -522,6 +646,8 @@ export interface FileRouteTypes {
     | '/about'
     | '/contact'
     | '/list-property'
+    | '/property-help'
+    | '/request-service'
     | '/saved'
     | '/services'
     | '/admin/applications'
@@ -534,12 +660,17 @@ export interface FileRouteTypes {
     | '/admin/notifications'
     | '/admin/photoshoots'
     | '/admin/properties'
+    | '/admin/requirements'
     | '/admin/reset-password'
     | '/admin/sellers'
     | '/admin/visits'
     | '/buyer/dashboard'
     | '/buyer/login'
+    | '/collection/$collectionId'
+    | '/listing-review/$reviewId'
     | '/properties/$slug'
+    | '/property-intake/$linkId'
+    | '/request-status/$requirementId'
     | '/seller/assistance'
     | '/seller/availability'
     | '/seller/change-password'
@@ -549,6 +680,8 @@ export interface FileRouteTypes {
     | '/seller/photoshoots'
     | '/seller/profile'
     | '/seller/visits'
+    | '/service-status/$requestId'
+    | '/visit-feedback/$visitId'
     | '/properties/'
     | '/admin/applications/$applicationId'
     | '/admin/buyers/$buyerId'
@@ -556,7 +689,9 @@ export interface FileRouteTypes {
     | '/admin/photoshoots/$shootId'
     | '/admin/properties/$propertyId'
     | '/admin/properties/new'
+    | '/admin/requirements/$requirementId'
     | '/admin/sellers/$sellerId'
+    | '/admin/service-requests/$requestId'
     | '/admin/visits/$visitId'
     | '/seller/property/$propertyId'
     | '/admin/applications/'
@@ -570,6 +705,8 @@ export interface RootRouteChildren {
   AboutRoute: typeof AboutRoute
   ContactRoute: typeof ContactRoute
   ListPropertyRoute: typeof ListPropertyRoute
+  PropertyHelpRoute: typeof PropertyHelpRoute
+  RequestServiceRoute: typeof RequestServiceRoute
   SavedRoute: typeof SavedRoute
   ServicesRoute: typeof ServicesRoute
   AdminApplicationsRoute: typeof AdminApplicationsRouteWithChildren
@@ -582,12 +719,17 @@ export interface RootRouteChildren {
   AdminNotificationsRoute: typeof AdminNotificationsRoute
   AdminPhotoshootsRoute: typeof AdminPhotoshootsRouteWithChildren
   AdminPropertiesRoute: typeof AdminPropertiesRouteWithChildren
+  AdminRequirementsRoute: typeof AdminRequirementsRouteWithChildren
   AdminResetPasswordRoute: typeof AdminResetPasswordRoute
   AdminSellersRoute: typeof AdminSellersRouteWithChildren
   AdminVisitsRoute: typeof AdminVisitsRouteWithChildren
   BuyerDashboardRoute: typeof BuyerDashboardRoute
   BuyerLoginRoute: typeof BuyerLoginRoute
+  CollectionCollectionIdRoute: typeof CollectionCollectionIdRoute
+  ListingReviewReviewIdRoute: typeof ListingReviewReviewIdRoute
   PropertiesSlugRoute: typeof PropertiesSlugRoute
+  PropertyIntakeLinkIdRoute: typeof PropertyIntakeLinkIdRoute
+  RequestStatusRequirementIdRoute: typeof RequestStatusRequirementIdRoute
   SellerAssistanceRoute: typeof SellerAssistanceRoute
   SellerAvailabilityRoute: typeof SellerAvailabilityRoute
   SellerChangePasswordRoute: typeof SellerChangePasswordRoute
@@ -597,7 +739,10 @@ export interface RootRouteChildren {
   SellerPhotoshootsRoute: typeof SellerPhotoshootsRoute
   SellerProfileRoute: typeof SellerProfileRoute
   SellerVisitsRoute: typeof SellerVisitsRoute
+  ServiceStatusRequestIdRoute: typeof ServiceStatusRequestIdRoute
+  VisitFeedbackVisitIdRoute: typeof VisitFeedbackVisitIdRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
+  AdminServiceRequestsRequestIdRoute: typeof AdminServiceRequestsRequestIdRoute
   SellerPropertyPropertyIdRoute: typeof SellerPropertyPropertyIdRoute
 }
 
@@ -629,6 +774,20 @@ declare module '@tanstack/react-router' {
       path: '/list-property'
       fullPath: '/list-property'
       preLoaderRoute: typeof ListPropertyRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/property-help': {
+      id: '/property-help'
+      path: '/property-help'
+      fullPath: '/property-help'
+      preLoaderRoute: typeof PropertyHelpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request-service': {
+      id: '/request-service'
+      path: '/request-service'
+      fullPath: '/request-service'
+      preLoaderRoute: typeof RequestServiceRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/saved': {
@@ -715,6 +874,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPropertiesRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/admin/requirements': {
+      id: '/admin/requirements'
+      path: '/admin/requirements'
+      fullPath: '/admin/requirements'
+      preLoaderRoute: typeof AdminRequirementsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/reset-password': {
       id: '/admin/reset-password'
       path: '/admin/reset-password'
@@ -750,6 +916,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof BuyerLoginRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/collection/$collectionId': {
+      id: '/collection/$collectionId'
+      path: '/collection/$collectionId'
+      fullPath: '/collection/$collectionId'
+      preLoaderRoute: typeof CollectionCollectionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/listing-review/$reviewId': {
+      id: '/listing-review/$reviewId'
+      path: '/listing-review/$reviewId'
+      fullPath: '/listing-review/$reviewId'
+      preLoaderRoute: typeof ListingReviewReviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/properties/': {
       id: '/properties/'
       path: '/properties'
@@ -762,6 +942,20 @@ declare module '@tanstack/react-router' {
       path: '/properties/$slug'
       fullPath: '/properties/$slug'
       preLoaderRoute: typeof PropertiesSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/property-intake/$linkId': {
+      id: '/property-intake/$linkId'
+      path: '/property-intake/$linkId'
+      fullPath: '/property-intake/$linkId'
+      preLoaderRoute: typeof PropertyIntakeLinkIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/request-status/$requirementId': {
+      id: '/request-status/$requirementId'
+      path: '/request-status/$requirementId'
+      fullPath: '/request-status/$requirementId'
+      preLoaderRoute: typeof RequestStatusRequirementIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/seller/assistance': {
@@ -827,6 +1021,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SellerVisitsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/service-status/$requestId': {
+      id: '/service-status/$requestId'
+      path: '/service-status/$requestId'
+      fullPath: '/service-status/$requestId'
+      preLoaderRoute: typeof ServiceStatusRequestIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/visit-feedback/$visitId': {
+      id: '/visit-feedback/$visitId'
+      path: '/visit-feedback/$visitId'
+      fullPath: '/visit-feedback/$visitId'
+      preLoaderRoute: typeof VisitFeedbackVisitIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/admin/applications/': {
       id: '/admin/applications/'
       path: '/'
@@ -883,6 +1091,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AdminPropertiesNewRouteImport
       parentRoute: typeof AdminPropertiesRoute
     }
+    '/admin/requirements/$requirementId': {
+      id: '/admin/requirements/$requirementId'
+      path: '/$requirementId'
+      fullPath: '/admin/requirements/$requirementId'
+      preLoaderRoute: typeof AdminRequirementsRequirementIdRouteImport
+      parentRoute: typeof AdminRequirementsRoute
+    }
     '/admin/sellers/': {
       id: '/admin/sellers/'
       path: '/'
@@ -896,6 +1111,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/admin/sellers/$sellerId'
       preLoaderRoute: typeof AdminSellersSellerIdRouteImport
       parentRoute: typeof AdminSellersRoute
+    }
+    '/admin/service-requests/$requestId': {
+      id: '/admin/service-requests/$requestId'
+      path: '/admin/service-requests/$requestId'
+      fullPath: '/admin/service-requests/$requestId'
+      preLoaderRoute: typeof AdminServiceRequestsRequestIdRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/admin/visits/$visitId': {
       id: '/admin/visits/$visitId'
@@ -988,6 +1210,17 @@ const AdminPropertiesRouteWithChildren = AdminPropertiesRoute._addFileChildren(
   AdminPropertiesRouteChildren,
 )
 
+interface AdminRequirementsRouteChildren {
+  AdminRequirementsRequirementIdRoute: typeof AdminRequirementsRequirementIdRoute
+}
+
+const AdminRequirementsRouteChildren: AdminRequirementsRouteChildren = {
+  AdminRequirementsRequirementIdRoute: AdminRequirementsRequirementIdRoute,
+}
+
+const AdminRequirementsRouteWithChildren =
+  AdminRequirementsRoute._addFileChildren(AdminRequirementsRouteChildren)
+
 interface AdminSellersRouteChildren {
   AdminSellersSellerIdRoute: typeof AdminSellersSellerIdRoute
   AdminSellersIndexRoute: typeof AdminSellersIndexRoute
@@ -1019,6 +1252,8 @@ const rootRouteChildren: RootRouteChildren = {
   AboutRoute: AboutRoute,
   ContactRoute: ContactRoute,
   ListPropertyRoute: ListPropertyRoute,
+  PropertyHelpRoute: PropertyHelpRoute,
+  RequestServiceRoute: RequestServiceRoute,
   SavedRoute: SavedRoute,
   ServicesRoute: ServicesRoute,
   AdminApplicationsRoute: AdminApplicationsRouteWithChildren,
@@ -1031,12 +1266,17 @@ const rootRouteChildren: RootRouteChildren = {
   AdminNotificationsRoute: AdminNotificationsRoute,
   AdminPhotoshootsRoute: AdminPhotoshootsRouteWithChildren,
   AdminPropertiesRoute: AdminPropertiesRouteWithChildren,
+  AdminRequirementsRoute: AdminRequirementsRouteWithChildren,
   AdminResetPasswordRoute: AdminResetPasswordRoute,
   AdminSellersRoute: AdminSellersRouteWithChildren,
   AdminVisitsRoute: AdminVisitsRouteWithChildren,
   BuyerDashboardRoute: BuyerDashboardRoute,
   BuyerLoginRoute: BuyerLoginRoute,
+  CollectionCollectionIdRoute: CollectionCollectionIdRoute,
+  ListingReviewReviewIdRoute: ListingReviewReviewIdRoute,
   PropertiesSlugRoute: PropertiesSlugRoute,
+  PropertyIntakeLinkIdRoute: PropertyIntakeLinkIdRoute,
+  RequestStatusRequirementIdRoute: RequestStatusRequirementIdRoute,
   SellerAssistanceRoute: SellerAssistanceRoute,
   SellerAvailabilityRoute: SellerAvailabilityRoute,
   SellerChangePasswordRoute: SellerChangePasswordRoute,
@@ -1046,7 +1286,10 @@ const rootRouteChildren: RootRouteChildren = {
   SellerPhotoshootsRoute: SellerPhotoshootsRoute,
   SellerProfileRoute: SellerProfileRoute,
   SellerVisitsRoute: SellerVisitsRoute,
+  ServiceStatusRequestIdRoute: ServiceStatusRequestIdRoute,
+  VisitFeedbackVisitIdRoute: VisitFeedbackVisitIdRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
+  AdminServiceRequestsRequestIdRoute: AdminServiceRequestsRequestIdRoute,
   SellerPropertyPropertyIdRoute: SellerPropertyPropertyIdRoute,
 }
 export const routeTree = rootRouteImport

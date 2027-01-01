@@ -36,7 +36,7 @@ const answers = [
     topic: "Brokerage",
     question: "How is brokerage calculated at closing?",
     answer:
-      "For rentals, Owners pay no brokerage and Seekers pay one month’s agreed base rent less 10%. At ₹15,000 monthly base rent, brokerage is ₹13,500. For resale, the Owner and Seeker each pay 1% of the final purchase value on a successful transaction.",
+      "For a successful rental, the Seeker pays one month’s agreed base rent and the Owner pays no brokerage. For a successful resale, the Owner and Seeker each pay 1% of the final purchase value. Nothing is due for requesting or attending a visit.",
   },
   {
     topic: "Brokerage",

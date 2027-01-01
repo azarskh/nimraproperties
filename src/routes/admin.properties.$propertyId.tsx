@@ -1,3 +1,4 @@
+import { ConciergeListingReview } from "@/components/admin/ConciergeListingReview";
 import { Engagement } from "@/components/property/Engagement";
 import { VisitDistanceVerifier } from "@/components/admin/VisitDistanceVerifier";
 import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
@@ -90,7 +91,12 @@ function PropertyDetail() {
       .eq("updated_at", property.updated_at)
       .select("id")
       .single();
-    if (error) toast.error("Status change failed. Refresh and try again.");
+    if (error)
+      toast.error(
+        error.message.startsWith("Obtain approval")
+          ? error.message
+          : "Status change failed. Refresh and try again.",
+      );
     else {
       toast.success("Listing status updated.");
       await load();
@@ -342,6 +348,9 @@ function PropertyDetail() {
           </div>
         </aside>
       </div>
+      {property.status === "draft" && (
+        <ConciergeListingReview property={property.id} phone={property.owner_phone} />
+      )}
     </AdminShell>
   );
 }

@@ -1,0 +1,573 @@
+import { createFileRoute, Link } from "@tanstack/react-router";
+import { useEffect, useState } from "react";
+import { z } from "zod";
+import { productionOrigin } from "@/lib/production-url";
+import { ConciergeDealWorkspace } from "@/components/admin/ConciergeDealWorkspace";
+import { RequirementForm, type Criteria } from "@/components/concierge/RequirementForm";
+import { AdminShell } from "@/components/admin/AdminShell";
+import { Button } from "@/components/ui/button";
+import { Textarea } from "@/components/ui/textarea";
+import { StatusBadge } from "@/components/ui/status-badge";
+import { supabase } from "@/integrations/supabase/client";
+import {
+  collectionReceipt,
+  conciergeStatuses,
+  conciergeVisit,
+  privateCollectionUrl,
+  requirementSummary,
+  whatsappDraft,
+} from "@/lib/concierge";
+import { ConciergeVisitForm } from "@/components/concierge/ConciergeVisitForm";
+
+const collectionSchema = z.object({
+  id: z.string(),
+  version: z.number(),
+  opened_at: z.string().nullable(),
+  manually_shared_at: z.string().nullable(),
+  expires_at: z.string(),
+  revoked_at: z.string().nullable(),
+});
+const requirementSchema = requirementSummary.extend({
+  collection: collectionSchema.nullable(),
+  visits: conciergeVisit.array(),
+});
+const matchSchema = z.object({
+  id: z.string(),
+  title: z.string(),
+  locality: z.string(),
+  price: z.number(),
+  property_type: z.string(),
+  reasons: z.string().array(),
+});
+
+export const Route = createFileRoute("/admin/requirements/$requirementId")({
+  component: RequirementDetail,
+});
+
+function RequirementDetail() {
+  const { requirementId } = Route.useParams();
+  return (
+    <AdminShell>
+      <RequirementRecord requirement={requirementId} />
+    </AdminShell>
+  );
+}
+
+function RequirementRecord({ requirement }: { requirement: string }) {
+  const navigate = Route.useNavigate();
+  const [record, setRecord] = useState<z.infer<typeof requirementSchema> | null>();
+  const [matches, setMatches] = useState<z.infer<typeof matchSchema>[]>([]);
+  const [selected, select] = useState<string[]>([]);
+  const [intake, setIntake] = useState<{ id: string; url: string }>();
+  const [prepared, setPrepared] = useState<z.infer<typeof collectionReceipt>>();
+  const [version, reload] = useState(0);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState<{ ok: boolean; text: string }>();
+  useEffect(() => {
+    let active = true;
+    void Promise.all([
+      supabase.rpc("admin_concierge_detail", { requirement }),
+      supabase.rpc("admin_concierge_matches", { requirement }),
+    ]).then(
+      ([detail, match]) => {
+        if (!active) return;
+        const parsed = requirementSchema.safeParse(detail.data);
+        const suggestions = matchSchema.array().safeParse(match.data);
+        setRecord(parsed.success ? parsed.data : null);
+        setMatches(suggestions.success ? suggestions.data : []);
+        if (match.error)
+          setMessage({ ok: false, text: "The match list could not load. Refresh to try again." });
+      },
+      () => {
+        if (active) setRecord(null);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [requirement, version]);
+
+  async function mutate(action: () => PromiseLike<{ error: unknown }>, success: string) {
+    if (saving) return;
+    setSaving(true);
+    setMessage(undefined);
+    try {
+      const result = await action();
+      if (result.error)
+        setMessage({ ok: false, text: "Could not save. Check the current record and try again." });
+      else {
+        setMessage({ ok: true, text: success });
+        reload((current) => current + 1);
+      }
+    } catch {
+      setMessage({
+        ok: false,
+        text: "The connection was interrupted. Refresh to check the result.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  if (!record)
+    return (
+      <p role={record === null ? "alert" : "status"}>
+        {record === null ? "This requirement could not be loaded." : "Loading requirement…"}
+      </p>
+    );
+  const activeCollection =
+    record.collection &&
+    !record.collection.revoked_at &&
+    Date.parse(record.collection.expires_at) > Date.now()
+      ? record.collection
+      : null;
+  const share =
+    prepared && prepared.id === activeCollection?.id
+      ? privateCollectionUrl(prepared.id, prepared.token)
+      : null;
+  const whatsApp =
+    share && record.verified_at && record.contact_via === "whatsapp"
+      ? whatsappDraft(
+          record.phone,
+          `Nimra has prepared a collection for request ${record.reference}. Review the properties and request a free guided visit here: ${share}`,
+        )
+      : null;
+  const canCurate = ["matching", "awaiting_selection", "follow_up"].includes(record.status);
+  const criteria = record.criteria;
+  return (
+    <div className="space-y-5">
+      <Link to="/admin/requirements" className="text-primary underline">
+        All requirements
+      </Link>
+      <header>
+        <h1 className="text-3xl font-semibold text-primary">
+          {record.reference} · {record.full_name}
+        </h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          {conciergeStatuses[record.status]} · <span className="capitalize">{record.source}</span> ·{" "}
+          {new Date(record.created_at).toLocaleDateString("en-IN", { timeZone: "Asia/Kolkata" })}
+        </p>
+      </header>
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="space-y-2 rounded-lg border bg-card p-4">
+          <h2 className="font-semibold text-primary">Contact</h2>
+          <p>
+            <a href={`tel:${record.phone}`} className="underline">
+              {record.phone}
+            </a>
+            {record.email && <span className="ml-3 break-all">{record.email}</span>}
+          </p>
+          <p className="text-sm">
+            {record.verified_at ? "Contact verified" : "Verification pending"}
+          </p>
+          {!record.verified_at && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-primary">
+                Record contact verification
+              </summary>
+              <form
+                className="mt-2 space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const checks = String(new FormData(event.currentTarget).get("checks"));
+                  void mutate(
+                    () =>
+                      supabase.rpc("admin_verify_concierge_contact", {
+                        contact: record.contact_id,
+                        checks,
+                      }),
+                    "Contact verification recorded.",
+                  );
+                }}
+              >
+                <label className="block space-y-1 text-sm">
+                  <span>How did you verify this contact?</span>
+                  <Textarea name="checks" minLength={10} maxLength={500} required />
+                </label>
+                <Button disabled={saving}>Record verification</Button>
+              </form>
+            </details>
+          )}
+          {record.verified_at && (
+            <details>
+              <summary className="cursor-pointer text-sm font-medium text-primary">
+                Link an existing verified account
+              </summary>
+              <form
+                className="mt-2 space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  const values = new FormData(event.currentTarget);
+                  void mutate(
+                    () =>
+                      supabase.rpc("admin_link_concierge_contact", {
+                        contact: record.contact_id,
+                        account: String(values.get("account")),
+                        verification: String(values.get("verification")),
+                      }),
+                    "Account linked. Existing roles were kept.",
+                  );
+                }}
+              >
+                <label className="block space-y-1 text-sm">
+                  <span>Existing Seeker or Owner account ID</span>
+                  <input
+                    className="min-h-10 w-full rounded-md border px-3"
+                    name="account"
+                    pattern="[0-9a-fA-F-]{36}"
+                    required
+                  />
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span>How did you verify the account belongs to this contact?</span>
+                  <Textarea name="verification" minLength={10} maxLength={500} required />
+                </label>
+                <Button disabled={saving}>Link account</Button>
+              </form>
+            </details>
+          )}
+        </section>
+        <section className="space-y-2 rounded-lg border bg-card p-4">
+          <h2 className="font-semibold text-primary">Property preferences</h2>
+          <p>
+            {criteria["purpose"] === "sell"
+              ? "Buy"
+              : criteria["purpose"] === "lease"
+                ? "Lease"
+                : "Rent"}
+          </p>
+          {(
+            [
+              ["localities", "Preferred localities"],
+              ["flexible_localities", "Flexible localities"],
+              ["types", "Property types"],
+              ["bhk", "Home configuration"],
+              ["min_price", "Minimum budget (₹)"],
+              ["max_price", "Maximum budget (₹)"],
+              ["min_area", "Minimum area (sq. ft.)"],
+              ["available_by", "Available by"],
+              ["notes", "Must-haves"],
+            ] as const
+          ).map(([key, label]) => {
+            const value = criteria[key];
+            return (Array.isArray(value) ? value.length > 0 : value != null && value !== "") ? (
+              <p className="text-sm" key={key}>
+                <strong>{label}</strong> {Array.isArray(value) ? value.join(", ") : String(value)}
+              </p>
+            ) : null;
+          })}
+        </section>
+      </div>
+      {message && (
+        <p
+          role={message.ok ? "status" : "alert"}
+          className={message.ok ? "text-sm text-primary" : "text-sm text-destructive"}
+        >
+          {message.text}
+        </p>
+      )}
+      {activeCollection && (
+        <section className="space-y-3 rounded-lg border bg-card p-4">
+          <h2 className="font-semibold text-primary">Collection {activeCollection.version}</h2>
+          <p className="text-sm">
+            {activeCollection.manually_shared_at ? "Staff marked it shared" : "Prepared"} ·{" "}
+            {activeCollection.opened_at ? "Opened on the website" : "Awaiting first open"}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            <Button asChild variant="outline">
+              <Link
+                to="/collection/$collectionId"
+                params={{ collectionId: activeCollection.id }}
+                search={{}}
+              >
+                Review collection
+              </Link>
+            </Button>
+            {share && (
+              <Button
+                variant="outline"
+                onClick={() =>
+                  void navigator.clipboard.writeText(share).then(
+                    () => setMessage({ ok: true, text: "Private link copied." }),
+                    () =>
+                      setMessage({
+                        ok: false,
+                        text: "Could not copy the link. Use the link shown below.",
+                      }),
+                  )
+                }
+              >
+                Copy link
+              </Button>
+            )}
+            {whatsApp && (
+              <Button asChild>
+                <a href={whatsApp} target="_blank" rel="noreferrer">
+                  Open WhatsApp draft
+                </a>
+              </Button>
+            )}
+            <Button
+              variant="outline"
+              disabled={saving || !!activeCollection.manually_shared_at}
+              onClick={() =>
+                void mutate(
+                  () =>
+                    supabase.rpc("admin_manage_concierge_collection", {
+                      collection: activeCollection.id,
+                      operation: "record_shared",
+                    }),
+                  "Manual sharing recorded.",
+                )
+              }
+            >
+              Mark manually shared
+            </Button>
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={() =>
+                void mutate(
+                  () =>
+                    supabase.rpc("admin_manage_concierge_collection", {
+                      collection: activeCollection.id,
+                      operation: "revoke",
+                    }),
+                  "Private link revoked.",
+                )
+              }
+            >
+              Revoke link
+            </Button>
+          </div>
+          {share && <p className="break-all select-all text-xs text-muted-foreground">{share}</p>}
+          {!share && (
+            <p className="text-sm text-muted-foreground">
+              Prepare a new version if you need to replace a private link.
+            </p>
+          )}
+        </section>
+      )}
+      {canCurate && (
+        <details className="rounded-lg border bg-card p-4">
+          <summary className="cursor-pointer font-medium text-primary">
+            Edit property preferences
+          </summary>
+          <div className="mt-3">
+            <RequirementForm
+              key={record.updated_at}
+              staff
+              edit={{
+                id: requirement,
+                initial: {
+                  ...criteria,
+                  categories: criteria["categories"] ?? [],
+                  types: criteria["types"] ?? [],
+                  bhk: criteria["bhk"] ?? [],
+                  localities: criteria["localities"] ?? [],
+                  flexible_localities: criteria["flexible_localities"] ?? [],
+                } as Criteria,
+                onSaved: () => {
+                  select([]);
+                  setPrepared(undefined);
+                  reload((current) => current + 1);
+                },
+              }}
+            />
+          </div>
+        </details>
+      )}
+      {canCurate && (
+        <section className="space-y-3">
+          <h2 className="font-semibold text-primary">Available property matches</h2>
+          {matches.length === 0 ? (
+            <p>
+              No currently available properties match the requested transaction type. Keep this
+              request open for follow-up.
+            </p>
+          ) : (
+            <ul className="divide-y rounded-lg border bg-card">
+              {matches.map((item) => {
+                const checked = selected.includes(item.id);
+                return (
+                  <li key={item.id}>
+                    <label className="flex min-h-12 items-start gap-3 p-3">
+                      <input
+                        className="mt-1"
+                        type="checkbox"
+                        checked={checked}
+                        disabled={!checked && selected.length >= 12}
+                        onChange={(event) =>
+                          select((ids) =>
+                            event.target.checked
+                              ? [...ids, item.id]
+                              : ids.filter((id) => id !== item.id),
+                          )
+                        }
+                      />
+                      <span>
+                        <strong>{item.title}</strong>
+                        <span className="block text-sm text-muted-foreground">
+                          {item.locality} · {item.property_type}
+                          {item.price > 0 ? " · ₹" + item.price.toLocaleString("en-IN") : ""}
+                        </span>
+                        <span className="block text-sm">
+                          {item.reasons.length
+                            ? item.reasons.join(" · ")
+                            : "Matches the selected criteria"}
+                        </span>
+                      </span>
+                    </label>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+          <Button
+            disabled={saving || !selected.length}
+            onClick={() =>
+              void mutate(async () => {
+                const result = await supabase.rpc("admin_publish_concierge_collection", {
+                  requirement,
+                  properties: selected,
+                });
+                const parsed = collectionReceipt.safeParse(result.data);
+                if (parsed.success) setPrepared(parsed.data);
+                return { error: result.error ?? (!parsed.success ? "Invalid collection" : null) };
+              }, "Private collection prepared.")
+            }
+          >
+            Prepare collection ({selected.length})
+          </Button>
+          {selected.length > 0 && selected.length <= 3 && (
+            <details>
+              <summary className="cursor-pointer text-primary underline">
+                Record the Seeker’s visit request from a call
+              </summary>
+              <div className="mt-2">
+                <ConciergeVisitForm
+                  requirement={requirement}
+                  ids={selected}
+                  onSaved={() => reload((current) => current + 1)}
+                />
+              </div>
+            </details>
+          )}
+        </section>
+      )}
+      {record.verified_at && ["phone", "whatsapp"].includes(record.contact_via) && (
+        <section className="space-y-2 rounded-lg border bg-card p-4">
+          <h2 className="font-semibold text-primary">Private intake invitation</h2>
+          <Button
+            variant="outline"
+            disabled={saving}
+            onClick={() =>
+              void mutate(async () => {
+                const { data, error } = await supabase.rpc("prepare_concierge_intake", {
+                  contact: record.contact_id,
+                  channel: record.contact_via,
+                });
+                const parsed = z
+                  .object({ id: z.string().uuid(), token: z.string() })
+                  .safeParse(data);
+                if (parsed.success)
+                  setIntake({
+                    id: parsed.data.id,
+                    url: `${productionOrigin}/property-intake/${parsed.data.id}#${parsed.data.token}`,
+                  });
+                return { error: error ?? (parsed.success ? null : "No invitation") };
+              }, "Invitation prepared.")
+            }
+          >
+            Prepare intake invitation
+          </Button>
+          {intake && (
+            <>
+              <p className="break-all select-all text-xs">{intake.url}</p>
+              {record.contact_via === "whatsapp" && (
+                <Button asChild variant="outline">
+                  <a
+                    href={
+                      whatsappDraft(
+                        record.phone,
+                        `Use this Nimra link to send your property preferences: ${intake.url}`,
+                      ) ?? undefined
+                    }
+                    target="_blank"
+                    rel="noreferrer"
+                  >
+                    Open WhatsApp draft
+                  </a>
+                </Button>
+              )}
+              <Button
+                disabled={saving}
+                variant="outline"
+                onClick={() =>
+                  void mutate(async () => {
+                    const result = await supabase.rpc("revoke_concierge_intake", {
+                      link: intake.id,
+                    });
+                    if (!result.error) setIntake(undefined);
+                    return result;
+                  }, "Invitation revoked.")
+                }
+              >
+                Revoke invitation
+              </Button>
+            </>
+          )}
+        </section>
+      )}
+      {record.verified_at && (
+        <details className="rounded-lg border bg-card p-4">
+          <summary className="cursor-pointer font-medium text-primary">
+            Add another requirement for this contact
+          </summary>
+          <div className="mt-3">
+            <RequirementForm
+              staff
+              knownContact={{
+                id: record.contact_id,
+                full_name: record.full_name,
+                phone: record.phone,
+                email: record.email,
+              }}
+              onSubmitted={({ id }) => {
+                setPrepared(undefined);
+                select([]);
+                void navigate({
+                  to: "/admin/requirements/$requirementId",
+                  params: { requirementId: id },
+                });
+              }}
+            />
+          </div>
+        </details>
+      )}
+      <ConciergeDealWorkspace
+        requirement={requirement}
+        properties={matches}
+        closed={record.status === "closed"}
+        onChange={() => reload((current) => current + 1)}
+      />
+      {record.visits.length > 0 && (
+        <section className="space-y-2">
+          <h2 className="font-semibold text-primary">Guided visits</h2>
+          {record.visits.map((visit) => (
+            <div key={visit.id} className="flex items-center gap-3">
+              <Link
+                to="/admin/visits/$visitId"
+                params={{ visitId: visit.id }}
+                className="underline"
+              >
+                {visit.reference}
+              </Link>
+              <StatusBadge status={visit.status} />
+            </div>
+          ))}
+        </section>
+      )}
+    </div>
+  );
+}

@@ -55,7 +55,10 @@ function Services() {
                   {fee == null ? "Request a quote" : rupees.format(fee / 100)}
                 </p>
                 <Button asChild variant="outline">
-                  <Link to="/seller/login" search={{ service: code }}>
+                  <Link
+                    to={code === "promotion" ? "/seller/login" : "/request-service"}
+                    search={{ service: code }}
+                  >
                     {fee == null ? "Request quote" : "Request service"}
                     <span className="sr-only">: {title}</span>
                   </Link>
