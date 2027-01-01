@@ -172,7 +172,11 @@ function NewProperty() {
       if (!property) throw new Error("Property was saved, but its record could not be opened.");
       createdContactId = null;
       toast.success("Property saved as a draft.");
-      await navigate({ to: "/admin/properties/$propertyId", params: { propertyId: property.id } });
+      await navigate({
+        to: "/admin/properties/$propertyId",
+        params: { propertyId: property.id },
+        hash: "owner-review",
+      });
     } catch (e) {
       if (photos.length) await supabase.storage.from("property-photos").remove(photos);
       if (createdContactId)
@@ -356,7 +360,7 @@ function NewProperty() {
             }
             path="/list-property"
             showNumber={false}
-            copy
+            message="Hello from Nimra Properties. We are preparing your property listing and will send your private draft for review."
           />
         </div>
         <details className="col-span-full rounded-lg border p-4">
@@ -479,6 +483,10 @@ function NewProperty() {
             {error}
           </p>
         )}
+        <p className="text-sm text-muted-foreground md:col-span-2">
+          Save this draft first. On the saved property, prepare a private Owner review link to share
+          these details, not a new blank form.
+        </p>
         <Button type="submit" disabled={busy} className="md:col-span-2">
           {busy ? "Saving property…" : "Save as draft"}
         </Button>

@@ -7,6 +7,7 @@ import {
   CalendarDays,
   Wallet,
   Camera,
+  Wrench,
   ChevronLeft,
   ChevronRight,
   MessageSquare,
@@ -27,6 +28,7 @@ const NAV = [
   { label: "Owners", to: "/admin/sellers", icon: Users },
   { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
   { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
+  { label: "Service Requests", to: "/admin/service-requests", icon: Wrench },
   { label: "Photoshoots", to: "/admin/photoshoots", icon: Camera },
   { label: "Finances", to: "/admin/finances", icon: Wallet },
 ] as const;

@@ -61,14 +61,24 @@ function itemLink(item: CalendarItem) {
         {item.title || "Site visit"}
       </Link>
     );
-  if (item.kind === "shoot" || item.kind === "assistance")
+  if (item.kind === "assistance")
+    return (
+      <Link
+        to="/admin/service-appointments/$appointmentId"
+        params={{ appointmentId: item.id }}
+        className="font-medium underline-offset-2 hover:underline"
+      >
+        {item.title || "Service appointment"}
+      </Link>
+    );
+  if (item.kind === "shoot")
     return (
       <Link
         to="/admin/photoshoots/$shootId"
         params={{ shootId: item.id }}
         className="font-medium underline-offset-2 hover:underline"
       >
-        {item.title || "Photoshoot / assistance"}
+        {item.title || "Photoshoot"}
       </Link>
     );
   return <span className="font-medium">Admin unavailable</span>;
@@ -129,7 +139,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
   );
   const pending = events.filter(
     (item) =>
-      (item.kind === kind || (kind === "shoot" && item.kind === "assistance")) &&
+      item.kind === kind &&
       !item.start &&
       !item.reservation &&
       !["cancelled", "completed"].includes(item.status),

@@ -159,7 +159,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
               message={
                 whatsApp && share
                   ? `Nimra has prepared a collection for request ${record.reference}. Review the properties here: ${share}`
-                  : undefined
+                  : `Hello! Nimra Properties received your property requirement (${record.reference}). We will shortlist suitable properties and share an update shortly.`
               }
             />
             {record.email && <span className="break-all">{record.email}</span>}

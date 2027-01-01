@@ -50,8 +50,31 @@ export function ConciergeListingReview({
         )
       : null;
   return (
-    <section className="my-4 space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="font-semibold text-primary">Owner approval</h2>
+    <section
+      id="owner-review"
+      className="my-4 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4"
+    >
+      <h2 className="font-semibold text-primary">Share saved draft with Owner</h2>
+      <p className="text-sm text-muted-foreground">
+        This private link opens the saved property details for the Owner to review, correct and
+        confirm.
+      </p>
+      {recipient && (
+        <Button asChild variant="outline">
+          <a
+            href={
+              whatsappDraft(
+                recipient,
+                "Hello! Nimra Properties has received your property listing details. We are preparing your saved draft and will send a private review link shortly.",
+              ) ?? undefined
+            }
+            target="_blank"
+            rel="noreferrer"
+          >
+            Acknowledge listing on WhatsApp
+          </a>
+        </Button>
+      )}
       {review && (
         <p className="text-sm">
           Version {review.version} ·{" "}
@@ -115,10 +138,22 @@ export function ConciergeListingReview({
       {link && (
         <div className="space-y-2">
           <p className="break-all select-all text-xs text-muted-foreground">{link}</p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() =>
+              void navigator.clipboard.writeText(link).then(
+                () => setIssue("Private review link copied."),
+                () => setIssue("Select and copy the private link above."),
+              )
+            }
+          >
+            Copy saved draft link
+          </Button>
           {whatsApp && (
             <Button asChild variant="outline">
               <a href={whatsApp} target="_blank" rel="noreferrer">
-                Open WhatsApp draft
+                Share saved draft on WhatsApp
               </a>
             </Button>
           )}

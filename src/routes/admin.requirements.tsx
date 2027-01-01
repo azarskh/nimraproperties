@@ -146,7 +146,11 @@ function RequirementQueue() {
                 {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{" "}
                 IST
               </time>
-              <AdminContactActions phone={item.phone} path="/property-help" />
+              <AdminContactActions
+                phone={item.phone}
+                path="/property-help"
+                message={`Hello! Nimra Properties received your property requirement (${item.reference}). We will shortlist suitable properties and share an update shortly.`}
+              />
             </li>
           ))}
         </ul>

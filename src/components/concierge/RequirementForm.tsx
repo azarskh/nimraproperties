@@ -440,7 +440,12 @@ export function RequirementForm({
                 />
               </label>
               {staff && (
-                <AdminContactActions phone={phone} path="/property-help" showNumber={false} copy />
+                <AdminContactActions
+                  phone={phone}
+                  path="/property-help"
+                  showNumber={false}
+                  message="Hello from Nimra Properties. We are preparing your property requirement and will send an update."
+                />
               )}
               <label className="space-y-1 text-sm">
                 <span>Email (optional)</span>

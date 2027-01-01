@@ -1,11 +1,9 @@
-import { ConciergeServiceQueue } from "@/components/admin/ConciergeServiceQueue";
 import { useRecordPreference } from "@/lib/admin-record-filters";
 import { RecordTable } from "@/components/ui/record-table";
 import { useRecordPage } from "@/lib/admin-record-filters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { OwnerServices } from "@/components/OwnerServices";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import { AppointmentCalendar } from "@/components/admin/AppointmentCalendar";
@@ -63,7 +61,7 @@ function PhotoshootsRoute() {
 }
 
 function Photoshoots() {
-  const { period = "attention", from = "", to = "", create = false } = Route.useSearch();
+  const { period = "attention", from = "", to = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [rows, set] = useState<Appointment[]>([]),
     [view, show] = useState("list"),
@@ -79,12 +77,7 @@ function Photoshoots() {
     void supabase.rpc("admin_appointment_register").then(({ data, error }) => {
       setLoading(false);
       setFailed(!!error);
-      if (!error)
-        set(
-          ((data as Appointment[]) ?? []).filter(
-            (r) => r.kind === "shoot" || r.kind === "assistance",
-          ),
-        );
+      if (!error) set(((data as Appointment[]) ?? []).filter((r) => r.kind === "shoot"));
     });
   }, []);
   const selected = rows
@@ -111,26 +104,19 @@ function Photoshoots() {
   const page = useRecordPage(visible, 30, "photoshoots");
   return (
     <AdminShell>
-      {create && <ConciergeServiceQueue initiallyOpen />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
             Photoshoots
           </h1>
           <p className="mt-2 text-muted-foreground">
-            Review service requests, schedule appointments and verify offline payments.
+            Review photography appointments and verify offline payments.
           </p>
         </div>
         <Button asChild variant="outline">
           <Link to="/admin/availability">Admin availability</Link>
         </Button>
       </div>
-      <details className="mt-5 rounded-xl border bg-card px-4 py-3">
-        <summary className="cursor-pointer text-sm font-semibold">
-          Property services and assistance
-        </summary>
-        <OwnerServices admin />
-      </details>
       <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
         <button
           className={`rounded-md border px-4 py-2 ${view === "list" ? "bg-primary text-primary-foreground" : ""}`}
@@ -292,7 +278,7 @@ function Photoshoots() {
                         search={(previous) => previous}
                       >
                         {r.reference ? r.reference + " · " : ""}
-                        {r.title || "Listing assistance"}
+                        {r.title || "Photoshoot"}
                       </Link>
                     </div>
                   </td>
@@ -327,7 +313,6 @@ function Photoshoots() {
       {view === "list" && (
         <RecordPagination page={page.page} pages={page.pages} select={page.select} />
       )}
-      {!create && <ConciergeServiceQueue />}
     </AdminShell>
   );
 }

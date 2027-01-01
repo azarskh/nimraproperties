@@ -154,9 +154,11 @@ export function AdminDailyAgenda() {
               <strong>
                 {row.kind === "shoot"
                   ? "Photoshoot"
-                  : (row.stops ?? 0) > 1
-                    ? "Property Tour"
-                    : "Site visit"}
+                  : row.kind === "assistance"
+                    ? "Service appointment"
+                    : (row.stops ?? 0) > 1
+                      ? "Property Tour"
+                      : "Site visit"}
               </strong>
               {" · "}
               {row.reference || row.title || "Appointment"}
@@ -173,6 +175,13 @@ export function AdminDailyAgenda() {
               {row.kind === "visit" ? (
                 <Link to="/admin/visits/$visitId" params={{ visitId: row.id }}>
                   Open visit
+                </Link>
+              ) : row.kind === "assistance" ? (
+                <Link
+                  to="/admin/service-appointments/$appointmentId"
+                  params={{ appointmentId: row.id }}
+                >
+                  Open service request
                 </Link>
               ) : (
                 <Link to="/admin/photoshoots/$shootId" params={{ shootId: row.id }}>

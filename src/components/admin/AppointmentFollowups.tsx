@@ -76,6 +76,14 @@ export function AppointmentFollowups({ appointment }: { appointment?: string } =
               >
                 {row.title}
               </Link>
+            ) : row.kind === "assistance" ? (
+              <Link
+                to="/admin/service-appointments/$appointmentId"
+                params={{ appointmentId: row.appointment_id }}
+                className="underline"
+              >
+                {row.title}
+              </Link>
             ) : (
               <Link
                 to="/admin/photoshoots/$shootId"

@@ -131,10 +131,11 @@ function AdminDashboard() {
   ];
   const actions = [
     [
-      "Service and photoshoot requests",
-      "/admin/photoshoots",
-      "Review service needs and upcoming appointments",
+      "Service requests",
+      "/admin/service-requests",
+      "Review service needs, prepare quotes and coordinate appointments",
     ],
+    ["Photoshoots", "/admin/photoshoots", "Manage photography appointments"],
     ["Review applications", "/admin/applications", "Check new Owner submissions"],
     ["View Owner accounts", "/admin/sellers", "Find an Owner and their properties"],
     ["Manage properties", "/admin/properties", "Publish or update listings"],

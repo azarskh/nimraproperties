@@ -4,6 +4,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import type { Json } from "@/integrations/supabase/types";
 import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,9 @@ const reviewSchema = z.object({
     carpet_area: z.number().nullable(),
     builtup_area: z.number().nullable(),
     amenities: z.string().array(),
+    maintenance: z.number().nullable(),
+    deposit: z.number().nullable(),
+    possession_status: z.string().nullable(),
   }),
 });
 export const Route = createFileRoute("/listing-review/$reviewId")({
@@ -167,7 +171,7 @@ function ListingReview() {
               <p role="status">
                 {review.status === "approved"
                   ? "Permission recorded. Nimra will review the listing before publishing."
-                  : "Corrections sent. Nimra will prepare an updated draft."}
+                  : "Corrections saved to this listing draft. Nimra will review them before publishing."}
               </p>
             ) : (
               <form
@@ -176,7 +180,38 @@ function ListingReview() {
                   event.preventDefault();
                   if (busy || uploading) return;
                   const data = new FormData(event.currentTarget);
-                  const response = String(data.get("response"));
+                  const edits: Record<string, Json> = {};
+                  for (const key of [
+                    "title",
+                    "locality",
+                    "description",
+                    "bhk",
+                    "furnishing",
+                    "parking",
+                    "possession_status",
+                  ] as const) {
+                    const next = String(data.get(key) ?? "").trim() || null;
+                    if (next !== (listing[key] || null)) edits[key] = next;
+                  }
+                  for (const key of [
+                    "price",
+                    "carpet_area",
+                    "builtup_area",
+                    "maintenance",
+                    "deposit",
+                  ] as const) {
+                    const value = String(data.get(key) ?? "").trim();
+                    const next = value ? Number(value) : null;
+                    if (next !== listing[key]) edits[key] = next;
+                  }
+                  const amenities = String(data.get("amenities") ?? "")
+                    .split("\n")
+                    .map((item) => item.trim())
+                    .filter(Boolean);
+                  if (JSON.stringify(amenities) !== JSON.stringify(listing.amenities))
+                    edits["amenities"] = amenities;
+                  const changed = Object.keys(edits).length > 0;
+                  const response = changed ? "changes_requested" : String(data.get("response"));
                   if (response === "approved" && !data.has("permission")) {
                     setError("Confirm permission for Nimra to publish this draft.");
                     return;
@@ -184,20 +219,31 @@ function ListingReview() {
                   setBusy(true);
                   setError("");
                   try {
-                    const { error: failure } = await supabase.rpc(
-                      "respond_concierge_listing_review",
-                      {
-                        review: reviewId,
-                        token: secret,
-                        response,
-                        corrections: String(data.get("corrections") ?? ""),
-                      },
-                    );
-                    if (failure)
+                    const result = changed
+                      ? await supabase.rpc("edit_concierge_listing_review", {
+                          review: reviewId,
+                          token: secret,
+                          patch: edits,
+                          notes: String(data.get("corrections") ?? "").slice(0, 1000),
+                        })
+                      : await supabase.rpc("respond_concierge_listing_review", {
+                          review: reviewId,
+                          token: secret,
+                          response,
+                          corrections: String(data.get("corrections") ?? ""),
+                        });
+                    if (result.error)
                       setError(
                         "Could not save your response. Check that this is the latest review.",
                       );
-                    else setReview({ ...review, status: response });
+                    else {
+                      const refreshed = await supabase.rpc("open_concierge_listing_review", {
+                        review: reviewId,
+                        token: secret,
+                      });
+                      const parsed = reviewSchema.safeParse(refreshed.data);
+                      setReview(parsed.success ? parsed.data : { ...review, status: response });
+                    }
                   } catch {
                     setError("Could not save your response. Try again.");
                   } finally {
@@ -205,6 +251,77 @@ function ListingReview() {
                   }
                 }}
               >
+                <h2 className="font-semibold text-primary">
+                  Review and correct your saved details
+                </h2>
+                <p className="text-sm text-muted-foreground">
+                  These are the details Nimra saved for you. Any edits are saved to the same private
+                  draft for Admin review, not a new listing. To change category, property type or
+                  sale/rental purpose, add a note.
+                </p>
+                <div className="grid gap-3 sm:grid-cols-2">
+                  {(
+                    [
+                      ["Title", "title", 120],
+                      ["Locality", "locality", 150],
+                      ["Configuration", "bhk", 150],
+                      ["Furnishing", "furnishing", 150],
+                      ["Parking", "parking", 150],
+                      ["Possession", "possession_status", 150],
+                    ] as const
+                  ).map(([label, key, max]) => (
+                    <label key={key} className="block space-y-1 text-sm">
+                      <span>{label}</span>
+                      <Input
+                        name={key}
+                        defaultValue={listing[key] ?? ""}
+                        maxLength={max}
+                        required={key === "title" || key === "locality"}
+                      />
+                    </label>
+                  ))}
+                  {(
+                    [
+                      ["Asking price (₹)", "price"],
+                      ["Carpet area (sq ft)", "carpet_area"],
+                      ["Built-up area (sq ft)", "builtup_area"],
+                      ["Maintenance (₹)", "maintenance"],
+                      ["Deposit (₹)", "deposit"],
+                    ] as const
+                  ).map(([label, key]) => (
+                    <label key={key} className="block space-y-1 text-sm">
+                      <span>{label}</span>
+                      <Input
+                        type="number"
+                        name={key}
+                        min={0}
+                        max={100000000000}
+                        step="any"
+                        defaultValue={listing[key] ?? ""}
+                        required={key === "price"}
+                      />
+                    </label>
+                  ))}
+                </div>
+                <label className="block space-y-1 text-sm">
+                  <span>Description</span>
+                  <Textarea
+                    name="description"
+                    defaultValue={listing.description ?? ""}
+                    maxLength={3000}
+                  />
+                </label>
+                <label className="block space-y-1 text-sm">
+                  <span>Amenities (one per line)</span>
+                  <Textarea
+                    name="amenities"
+                    defaultValue={listing.amenities.join("\n")}
+                    maxLength={3000}
+                  />
+                </label>
+                <p className="text-xs text-muted-foreground">
+                  If you edit a field, Nimra will review it before requesting final approval.
+                </p>
                 <label className="block space-y-1 text-sm">
                   <span>Your response</span>
                   <select name="response" className="w-full rounded-md border bg-background px-3">
@@ -214,7 +331,7 @@ function ListingReview() {
                 </label>
                 <label className="block space-y-1 text-sm">
                   <span>Corrections (if requested)</span>
-                  <Textarea rows={3} maxLength={2000} name="corrections" />
+                  <Textarea rows={3} maxLength={1000} name="corrections" />
                 </label>
                 <label className="flex items-start gap-2 text-sm">
                   <input name="permission" type="checkbox" className="mt-1" />

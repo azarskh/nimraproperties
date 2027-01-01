@@ -6,7 +6,12 @@ import { Appointments } from "@/components/Appointments";
 import { ConciergeServicePayment } from "@/components/concierge/ConciergeServicePayment";
 import { AdminShell } from "@/components/admin/AdminShell";
 
-import { serviceQueueEntry, serviceRecord, whatsappDraft } from "@/lib/concierge";
+import {
+  normalizeWhatsAppRecipient,
+  serviceQueueEntry,
+  serviceRecord,
+  whatsappDraft,
+} from "@/lib/concierge";
 import { productionOrigin } from "@/lib/production-url";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -21,7 +26,7 @@ function AdminService() {
   const { requestId } = Route.useParams();
   return (
     <AdminShell>
-      <RequestWorkspace request={requestId} />
+      <RequestWorkspace key={requestId} request={requestId} />
     </AdminShell>
   );
 }
@@ -77,17 +82,27 @@ function RequestWorkspace({ request }: { request: string }) {
       setBusy(false);
     }
   }
+  const recipient = normalizeWhatsAppRecipient(customer?.phone ?? "");
+  const acknowledgement = customer
+    ? `Hello ${customer.full_name}, Nimra Properties has received your service request (${customer.reference}). We are reviewing your requirements and will share your quotation shortly. Thank you!`
+    : "";
   const draft =
-    link && customer?.verified_at && customer.contact_via === "whatsapp"
+    link && customer?.verified_at && customer.contact_via === "whatsapp" && recipient
+      ? whatsappDraft(recipient, `${acknowledgement} You can track your request here: ${link}`)
+      : null;
+  const quotes = record?.lines.filter((line) => line.quote?.status === "offered") ?? [];
+  const amount = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+  const quoteDraft =
+    customer?.verified_at && customer.contact_via === "whatsapp" && recipient && quotes.length
       ? whatsappDraft(
-          customer.phone,
-          `Nimra has an update for service request ${customer.reference}. Review the details here: ${link}`,
+          recipient,
+          `Hello ${customer?.full_name}, Nimra Properties has prepared your quotation (${customer?.reference}):\n${quotes.map((line) => `• ${line.title}: ${amount.format(line.quote!.amount / 100)}`).join("\n")}\nTotal: ${amount.format(quotes.reduce((sum, line) => sum + line.quote!.amount, 0) / 100)}\n${link ? `Please review the scope and confirm each item here: ${link}` : "Please open your previously shared private tracking link to review the scope and confirm each item. If you do not have the link, reply here and we will help."}`,
         )
       : null;
   return (
     <div className="space-y-4">
-      <Link to="/admin/photoshoots" className="text-primary underline">
-        Service and photoshoot requests
+      <Link to="/admin/service-requests" className="text-primary underline">
+        All service requests
       </Link>
       <h1 className="text-3xl font-semibold text-primary">
         {record?.reference ?? "Service request"}
@@ -106,12 +121,13 @@ function RequestWorkspace({ request }: { request: string }) {
           {customer && (
             <section className="space-y-2 rounded-lg border p-4">
               <h2 className="font-semibold text-primary">{customer.full_name}</h2>
+              <p className="text-sm text-muted-foreground">
+                {customer.phone} / {customer.source} / Preferred contact: {customer.contact_via}
+              </p>
               <AdminContactActions
                 phone={customer.phone}
                 path="/request-service"
-                message={
-                  draft ? `Nimra has an update for your service request: ${link}` : undefined
-                }
+                message={acknowledgement}
               />
               {!customer.verified_at ? (
                 <details>
@@ -157,13 +173,37 @@ function RequestWorkspace({ request }: { request: string }) {
                 </Button>
               )}
               {link && <p className="break-all select-all text-xs">{link}</p>}
-              {draft && (
-                <Button asChild>
-                  <a href={draft} target="_blank" rel="noreferrer">
-                    Open WhatsApp draft
-                  </a>
-                </Button>
-              )}
+              <div className="flex flex-wrap gap-2">
+                {recipient && customer.contact_via === "whatsapp" && (
+                  <Button asChild variant="outline">
+                    <a
+                      href={whatsappDraft(recipient, acknowledgement) ?? undefined}
+                      target="_blank"
+                      rel="noreferrer"
+                    >
+                      Acknowledge on WhatsApp
+                    </a>
+                  </Button>
+                )}
+                {draft && (
+                  <Button asChild variant="outline">
+                    <a href={draft} target="_blank" rel="noreferrer">
+                      Share private status link
+                    </a>
+                  </Button>
+                )}
+                {quoteDraft && (
+                  <Button asChild>
+                    <a href={quoteDraft} target="_blank" rel="noreferrer">
+                      Share itemized quote on WhatsApp
+                    </a>
+                  </Button>
+                )}
+              </div>
+              <p className="text-xs text-muted-foreground">
+                WhatsApp opens a message draft for manual review and sending. Verify the customer
+                before generating their private tracking link; save quotations first.
+              </p>
             </section>
           )}
           {record.lines.map((line) => (

@@ -58,6 +58,11 @@ function ServiceStatus() {
           <p role="status">Loading services…</p>
         ) : (
           <>
+            <p className="rounded-lg bg-secondary p-3 text-sm">
+              Request received. Nimra will review your requirements and share a quotation. Save this
+              private link to return in another session, or contact Nimra to request a replacement
+              link.
+            </p>
             <p>
               {record.reference} · {record.location}
             </p>

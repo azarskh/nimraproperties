@@ -7,7 +7,7 @@ import { Input } from "@/components/ui/input";
 const tasks = [
   { title: "New Seeker requirement", to: "/admin/requirements", path: "/property-help" },
   { title: "New Owner listing", to: "/admin/properties/new", path: "/list-property" },
-  { title: "New service request", to: "/admin/photoshoots", path: "/request-service" },
+  { title: "New service request", to: "/admin/service-requests", path: "/request-service" },
 ] as const;
 
 function ShareForm({ path }: { path: IntakePath }) {
@@ -15,7 +15,7 @@ function ShareForm({ path }: { path: IntakePath }) {
   return (
     <details className="space-y-2">
       <summary className="cursor-pointer py-1 text-sm font-medium text-primary underline underline-offset-4">
-        Share form
+        Share blank form
       </summary>
       <label className="block space-y-1 text-sm">
         <span>Recipient phone (optional)</span>
@@ -26,6 +26,10 @@ function ShareForm({ path }: { path: IntakePath }) {
           onChange={(event) => setPhone(event.target.value)}
         />
       </label>
+      <p className="text-xs text-muted-foreground">
+        Send this only when the customer will fill the form themselves. To share details already
+        entered, save the record first.
+      </p>
       <AdminContactActions phone={phone} path={path} copy />
     </details>
   );

@@ -349,7 +349,11 @@ function PropertyDetail() {
         </aside>
       </div>
       {property.status === "draft" && (
-        <ConciergeListingReview property={property.id} phone={property.owner_phone} />
+        <ConciergeListingReview
+          key={property.id}
+          property={property.id}
+          phone={property.owner_phone}
+        />
       )}
     </AdminShell>
   );

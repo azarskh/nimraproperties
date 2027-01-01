@@ -10,6 +10,11 @@ export function notificationPath(item: Notification) {
   if (item.entity_type === "property") return `/admin/properties/${item.entity_id}`;
   if (item.entity_type === "enquiry") return `/admin/enquiries/${item.entity_id}`;
   if (item.entity_type === "visit") return `/admin/visits/${item.entity_id}`;
+  if (
+    item.entity_type === "service_appointment" ||
+    (item.entity_type === "shoot" && /listing assistance/i.test(item.title))
+  )
+    return `/admin/service-appointments/${item.entity_id}`;
   if (item.entity_type === "shoot") return `/admin/photoshoots/${item.entity_id}`;
   return "/admin/dashboard";
 }

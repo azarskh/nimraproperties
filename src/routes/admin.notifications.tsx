@@ -40,8 +40,11 @@ function Notifications() {
     if (filter === "unread" || read === "unread") query = query.is("read_at", null);
     if (read === "read") query = query.not("read_at", "is", null);
     if (filter === "properties") query = query.in("entity_type", ["application", "property"]);
-    if (filter === "appointments") query = query.in("entity_type", ["visit", "shoot"]);
-    if (filter === "leads") query = query.eq("entity_type", "enquiry");
+    if (filter === "appointments")
+      query = query.in("entity_type", ["visit", "shoot", "service_appointment"]);
+    if (filter === "leads") query = query.in("entity_type", ["enquiry", "concierge_requirement"]);
+    if (filter === "services")
+      query = query.in("entity_type", ["concierge_service", "service_appointment"]);
     void query
       .order("created_at", { ascending: oldest })
       .order("id", { ascending: oldest })
@@ -84,7 +87,7 @@ function Notifications() {
         </Button>
       </div>
       <div className="mt-5 flex flex-wrap gap-2" aria-label="Notification filters">
-        {["all", "unread", "properties", "appointments", "leads"].map((value) => (
+        {["all", "unread", "properties", "appointments", "leads", "services"].map((value) => (
           <Button
             key={value}
             size="sm"

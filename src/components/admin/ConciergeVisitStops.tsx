@@ -4,6 +4,7 @@ import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { productionOrigin } from "@/lib/production-url";
+import { normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -35,18 +36,31 @@ const outcomes: Record<string, string> = {
   reschedule: "Needs another visit",
 };
 const responses: Record<string, string> = {
-  interested: "Interested",
+  interested: "Interested, ready to proceed",
   need_details: "Needs more details",
   need_time: "Needs time",
   not_interested: "Not interested",
 };
 
+const contactSchema = z.object({
+  full_name: z.string(),
+  phone: z.string(),
+  verified_at: z.string().nullable(),
+  contact_via: z.string(),
+});
+
 export function ConciergeVisitStops({ appointment }: { appointment: string }) {
+  return <StopsWorkspace key={appointment} appointment={appointment} />;
+}
+
+function StopsWorkspace({ appointment }: { appointment: string }) {
   const [record, setRecord] = useState<z.infer<typeof recordSchema>>();
   const [issue, setIssue] = useState("");
   const [revision, refresh] = useState(0);
   const [busy, setBusy] = useState(false);
   const [feedbackLink, setFeedbackLink] = useState("");
+  const [contact, setContact] = useState<z.infer<typeof contactSchema> | null>();
+  const [copyStatus, setCopyStatus] = useState("");
   useEffect(() => {
     let alive = true;
     void supabase.rpc("admin_concierge_visit", { appointment }).then(({ data, error }) => {
@@ -54,6 +68,20 @@ export function ConciergeVisitStops({ appointment }: { appointment: string }) {
       const parsed = recordSchema.safeParse(data);
       setRecord(parsed.success ? parsed.data : undefined);
       if (error) setIssue("Could not check concierge visit details.");
+      if (parsed.success && parsed.data.appointment_status === "completed") {
+        void supabase
+          .rpc("admin_concierge_detail", { requirement: parsed.data.requirement_id })
+          .then(
+            ({ data, error }) => {
+              if (!alive) return;
+              const person = contactSchema.safeParse(data);
+              setContact(!error && person.success ? person.data : null);
+            },
+            () => {
+              if (alive) setContact(null);
+            },
+          );
+      }
     });
     return () => {
       alive = false;
@@ -61,6 +89,23 @@ export function ConciergeVisitStops({ appointment }: { appointment: string }) {
   }, [appointment, revision]);
 
   if (!record) return issue ? <p role="alert">{issue}</p> : null;
+  const recipient =
+    contact?.verified_at && contact.contact_via === "whatsapp"
+      ? normalizeWhatsAppRecipient(contact.phone)
+      : null;
+  const visited = record.stops.filter((stop) => stop.outcome === "visited");
+  const feedbackDraft =
+    feedbackLink && recipient
+      ? whatsappDraft(
+          recipient,
+          "Hello " +
+            contact?.full_name +
+            ", thank you for joining the Nimra Properties guided visit. Please share your feedback for the properties you visited: " +
+            visited.map((stop) => stop.title).join(", ") +
+            ". Tell us if you would like to proceed, need more details, need time, or are not interested. Your private feedback form: " +
+            feedbackLink,
+        )
+      : null;
   return (
     <section className="mt-5 space-y-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
@@ -83,26 +128,95 @@ export function ConciergeVisitStops({ appointment }: { appointment: string }) {
       )}
       {record.appointment_status === "completed" &&
         record.stops.some((stop) => stop.outcome === "visited") && (
-          <div className="space-y-2">
+          <div className="space-y-2 rounded-lg border bg-card p-4">
+            <h3 className="font-semibold text-primary">Share visit feedback</h3>
+            <p className="text-sm text-muted-foreground">
+              The private form lists only visited properties. The Seeker can record their decision
+              for each property.
+            </p>
+            {contact === undefined ? (
+              <p role="status" className="text-sm">
+                Checking the Seeker contact.
+              </p>
+            ) : !contact?.verified_at ? (
+              <p className="text-sm">
+                Confirm the Seeker contact on the linked requirement before sharing their private
+                feedback form.
+              </p>
+            ) : (
+              <p className="text-sm">
+                Verified Seeker: {contact.full_name}.{" "}
+                {contact.contact_via === "whatsapp"
+                  ? "WhatsApp preferred."
+                  : "Use their preferred contact channel."}
+              </p>
+            )}
+            <p className="text-xs text-muted-foreground">
+              Generating a new private link replaces any previous feedback link.
+            </p>
             <Button
               variant="outline"
-              disabled={busy}
+              disabled={busy || !contact?.verified_at}
               onClick={async () => {
                 setBusy(true);
+                setIssue("");
+                setCopyStatus("");
                 try {
                   const { data, error } = await supabase.rpc("issue_concierge_feedback_link", {
                     appointment,
                   });
                   if (error || !data) setIssue("Could not prepare the feedback link.");
                   else setFeedbackLink(`${productionOrigin}/visit-feedback/${appointment}#${data}`);
+                } catch {
+                  setIssue("Could not prepare the feedback link. Try again.");
                 } finally {
                   setBusy(false);
                 }
               }}
             >
-              Prepare private feedback link
+              {feedbackLink
+                ? "Replace private feedback link"
+                : "Prepare or replace private feedback link"}
             </Button>
-            {feedbackLink && <p className="break-all select-all text-xs">{feedbackLink}</p>}
+            {feedbackLink && (
+              <>
+                <p className="break-all select-all text-xs">{feedbackLink}</p>
+                <p className="text-xs text-muted-foreground">
+                  Replacing this link invalidates the previous feedback link.
+                </p>
+                <div className="flex flex-wrap gap-2">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    onClick={() =>
+                      void navigator.clipboard.writeText(feedbackLink).then(
+                        () => setCopyStatus("Feedback link copied."),
+                        () => setCopyStatus("Select and copy the link above."),
+                      )
+                    }
+                  >
+                    Copy feedback link
+                  </Button>
+                  {feedbackDraft && (
+                    <Button asChild>
+                      <a href={feedbackDraft} target="_blank" rel="noreferrer">
+                        Share feedback on WhatsApp
+                      </a>
+                    </Button>
+                  )}
+                </div>
+                {copyStatus && (
+                  <p role="status" className="text-sm">
+                    {copyStatus}
+                  </p>
+                )}
+                {feedbackDraft && (
+                  <p className="text-xs text-muted-foreground">
+                    WhatsApp opens the message to the verified Seeker. Review and send it manually.
+                  </p>
+                )}
+              </>
+            )}
           </div>
         )}
       {record.appointment_status === "scheduled" &&

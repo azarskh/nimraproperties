@@ -963,6 +963,10 @@ export type Database = {
         Args: { review: string; token?: string | null };
         Returns: Json;
       };
+      edit_concierge_listing_review: {
+        Args: { review: string; token: string | null; patch: Json; notes?: string };
+        Returns: undefined;
+      };
       respond_concierge_listing_review: {
         Args: { review: string; token: string | null; response: string; corrections?: string };
         Returns: undefined;

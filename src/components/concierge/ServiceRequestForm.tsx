@@ -207,7 +207,12 @@ export function ServiceRequestForm({
           />
         </label>
         {staff && (
-          <AdminContactActions phone={phone} path="/request-service" showNumber={false} copy />
+          <AdminContactActions
+            phone={phone}
+            path="/request-service"
+            showNumber={false}
+            message="Hello from Nimra Properties. We are preparing your service request and will send an update."
+          />
         )}
         <label className="space-y-1 text-sm">
           <span>Email (optional)</span>
