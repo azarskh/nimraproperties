@@ -21,10 +21,12 @@ type OwnedListing = z.infer<typeof listingSchema>;
 export function ServiceRequestForm({
   initial,
   staff,
+  preferredContact,
   onSaved,
 }: {
   initial?: string;
   staff?: boolean;
+  preferredContact?: "whatsapp";
   onSaved: (id: string, token: string) => void;
 }) {
   const catalogue = usePublicServices().filter(
@@ -34,6 +36,10 @@ export function ServiceRequestForm({
     initial && initial !== "promotion" ? [initial] : [],
   );
   const [phone, setPhone] = useState("");
+  const [source, setSource] = useState<"phone" | "whatsapp" | "website">("phone");
+  const [contactVia, setContactVia] = useState<"phone" | "whatsapp" | "website">(
+    preferredContact ?? (staff ? "phone" : "website"),
+  );
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<{ key: string; token: string } | null>(null);
@@ -113,6 +119,32 @@ export function ServiceRequestForm({
       className="space-y-5 rounded-xl border bg-card p-4 sm:p-6"
       onSubmit={(event) => void submit(event)}
     >
+      {staff && (
+        <div className="rounded-md border p-3 space-y-2">
+          <label className="block space-y-1 text-sm">
+            <span className="font-medium">Where did this request come from?</span>
+            <select
+              className="w-full rounded-md border bg-background px-3"
+              name="source"
+              value={source}
+              onChange={(event) => {
+                const next = event.target.value as "phone" | "whatsapp" | "website";
+                setSource(next);
+                setContactVia(next);
+              }}
+            >
+              <option value="phone">Phone call</option>
+              <option value="whatsapp">WhatsApp chat</option>
+              <option value="website">Website</option>
+            </select>
+          </label>
+          <p className="text-xs text-muted-foreground">
+            Record the customer details and requested services in this form. Saving creates a
+            request reference and opens its record; open the WhatsApp acknowledgement from there.
+            WhatsApp messages are not automatically synced.
+          </p>
+        </div>
+      )}
       <fieldset className="space-y-2">
         <legend className="font-medium text-primary">What do you need help with?</legend>
         <div className="grid gap-2 sm:grid-cols-2">
@@ -220,22 +252,19 @@ export function ServiceRequestForm({
         </label>
         <label className="space-y-1 text-sm">
           <span>Preferred contact</span>
-          <select className="w-full rounded-md border bg-background px-3" name="contact_via">
+          <select
+            className="w-full rounded-md border bg-background px-3"
+            name="contact_via"
+            value={contactVia}
+            onChange={(event) =>
+              setContactVia(event.target.value as "phone" | "whatsapp" | "website")
+            }
+          >
             <option value="website">On the website</option>
             <option value="phone">Phone</option>
             <option value="whatsapp">WhatsApp</option>
           </select>
         </label>
-        {staff && (
-          <label className="space-y-1 text-sm">
-            <span>Source</span>
-            <select className="w-full rounded-md border bg-background px-3" name="source">
-              <option value="phone">Phone</option>
-              <option value="whatsapp">WhatsApp</option>
-              <option value="website">Website</option>
-            </select>
-          </label>
-        )}
       </div>
       <label className="flex items-start gap-2 text-sm">
         <input name="consent" type="checkbox" className="mt-1" required />
@@ -258,7 +287,7 @@ export function ServiceRequestForm({
         </p>
       )}
       <Button disabled={busy || visualPreview || selected.length === 0}>
-        {busy ? "Saving…" : "Request services"}
+        {busy ? "Saving…" : staff ? "Save request and open record" : "Request services"}
       </Button>
     </form>
   );

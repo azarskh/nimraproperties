@@ -1,4 +1,11 @@
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
+import { ServiceQuoteShare } from "@/components/admin/ServiceQuoteShare";
+import {
+  offeredServiceQuotes,
+  serviceQuoteCurrency,
+  serviceQuoteMessage,
+  serviceQuoteReference,
+} from "@/lib/service-quotes";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -87,17 +94,8 @@ function RequestWorkspace({ request }: { request: string }) {
     ? `Hello ${customer.full_name}, Nimra Properties has received your service request (${customer.reference}). We are reviewing your requirements and will share your quotation shortly. Thank you!`
     : "";
   const draft =
-    link && customer?.verified_at && customer.contact_via === "whatsapp" && recipient
+    link && customer?.verified_at && recipient
       ? whatsappDraft(recipient, `${acknowledgement} You can track your request here: ${link}`)
-      : null;
-  const quotes = record?.lines.filter((line) => line.quote?.status === "offered") ?? [];
-  const amount = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
-  const quoteDraft =
-    customer?.verified_at && customer.contact_via === "whatsapp" && recipient && quotes.length
-      ? whatsappDraft(
-          recipient,
-          `Hello ${customer?.full_name}, Nimra Properties has prepared your quotation (${customer?.reference}):\n${quotes.map((line) => `• ${line.title}: ${amount.format(line.quote!.amount / 100)}`).join("\n")}\nTotal: ${amount.format(quotes.reduce((sum, line) => sum + line.quote!.amount, 0) / 100)}\n${link ? `Please review the scope and confirm each item here: ${link}` : "Please open your previously shared private tracking link to review the scope and confirm each item. If you do not have the link, reply here and we will help."}`,
-        )
       : null;
   return (
     <div className="space-y-4">
@@ -118,8 +116,69 @@ function RequestWorkspace({ request }: { request: string }) {
             {record.location}
             {record.preferred_date ? " · Preferred date " + record.preferred_date : ""}
           </p>
+          <section
+            aria-labelledby="service-next-steps"
+            className="space-y-3 rounded-xl border bg-card p-4"
+          >
+            <h2 id="service-next-steps" className="font-semibold text-primary">
+              What to do next
+            </h2>
+            <ol className="grid gap-3 sm:grid-cols-3">
+              <li className="space-y-2 rounded-lg border p-3">
+                <p className="text-xs font-semibold uppercase text-muted-foreground">Step 1</p>
+                <h3 className="font-medium">Acknowledge and verify contact</h3>
+                <p className="text-sm">
+                  {customer?.verified_at
+                    ? "Contact verified. Private tracking and quote acceptance are available."
+                    : "Acknowledge the request on WhatsApp. Verify the contact after confirming the person and number."}
+                </p>
+                <p className="text-xs font-semibold text-primary">
+                  {customer?.verified_at ? "Verified" : "Verification pending"}
+                </p>
+                {customer && (
+                  <a href="#service-contact" className="text-sm text-primary underline">
+                    Open contact actions
+                  </a>
+                )}
+              </li>
+              <li className="space-y-2 rounded-lg border p-3">
+                <p className="text-xs font-semibold uppercase text-muted-foreground">Step 2</p>
+                <h3 className="font-medium">Prepare and save quotations</h3>
+                <p className="text-sm">
+                  For each requested service, enter the agreed scope and exact amount. Save the
+                  quote to create its reference.
+                </p>
+                <p className="text-xs font-semibold text-primary">
+                  {record.lines.filter((item) => item.quote).length} of {record.lines.length}{" "}
+                  service quotes saved
+                </p>
+                <a href="#service-quotes" className="text-sm text-primary underline">
+                  Open requested services
+                </a>
+              </li>
+              <li className="space-y-2 rounded-lg border p-3">
+                <p className="text-xs font-semibold uppercase text-muted-foreground">Step 3</p>
+                <h3 className="font-medium">Select and share the quotation</h3>
+                <p className="text-sm">
+                  Choose saved items, review the scope and total, then open the WhatsApp draft and
+                  send it.
+                </p>
+                <p className="text-xs font-semibold text-primary">
+                  {offeredServiceQuotes(record).length} current quotes ready to share
+                </p>
+                <a href="#quote-sharing" className="text-sm text-primary underline">
+                  Open quote sharing
+                </a>
+              </li>
+            </ol>
+            <p className="rounded-md bg-secondary p-3 text-sm">
+              <strong>Contact verification:</strong> Verify the contact to share the private
+              tracking link and allow quote acceptance through the website. You can share a plain
+              quotation on WhatsApp now without verification. No message is sent automatically.
+            </p>
+          </section>
           {customer && (
-            <section className="space-y-2 rounded-lg border p-4">
+            <section id="service-contact" className="scroll-mt-24 space-y-2 rounded-lg border p-4">
               <h2 className="font-semibold text-primary">{customer.full_name}</h2>
               <p className="text-sm text-muted-foreground">
                 {customer.phone} / {customer.source} / Preferred contact: {customer.contact_via}
@@ -132,7 +191,7 @@ function RequestWorkspace({ request }: { request: string }) {
               {!customer.verified_at ? (
                 <details>
                   <summary className="cursor-pointer text-primary">
-                    Record contact verification
+                    Verify contact for private tracking and acceptance
                   </summary>
                   <form
                     className="mt-2 space-y-2"
@@ -174,7 +233,7 @@ function RequestWorkspace({ request }: { request: string }) {
               )}
               {link && <p className="break-all select-all text-xs">{link}</p>}
               <div className="flex flex-wrap gap-2">
-                {recipient && customer.contact_via === "whatsapp" && (
+                {recipient && (
                   <Button asChild variant="outline">
                     <a
                       href={whatsappDraft(recipient, acknowledgement) ?? undefined}
@@ -192,13 +251,6 @@ function RequestWorkspace({ request }: { request: string }) {
                     </a>
                   </Button>
                 )}
-                {quoteDraft && (
-                  <Button asChild>
-                    <a href={quoteDraft} target="_blank" rel="noreferrer">
-                      Share itemized quote on WhatsApp
-                    </a>
-                  </Button>
-                )}
               </div>
               <p className="text-xs text-muted-foreground">
                 WhatsApp opens a message draft for manual review and sending. Verify the customer
@@ -206,66 +258,123 @@ function RequestWorkspace({ request }: { request: string }) {
               </p>
             </section>
           )}
-          {record.lines.map((line) => (
-            <article key={line.id} className="space-y-3 rounded-xl border bg-card p-4">
-              <h2 className="font-semibold text-primary">{line.title}</h2>
-              <p className="text-sm">{line.request_notes}</p>
-              {line.quote && (
-                <div className="space-y-1 text-sm">
-                  <p>
-                    Quote {line.quote.version} · ₹
-                    {(line.quote.amount / 100).toLocaleString("en-IN")}
-                  </p>
-                  <p>{line.quote.scope}</p>
-                  {line.quote.response && <p>Response: {line.quote.response}</p>}
-                </div>
-              )}
-              {line.quote?.status === "accepted" ? (
-                <>
-                  <p className="text-sm font-medium">Accepted scope and price</p>
-                  {line.quote.amount > 0 && <ConciergeServicePayment quote={line.quote.id} admin />}
-                  <details>
-                    <summary className="cursor-pointer font-medium text-primary">
-                      Service appointment and closeout
+          <ServiceQuoteShare
+            record={record}
+            {...(customer ? { customer } : {})}
+            privateLink={link}
+          />
+          <section
+            id="service-quotes"
+            className="scroll-mt-24 space-y-3"
+            aria-label="Requested services and quotes"
+          >
+            <h2 className="font-semibold text-primary">Requested services</h2>
+            {record.lines.map((line) => (
+              <article key={line.id} className="space-y-3 rounded-xl border bg-card p-4">
+                <h2 className="font-semibold text-primary">{line.title}</h2>
+                <p className="text-sm">{line.request_notes}</p>
+                {line.quote && (
+                  <div className="space-y-1 text-sm">
+                    <p className="font-semibold">
+                      {serviceQuoteReference(record, line)} /{" "}
+                      {serviceQuoteCurrency.format(line.quote.amount / 100)}
+                    </p>
+                    <p className="whitespace-pre-wrap break-words">{line.quote.scope}</p>
+                    {line.quote.status === "offered" &&
+                      recipient &&
+                      customer &&
+                      (() => {
+                        const selected = offeredServiceQuotes(record).filter(
+                          (item) => item.id === line.id,
+                        );
+                        const content = serviceQuoteMessage({
+                          record,
+                          lines: selected,
+                          customerName: customer.full_name,
+                          verified: Boolean(customer.verified_at),
+                          privateLink: link,
+                        });
+                        const href = whatsappDraft(recipient, content);
+                        return href && href.length <= 7000 ? (
+                          <Button asChild variant="outline">
+                            <a href={href} target="_blank" rel="noreferrer">
+                              Share this quote on WhatsApp
+                            </a>
+                          </Button>
+                        ) : (
+                          <a href="#quote-sharing" className="underline text-primary">
+                            Copy or share this quotation above
+                          </a>
+                        );
+                      })()}
+                    {line.quote.response && <p>Response: {line.quote.response}</p>}
+                  </div>
+                )}
+                {line.quote?.status === "accepted" ? (
+                  <>
+                    <p className="text-sm font-medium">Accepted scope and price</p>
+                    {line.quote.amount > 0 && (
+                      <ConciergeServicePayment quote={line.quote.id} admin />
+                    )}
+                    <details>
+                      <summary className="cursor-pointer font-medium text-primary">
+                        Service appointment and closeout
+                      </summary>
+                      <Appointments role="admin" kind="assistance" focusId={line.id} />
+                    </details>
+                  </>
+                ) : (
+                  <details open={!line.quote || undefined}>
+                    <summary className="cursor-pointer text-primary underline">
+                      {line.quote ? "Revise itemized quote" : "Prepare itemized quote"}
                     </summary>
-                    <Appointments role="admin" kind="assistance" focusId={line.id} />
+                    <form
+                      className="mt-2 space-y-2"
+                      onSubmit={(event) => {
+                        event.preventDefault();
+                        const values = new FormData(event.currentTarget);
+                        void mutation(
+                          () =>
+                            supabase.rpc("admin_offer_concierge_service", {
+                              line: line.id,
+                              scope: String(values.get("scope")),
+                              fee_paise: Math.round(Number(values.get("fee")) * 100),
+                            }),
+                          "Quote saved. Share the itemized quotation using the WhatsApp action above or on this service card.",
+                        );
+                      }}
+                    >
+                      <label className="block space-y-1 text-sm">
+                        <span>Agreed scope to offer</span>
+                        <Textarea
+                          key={line.quote?.id ?? line.id}
+                          name="scope"
+                          minLength={10}
+                          maxLength={2000}
+                          defaultValue={line.quote?.scope ?? ""}
+                          required
+                        />
+                      </label>
+                      <label className="block space-y-1 text-sm">
+                        <span>Exact quote (₹)</span>
+                        <Input
+                          key={line.quote?.id ?? line.id}
+                          type="number"
+                          name="fee"
+                          min={0}
+                          max={1000000}
+                          step="0.01"
+                          defaultValue={line.quote ? line.quote.amount / 100 : ""}
+                          required
+                        />
+                      </label>
+                      <Button disabled={busy}>Save quote</Button>
+                    </form>
                   </details>
-                </>
-              ) : (
-                <details>
-                  <summary className="cursor-pointer text-primary underline">
-                    Prepare itemized quote
-                  </summary>
-                  <form
-                    className="mt-2 space-y-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      const values = new FormData(event.currentTarget);
-                      void mutation(
-                        () =>
-                          supabase.rpc("admin_offer_concierge_service", {
-                            line: line.id,
-                            scope: String(values.get("scope")),
-                            fee_paise: Math.round(Number(values.get("fee")) * 100),
-                          }),
-                        "Quote prepared.",
-                      );
-                    }}
-                  >
-                    <label className="block space-y-1 text-sm">
-                      <span>Agreed scope to offer</span>
-                      <Textarea name="scope" minLength={10} maxLength={2000} required />
-                    </label>
-                    <label className="block space-y-1 text-sm">
-                      <span>Exact quote (₹)</span>
-                      <Input type="number" name="fee" min={0} max={1000000} step="0.01" required />
-                    </label>
-                    <Button disabled={busy}>Save quote</Button>
-                  </form>
-                </details>
-              )}
-            </article>
-          ))}
+                )}
+              </article>
+            ))}
+          </section>
         </>
       )}
     </div>

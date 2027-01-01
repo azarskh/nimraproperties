@@ -8,6 +8,7 @@ import { PublicLayout } from "@/components/public/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { serviceRecord } from "@/lib/concierge";
+import { serviceQuoteCurrency, serviceQuoteReference } from "@/lib/service-quotes";
 
 export const Route = createFileRoute("/service-status/$requestId")({
   head: () => ({
@@ -79,9 +80,9 @@ function ServiceStatus() {
                   <p className="text-sm text-muted-foreground">Nimra is preparing a quote.</p>
                 ) : (
                   <>
-                    <p className="text-sm">
-                      Quote {item.quote.version} · ₹
-                      {(item.quote.amount / 100).toLocaleString("en-IN")}
+                    <p className="text-sm font-semibold">
+                      {serviceQuoteReference(record, item)} /{" "}
+                      {serviceQuoteCurrency.format(item.quote.amount / 100)}
                     </p>
                     <p className="whitespace-pre-wrap text-sm">{item.quote.scope}</p>
                     {item.quote.status === "accepted" && item.quote.amount > 0 && (

@@ -4,15 +4,17 @@ import { PublicLayout } from "@/components/public/PublicLayout";
 import { ServiceRequestForm } from "@/components/concierge/ServiceRequestForm";
 
 export const Route = createFileRoute("/request-service")({
-  validateSearch: (search) => ({
-    service: z.string().max(40).optional().catch(undefined).parse(search["service"]),
-  }),
+  validateSearch: (search): { service?: string; via?: "whatsapp" } => {
+    const service = z.string().max(40).optional().catch(undefined).parse(search["service"]);
+    const via = z.literal("whatsapp").optional().catch(undefined).parse(search["via"]);
+    return { ...(service ? { service } : {}), ...(via ? { via } : {}) };
+  },
   head: () => ({ meta: [{ title: "Request a property service | Nimra Properties" }] }),
   component: ServiceRequest,
 });
 function ServiceRequest() {
   const navigate = Route.useNavigate();
-  const { service } = Route.useSearch();
+  const { service, via } = Route.useSearch();
   return (
     <PublicLayout>
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
@@ -22,6 +24,7 @@ function ServiceRequest() {
         </p>
         <ServiceRequestForm
           initial={service ?? ""}
+          {...(via === "whatsapp" ? { preferredContact: "whatsapp" as const } : {})}
           onSaved={(id, token) => {
             void navigate({
               to: "/service-status/$requestId",
