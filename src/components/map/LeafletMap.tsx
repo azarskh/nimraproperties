@@ -36,6 +36,7 @@ export function LeafletMap({
   const mapRef = useRef<L.Map | null>(null);
   const layerRef = useRef<L.LayerGroup | null>(null);
   const pinRef = useRef<L.Marker | null>(null);
+  const initialFitRef = useRef(Boolean(initialBounds));
   const libRef = useRef<typeof L | null>(null);
   const latest = useRef(sync);
   latest.current = sync;
@@ -117,6 +118,13 @@ export function LeafletMap({
     if (!lib || !map || !layerRef.current) return;
     layerRef.current.clearLayers();
     if (boundsCallback.current) {
+      if (!initialFitRef.current && markers.length) {
+        initialFitRef.current = true;
+        const points = markers.map((marker) => [marker.lat, marker.lng] as [number, number]);
+        if (points.length === 1) map.setView(points[0]!, 14, { animate: false });
+        else map.fitBounds(points, { padding: [32, 32], maxZoom: 14, animate: false });
+        layerRef.current.clearLayers();
+      }
       const groups = new Map<string, MapMarker[]>();
       for (const marker of markers) {
         const point = map.latLngToLayerPoint([marker.lat, marker.lng]);

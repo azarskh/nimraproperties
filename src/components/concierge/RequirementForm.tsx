@@ -125,23 +125,29 @@ export function RequirementForm({
     setBusy(true);
     setError("");
     try {
-      const { data: response, error: failure } = await supabase.rpc(
-        "submit_concierge_requirement",
-        {
-          request_key: key,
-          access_secret: secret,
-          form: {
+      const { data: response, error: failure } = invitation
+        ? await supabase.rpc("submit_concierge_linked_intake", {
+            link: invitation.id,
+            token: invitation.token,
             criteria: criteria as Json,
-            ...(staff && knownContact ? { contact_id: knownContact.id } : {}),
-            name: String(data.get("name") ?? "").trim(),
-            phone: String(data.get("phone") ?? "").trim(),
-            email: String(data.get("email") ?? "").trim(),
+            request_key: key,
+            access_secret: secret,
             consent: data.get("consent") === "on",
-            contact_via: String(data.get("contact_via")),
-            source: staff ? String(data.get("source")) : "website",
-          },
-        },
-      );
+          })
+        : await supabase.rpc("submit_concierge_requirement", {
+            request_key: key,
+            access_secret: secret,
+            form: {
+              criteria: criteria as Json,
+              ...(staff && knownContact ? { contact_id: knownContact.id } : {}),
+              name: String(data.get("name") ?? "").trim(),
+              phone: String(data.get("phone") ?? "").trim(),
+              email: String(data.get("email") ?? "").trim(),
+              consent: data.get("consent") === "on",
+              contact_via: String(data.get("contact_via")),
+              source: staff ? String(data.get("source")) : "website",
+            },
+          });
       const receipt = requirementReceipt.safeParse(response);
       if (failure || !receipt.success) {
         setError("We could not save this request. Check your contact details and try again.");

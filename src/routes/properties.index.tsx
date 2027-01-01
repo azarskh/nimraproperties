@@ -17,6 +17,11 @@ import {
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
 import { isRepresentativePhoto } from "@/components/public/RepresentativePhotoLabel";
+import {
+  hasMapCoordinates,
+  visiblePropertiesForView,
+  type MapBounds,
+} from "@/lib/property-map-results";
 import { LeafletMap } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -400,9 +405,12 @@ function PropertiesPage() {
   const [sheet, setSheet] = useState(false);
   useEffect(() => setDraft(s), [s]);
 
-  const [bounds, setBounds] = useState<[number, number, number, number]>();
+  const [bounds, setBounds] = useState<MapBounds>();
   const page = s.page ?? 1;
   const view = s.view ?? "grid";
+  useEffect(() => {
+    if (view !== "map") setBounds(undefined);
+  }, [view]);
   const hasActiveFilters = Boolean(
     s.q ||
     s.purpose ||
@@ -420,7 +428,7 @@ function PropertiesPage() {
     s.amax != null,
   );
   const { data, isLoading } = useQuery({
-    queryKey: ["properties", s, bounds],
+    queryKey: ["properties", s],
     placeholderData: keepPreviousData,
     queryFn: async () => {
       const filters = {
@@ -439,12 +447,11 @@ function PropertiesPage() {
         minArea: s.amin,
         maxArea: s.amax,
         sort: s.sort,
-        page,
-        bounds: bounds,
+        page: view === "map" ? 1 : page,
         pageSize: view === "map" ? 100 : PAGE_SIZE,
       };
       const result = await listPublicProperties({ data: filters });
-      if (view === "map") {
+      if (view === "map" && !result.error) {
         for (let next = 2; next <= Math.ceil(result.total / 100); next++) {
           const extra = await listPublicProperties({ data: { ...filters, page: next } });
           if (extra.error) throw Error(extra.error);
@@ -501,18 +508,19 @@ function PropertiesPage() {
     setSheet(false);
   };
 
-  const markers = (data?.items ?? [])
-    .filter((p) => p.latitude != null && p.longitude != null)
-    .map((p) => ({
-      id: p.id,
-      lat: p.latitude!,
-      lng: p.longitude!,
-      label: p.title,
-      price: formatPrice(p.price, p.purpose, p.listing_terms),
-      image: p.photo_urls[0] ?? "",
-      representativeImage: isRepresentativePhoto(p.photos[0]),
-      href: `/properties/${p.slug}`,
-    }));
+  const matching = data?.items ?? [];
+  const visibleMapItems = visiblePropertiesForView(matching, "map", bounds);
+  const unmappedCount = matching.filter((p) => !hasMapCoordinates(p)).length;
+  const markers = matching.filter(hasMapCoordinates).map((p) => ({
+    id: p.id,
+    lat: p.latitude,
+    lng: p.longitude,
+    label: p.title,
+    price: formatPrice(p.price, p.purpose, p.listing_terms),
+    image: p.photo_urls[0] ?? "",
+    representativeImage: isRepresentativePhoto(p.photos[0]),
+    href: `/properties/${p.slug}`,
+  }));
 
   return (
     <PublicLayout>
@@ -534,18 +542,6 @@ function PropertiesPage() {
         </Sheet>
 
         <div>
-          {bounds && view !== "map" && (
-            <Button
-              className="mb-3"
-              variant="outline"
-              onClick={() => {
-                setBounds(undefined);
-                void update({ page: undefined });
-              }}
-            >
-              Clear map area
-            </Button>
-          )}
           <div className="mb-4 flex flex-wrap items-center gap-3">
             <h2 className="mr-auto text-lg font-semibold text-primary md:text-xl">
               {isLoading
@@ -645,27 +641,50 @@ function PropertiesPage() {
 
           {view === "map" ? (
             <div className="space-y-4">
-              <div className="overflow-hidden rounded-xl border">
-                <LeafletMap
-                  markers={markers}
-                  initialBounds={bounds}
-                  zoom={11}
-                  onBoundsChange={setBounds}
-                  className="h-[520px] w-full"
-                />
-              </div>
-              <p className="text-xs text-muted-foreground">
-                Approximate locations · Pan or zoom to update results.
-              </p>
+              {data?.error && (
+                <p role="alert" className="text-sm text-destructive">
+                  {data.error}. Please try again.
+                </p>
+              )}
+              {markers.length > 0 ? (
+                <div className="overflow-hidden rounded-xl border">
+                  <LeafletMap
+                    markers={markers}
+                    initialBounds={bounds}
+                    zoom={11}
+                    onBoundsChange={setBounds}
+                    className="h-[520px] w-full"
+                  />
+                </div>
+              ) : (
+                !isLoading &&
+                !data?.error && (
+                  <div className="rounded-xl border bg-secondary p-5">
+                    <h3 className="font-semibold text-primary">Map locations coming soon</h3>
+                    <p className="mt-1 text-sm text-muted-foreground">
+                      {" "}
+                      {matching.length
+                        ? "These properties are available to browse below. Their map positions have not been verified yet; Nimra can confirm the location when arranging a free visit."
+                        : "There are no matching properties with verified map locations."}
+                    </p>
+                  </div>
+                )
+              )}
+              {markers.length > 0 && (
+                <p className="text-xs text-muted-foreground">
+                  Approximate locations · Pan or zoom to update the map cards. Properties awaiting a
+                  map location are always included below.
+                </p>
+              )}
               <div className="grid gap-3 sm:grid-cols-2">
-                {data?.items.map((p) => (
+                {visibleMapItems.map((p) => (
                   <PropertyCard key={p.id} p={p} />
                 ))}
               </div>
-              {data && markers.length < data.items.length && (
+              {unmappedCount > 0 && (
                 <p className="text-xs text-muted-foreground">
-                  {data.items.length - markers.length} properties don't have a map location yet and
-                  are not shown on the map.
+                  {unmappedCount} properties don't have a map location yet and are not shown on the
+                  map.
                 </p>
               )}
             </div>
