@@ -33,6 +33,7 @@ function NewProperty() {
   const [purpose, setPurpose] = useState("sell");
   const [category, setCategory] = useState("residential");
   const [contacts, setContacts] = useState<Tables<"seller_contacts">[]>([]);
+  const [contactSearch, setContactSearch] = useState("");
   const [contactsLoading, setContactsLoading] = useState(true);
   const [selectedContactId, setSelectedContactId] = useState("");
   const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
@@ -40,13 +41,20 @@ function NewProperty() {
   const [propertyType, setPropertyType] = useState("Apartment");
   const detailField = propertyDetailFieldCopy(category);
 
+  const contactQuery = contactSearch.trim().toLowerCase();
+  const matchingContacts = contacts.filter((contact) =>
+    [contact.full_name, contact.email, contact.phone].some((value) =>
+      value?.toLowerCase().includes(contactQuery),
+    ),
+  );
+
   useEffect(() => {
     void (async () => {
       const { data, error } = await supabase
         .from("seller_contacts")
         .select("*")
         .order("full_name", { ascending: true });
-      if (error) toast.error("Could not load seller contacts.");
+      if (error) toast.error("Could not load Owner contacts.");
       setContacts(data ?? []);
       setContactsLoading(false);
     })();
@@ -78,7 +86,7 @@ function NewProperty() {
       !Number.isFinite(price) ||
       price < 0
     ) {
-      setError("Add a title, locality, seller or owner name, and valid price.");
+      setError("Add a title, locality, Owner name, and valid price.");
       return;
     }
     setBusy(true);
@@ -180,7 +188,8 @@ function NewProperty() {
         <p className="text-xs font-semibold uppercase tracking-widest text-gold">Manual entry</p>
         <h1 className="mt-1 text-3xl font-semibold text-primary">Add a property</h1>
         <p className="mt-2 text-sm text-muted-foreground">
-          New listings are saved as drafts. Publishing is a separate admin action.
+          Capture the property basics and link its Owner. Add the asking price, photos and other
+          details when available.
         </p>
       </div>
       <form
@@ -242,69 +251,34 @@ function NewProperty() {
           <Input id="locality" name="locality" required minLength={2} />
         </div>
         <div className="space-y-1.5">
-          <Label htmlFor="price">Expected price (₹) *</Label>
-          <Input id="price" name="price" type="number" required min="0" />
-        </div>
-        <div className="space-y-1.5">
-          <Label htmlFor="bhk">{detailField.label}</Label>
-          {category === "residential" ? (
-            <select
-              id="bhk"
-              name="bhk"
-              className="h-10 w-full rounded-md border bg-card px-3 text-sm"
-            >
-              <option value="">Select configuration</option>
-              {BHK_OPTIONS.filter(
-                (option) => option !== "Not applicable" && option !== "5+ BHK",
-              ).map((option) => (
-                <option key={option}>{option}</option>
-              ))}
-            </select>
-          ) : (
-            <Input id="bhk" name="bhk" placeholder={detailField.placeholder} />
-          )}
-        </div>
-        {category !== "plot" && (
-          <div className="space-y-1.5">
-            <Label htmlFor="carpet_area">Carpet area (sq ft)</Label>
-            <Input id="carpet_area" step="any" name="carpet_area" type="number" min="0" />
-          </div>
-        )}
-        {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
-        <label>
-          Negotiated price (₹) · Admin only
-          <Input type="number" min="0" name="negotiated" />
-        </label>
-        <section className="col-span-full space-y-2">
-          <h3 className="text-sm font-semibold">Property map location</h3>
-          <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
-          <MapPicker value={pin} onChange={setPin} />
-        </section>
-        <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
-        <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="address">Address</Label>
-          <Input id="address" name="address" />
-        </div>
-        <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="description">Description</Label>
-          <Textarea id="description" name="description" rows={4} maxLength={4000} />
-        </div>
-        <div className="space-y-2 md:col-span-2">
-          <Label>Amenities</Label>
-          <p className="text-xs text-muted-foreground">
-            Select every facility available at this property.
-          </p>
-          <AmenitySelector value={amenities} onChange={setAmenities} />
+          <Label htmlFor="price">Expected price (₹)</Label>
+          <Input
+            id="price"
+            name="price"
+            type="number"
+            min="1"
+            placeholder="Add an asking price before publishing"
+          />
         </div>
         <div className="space-y-1 md:col-span-2">
-          <h2 className="text-lg font-semibold text-primary">Seller / owner details</h2>
+          <h2 className="text-lg font-semibold text-primary">Owner details</h2>
           <p className="text-sm text-muted-foreground">
             Choose an existing contact or add one. This private record is for the Nimra team; it
-            does not create a seller login.
+            does not create a Owner account.
           </p>
         </div>
         <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="seller_contact">Seller contact</Label>
+          <Label htmlFor="owner-contact-search">Find an existing Owner</Label>
+          <Input
+            id="owner-contact-search"
+            value={contactSearch}
+            placeholder="Search by name, phone or email"
+            onChange={(event) => setContactSearch(event.target.value)}
+          />
+          {contactQuery && !contactsLoading && matchingContacts.length === 0 && (
+            <p className="text-sm text-muted-foreground">No existing contacts match this search.</p>
+          )}
+          <Label htmlFor="seller_contact">Owner contact</Label>
           <select
             id="seller_contact"
             value={selectedContactId}
@@ -312,14 +286,18 @@ function NewProperty() {
             disabled={contactsLoading}
             className="h-10 w-full rounded-md border bg-card px-3 text-sm"
           >
-            <option value="">Create a new seller contact</option>
-            {contacts.map((contact) => (
-              <option key={contact.id} value={contact.id}>
-                {contact.full_name}
-                {contact.email ? ` · ${contact.email}` : ""}
-                {contact.phone ? ` · ${contact.phone}` : ""}
-              </option>
-            ))}
+            <option value="">Create a new Owner contact</option>
+            {contacts
+              .filter(
+                (contact) => contact.id === selectedContactId || matchingContacts.includes(contact),
+              )
+              .map((contact) => (
+                <option key={contact.id} value={contact.id}>
+                  {contact.full_name}
+                  {contact.email ? ` · ${contact.email}` : ""}
+                  {contact.phone ? ` · ${contact.phone}` : ""}
+                </option>
+              ))}
           </select>
         </div>
         {selectedContactId ? (
@@ -344,7 +322,7 @@ function NewProperty() {
         ) : (
           <>
             <div className="space-y-1.5">
-              <Label htmlFor="owner_name">Seller / owner name *</Label>
+              <Label htmlFor="owner_name">Owner name *</Label>
               <Input id="owner_name" name="owner_name" required minLength={2} maxLength={100} />
             </div>
             <div className="space-y-1.5">
@@ -356,65 +334,123 @@ function NewProperty() {
               <Input id="owner_email" name="owner_email" type="email" />
             </div>
             <div className="space-y-1.5 md:col-span-2">
-              <Label htmlFor="owner_address">Seller / owner address (private)</Label>
+              <Label htmlFor="owner_address">Owner address (private)</Label>
               <Input id="owner_address" name="owner_address" autoComplete="street-address" />
             </div>
           </>
         )}
-        <div className="space-y-1.5 md:col-span-2">
-          <Label htmlFor="photos">Property photos (up to 8, 10 MB each)</Label>
-          <Input
-            id="photos"
-            className="peer sr-only"
-            type="file"
-            accept="image/*"
-            multiple
-            onChange={(e) => {
-              const selected = Array.from(e.target.files ?? []);
-              if (
-                files.length + selected.length > 8 ||
-                selected.some((f) => !f.type.startsWith("image/") || f.size > 10 * 1024 * 1024)
-              ) {
-                toast.error("Choose up to 8 images, each no larger than 10 MB.");
-              } else {
-                setFiles((current) => [
-                  ...current,
-                  ...selected.map((file) => ({
-                    id: crypto.randomUUID(),
-                    file,
-                    category: "Other" as const,
-                  })),
-                ]);
-              }
-              e.target.value = "";
-            }}
-          />
-          <label
-            htmlFor="photos"
-            className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed bg-background px-4 py-5 text-sm text-muted-foreground hover:border-primary hover:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
-          >
-            <ImagePlus className="h-5 w-5" aria-hidden="true" /> Choose photos
-          </label>
-          <p className="text-xs text-muted-foreground">
-            {files.length
-              ? `${files.length} of 8 photos selected. Images upload when you save the draft.`
-              : "Images are stored in the existing Supabase property photo bucket when you save."}
-          </p>
-          <PhotoPreviewGrid
-            photos={files.map((photo) => ({
-              id: photo.id,
-              name: photo.file.name,
-              src: photoPreviews[photo.id] ?? "",
-              category: photo.category,
-            }))}
-            onCategoryChange={(id, category) =>
-              setFiles((current) =>
-                current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
-              )
-            }
-            onRemove={(id) => setFiles((current) => current.filter((photo) => photo.id !== id))}
-          />
-        </div>
+        <details className="col-span-full rounded-lg border p-4">
+          <summary className="cursor-pointer font-semibold text-primary">
+            Property details, location and photos
+          </summary>
+          <div className="mt-4 grid gap-4 md:grid-cols-2">
+            <div className="space-y-1.5">
+              <Label htmlFor="bhk">{detailField.label}</Label>
+              {category === "residential" ? (
+                <select
+                  id="bhk"
+                  name="bhk"
+                  className="h-10 w-full rounded-md border bg-card px-3 text-sm"
+                >
+                  <option value="">Select configuration</option>
+                  {BHK_OPTIONS.filter(
+                    (option) => option !== "Not applicable" && option !== "5+ BHK",
+                  ).map((option) => (
+                    <option key={option}>{option}</option>
+                  ))}
+                </select>
+              ) : (
+                <Input id="bhk" name="bhk" placeholder={detailField.placeholder} />
+              )}
+            </div>
+            {category !== "plot" && (
+              <div className="space-y-1.5">
+                <Label htmlFor="carpet_area">Carpet area (sq ft)</Label>
+                <Input id="carpet_area" step="any" name="carpet_area" type="number" min="0" />
+              </div>
+            )}
+            {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
+            <label>
+              Negotiated price (₹) · Admin only
+              <Input type="number" min="0" name="negotiated" />
+            </label>
+            <section className="col-span-full space-y-2">
+              <h3 className="text-sm font-semibold">Property map location</h3>
+              <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
+              <MapPicker value={pin} onChange={setPin} />
+            </section>
+            <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="address">Address</Label>
+              <Input id="address" name="address" />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="description">Description</Label>
+              <Textarea id="description" name="description" rows={4} maxLength={4000} />
+            </div>
+            <div className="space-y-2 md:col-span-2">
+              <Label>Amenities</Label>
+              <p className="text-xs text-muted-foreground">
+                Select every facility available at this property.
+              </p>
+              <AmenitySelector value={amenities} onChange={setAmenities} />
+            </div>
+            <div className="space-y-1.5 md:col-span-2">
+              <Label htmlFor="photos">Property photos (up to 8, 10 MB each)</Label>
+              <Input
+                id="photos"
+                className="peer sr-only"
+                type="file"
+                accept="image/*"
+                multiple
+                onChange={(e) => {
+                  const selected = Array.from(e.target.files ?? []);
+                  if (
+                    files.length + selected.length > 8 ||
+                    selected.some((f) => !f.type.startsWith("image/") || f.size > 10 * 1024 * 1024)
+                  ) {
+                    toast.error("Choose up to 8 images, each no larger than 10 MB.");
+                  } else {
+                    setFiles((current) => [
+                      ...current,
+                      ...selected.map((file) => ({
+                        id: crypto.randomUUID(),
+                        file,
+                        category: "Other" as const,
+                      })),
+                    ]);
+                  }
+                  e.target.value = "";
+                }}
+              />
+              <label
+                htmlFor="photos"
+                className="flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-lg border border-dashed bg-background px-4 py-5 text-sm text-muted-foreground hover:border-primary hover:text-primary peer-focus-visible:ring-2 peer-focus-visible:ring-ring"
+              >
+                <ImagePlus className="h-5 w-5" aria-hidden="true" /> Choose photos
+              </label>
+              <p className="text-xs text-muted-foreground">
+                {files.length
+                  ? `${files.length} of 8 photos selected. Images upload when you save the draft.`
+                  : "Images are stored in the existing Supabase property photo bucket when you save."}
+              </p>
+              <PhotoPreviewGrid
+                photos={files.map((photo) => ({
+                  id: photo.id,
+                  name: photo.file.name,
+                  src: photoPreviews[photo.id] ?? "",
+                  category: photo.category,
+                }))}
+                onCategoryChange={(id, category) =>
+                  setFiles((current) =>
+                    current.map((photo) => (photo.id === id ? { ...photo, category } : photo)),
+                  )
+                }
+                onRemove={(id) => setFiles((current) => current.filter((photo) => photo.id !== id))}
+              />
+            </div>
+          </div>
+        </details>
         {error && (
           <p
             role="alert"

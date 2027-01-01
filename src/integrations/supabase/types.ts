@@ -1022,6 +1022,7 @@ export type Database = {
         };
         Returns: Json;
       };
+      admin_mark_concierge_follow_up: { Args: { requirement: string }; Returns: undefined };
       admin_concierge_detail: { Args: { requirement: string }; Returns: Json };
       update_concierge_criteria: {
         Args: { requirement: string; criteria: Json; access_secret?: string | null };

@@ -382,8 +382,8 @@ function RequirementRecord({ requirement }: { requirement: string }) {
           <h2 className="font-semibold text-primary">Available property matches</h2>
           {matches.length === 0 ? (
             <p>
-              No currently available properties match the requested transaction type. Keep this
-              request open for follow-up.
+              No currently available properties match the requested transaction type.
+              {record.status === "follow_up" && " This requirement is open for follow-up."}
             </p>
           ) : (
             <ul className="divide-y rounded-lg border bg-card">
@@ -422,6 +422,20 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                 );
               })}
             </ul>
+          )}
+          {record.status === "matching" && (
+            <Button
+              variant="outline"
+              disabled={saving}
+              onClick={() =>
+                void mutate(
+                  () => supabase.rpc("admin_mark_concierge_follow_up", { requirement }),
+                  "Requirement kept open for follow-up.",
+                )
+              }
+            >
+              Keep open for follow-up
+            </Button>
           )}
           <Button
             disabled={saving || !selected.length}

@@ -374,3 +374,67 @@ begin
   then raise exception 'Signed-in agreement acceptance failed';end if;
 end
 $deal_ack$;
+
+do $matching_follow_up$
+declare
+  staff uuid:='00000000-0000-4000-8000-000000000001';
+  seeker uuid:='00000000-0000-4000-8000-000000000002';
+  owner_account uuid:='00000000-0000-4000-8000-000000000003';
+  request_id uuid;
+  request_form jsonb;
+  requirement uuid;
+  draft uuid;
+  contact uuid;
+begin
+  perform set_config('request.jwt.claim.sub',seeker::text,true);
+  set local role authenticated;
+  requirement:=(public.submit_concierge_requirement(
+    '{"name":"Synthetic follow-up","phone":"9000098701","contact_via":"website","consent":true,"criteria":{"purpose":"sell"}}',
+    gen_random_uuid(),repeat('9',64))->>'id')::uuid;
+  begin
+    perform public.admin_mark_concierge_follow_up(requirement);
+    raise exception 'Non-admin marked a requirement for follow-up';
+  exception when insufficient_privilege then null;
+  end;
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+  perform public.admin_mark_concierge_follow_up(requirement);
+  perform public.admin_mark_concierge_follow_up(requirement);
+  reset role;
+  if (select r.status from public.concierge_requirements r where r.id=requirement)<>'follow_up'
+    or (select count(*) from public.customer_notifications n where n.entity_id=requirement
+      and n.title='Nimra is still looking for matching properties')<>1 then
+    raise exception 'Follow-up state or deduped notification is missing';
+  end if;
+  select id into strict contact from public.seller_contacts where auth_user_id=owner_account;
+  insert into public.properties(seller_contact_id,seller_user_id,slug,title,property_type,locality,purpose,status,price)
+    values(contact,owner_account,'rollback-qa-unpriced-0076','Synthetic draft','Apartment','Dhanori','sell','draft',0)
+    returning id into draft;
+  begin
+    update public.properties set status='published' where id=draft;
+    raise exception 'An unpriced draft was published';
+  exception when invalid_parameter_value then null;
+  end;
+  update public.properties set price=6000000,status='published' where id=draft;
+  if (select p.status from public.properties p where p.id=draft)<>'published' then
+    raise exception 'A priced draft could not be published';
+  end if;
+  request_form:=jsonb_build_object('name','Synthetic Owner','phone','9000098701','contact_via','website',
+    'source','website','consent',true,'location','Synthetic draft','property_id',draft,'items',
+    '[{"code":"photography","notes":"Photograph the listed rooms"}]'::jsonb);
+  perform set_config('request.jwt.claim.sub',seeker::text,true);
+  set local role authenticated;
+  begin
+    perform public.submit_concierge_services(request_form,gen_random_uuid(),repeat('7',64));
+    raise exception 'Seeker submitted a service for someone else’s property';
+  exception when raise_exception then
+    if sqlerrm<>'Choose one of your own listings' then raise;end if;
+  end;
+  perform set_config('request.jwt.claim.sub',owner_account::text,true);
+  request_id:=(public.submit_concierge_services(request_form,gen_random_uuid(),repeat('7',64))->>'id')::uuid;
+  reset role;
+  if not exists(select 1 from public.owner_service_requests where concierge_request_id=request_id
+    and owner_id=owner_account and property_id=draft) then
+    raise exception 'Owner service did not link to the selected listing';
+  end if;
+end
+$matching_follow_up$;

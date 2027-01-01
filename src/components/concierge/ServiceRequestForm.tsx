@@ -1,4 +1,5 @@
-import { useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { z } from "zod";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -6,6 +7,15 @@ import { supabase } from "@/integrations/supabase/client";
 import { newConciergeSecret, requirementReceipt } from "@/lib/concierge";
 import { usePublicServices } from "@/lib/public-services";
 import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
+
+const listingSchema = z.object({
+  id: z.string().uuid(),
+  slug: z.string(),
+  title: z.string(),
+  locality: z.string().nullable(),
+  status: z.string(),
+});
+type OwnedListing = z.infer<typeof listingSchema>;
 
 export function ServiceRequestForm({
   initial,
@@ -25,6 +35,39 @@ export function ServiceRequestForm({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<{ key: string; token: string } | null>(null);
+  const [listings, setListings] = useState<OwnedListing[]>([]);
+  const [listingId, setListingId] = useState("");
+  const [listingsUnavailable, setListingsUnavailable] = useState(false);
+  const listing = listings.find((item) => item.id === listingId);
+
+  useEffect(() => {
+    if (staff || visualPreview) return;
+    let active = true;
+    void (async () => {
+      try {
+        const {
+          data: { session },
+        } = await supabase.auth.getSession();
+        if (!session || !active) return;
+        const kind = await supabase.rpc("customer_kind");
+        if (kind.error) throw kind.error;
+        if (kind.data !== "seller" || !active) return;
+        const { data, error } = await supabase.rpc("my_listings");
+        if (error) throw error;
+        const owned = listingSchema.array().parse(data);
+        if (active)
+          setListings(
+            owned.filter((item) => item.status === "published" && !item.slug.startsWith("demo-")),
+          );
+      } catch {
+        if (active) setListingsUnavailable(true);
+      }
+    })();
+    return () => {
+      active = false;
+    };
+  }, [staff]);
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (busy || visualPreview || !selected.length) return;
@@ -40,7 +83,10 @@ export function ServiceRequestForm({
           name: String(form.get("name") ?? ""),
           phone: String(form.get("phone") ?? ""),
           email: String(form.get("email") ?? ""),
-          location: String(form.get("location") ?? ""),
+          location: listing
+            ? [listing.title, listing.locality].filter(Boolean).join(", ").slice(0, 150)
+            : String(form.get("location") ?? ""),
+          property_id: listing?.id ?? null,
           preferred_date: String(form.get("date") ?? ""),
           consent: form.has("consent"),
           contact_via: String(form.get("contact_via")),
@@ -106,14 +152,37 @@ export function ServiceRequestForm({
           </label>
         ))}
       <div className="grid gap-3 sm:grid-cols-2">
-        <label className="space-y-1 text-sm">
+        {listings.length > 0 && (
+          <label className="space-y-1 text-sm">
+            <span>Choose a property</span>
+            <select
+              className="h-10 w-full rounded-md border bg-background px-3"
+              value={listingId}
+              onChange={(event) => setListingId(event.target.value)}
+            >
+              <option value="">Enter property details</option>
+              {listings.map((item) => (
+                <option key={item.id} value={item.id}>
+                  {[item.title, item.locality].filter(Boolean).join(" · ")}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+        {listingsUnavailable && (
+          <p role="status" className="text-sm text-muted-foreground">
+            Your listings could not load. You can enter the property details below.
+          </p>
+        )}
+        <label hidden={Boolean(listing)} className="space-y-1 text-sm">
           <span>Property and locality</span>
           <Input
             name="location"
             minLength={2}
             maxLength={150}
             placeholder="For example, apartment in Dhanori"
-            required
+            disabled={Boolean(listing)}
+            required={!listing}
           />
         </label>
         <label className="space-y-1 text-sm">
