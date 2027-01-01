@@ -12,7 +12,6 @@ import {
   CalendarCheck,
   ChevronLeft,
   ChevronRight,
-  ImageOff,
   MapPin,
   MessageSquare,
   Navigation,
@@ -21,6 +20,7 @@ import {
 } from "lucide-react";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { PropertyCard } from "@/components/public/PropertyCard";
+import { PropertyPhotoPlaceholder } from "@/components/public/PropertyPhotoPlaceholder";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
 import { ManagedVisitRequest } from "@/components/public/ManagedVisitRequest";
 import { LeadForm, EnquiryDialog } from "@/components/public/LeadForms";
@@ -225,8 +225,8 @@ function PropertyDetail() {
               )}
             </Carousel>
           ) : (
-            <div className="grid aspect-[16/10] place-items-center rounded-xl bg-secondary text-muted-foreground">
-              <ImageOff className="size-10" aria-label="No listing photos" />
+            <div className="aspect-[16/10] overflow-hidden rounded-xl">
+              <PropertyPhotoPlaceholder property={prop} size="detail" />
             </div>
           )}
           {n > 1 && (

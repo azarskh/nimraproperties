@@ -6,6 +6,7 @@ import { ConciergeVisitForm } from "@/components/concierge/ConciergeVisitForm";
 import { ConciergeVisitSchedule } from "@/components/concierge/ConciergeVisitSchedule";
 import { VisitFeedback } from "@/components/concierge/VisitFeedback";
 import { SaveHeart } from "@/components/public/Saved";
+import { PropertyPhotoPlaceholder } from "@/components/public/PropertyPhotoPlaceholder";
 import { supabase } from "@/integrations/supabase/client";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
 import { conciergeVisit, requirementSecret } from "@/lib/concierge";
@@ -122,18 +123,23 @@ function Collection() {
             </p>
             <ul className="grid gap-3 sm:grid-cols-2">
               {record.properties.map((item, index) => {
-                const image = photos.find((photo) => photo.id === item.id)?.photo_urls[0];
+                const listing = photos.find((photo) => photo.id === item.id);
+                const image = listing?.photo_urls[0];
                 const picked = item.id !== null && ids.includes(item.id);
                 return (
                   <li key={item.id ?? index} className="overflow-hidden rounded-xl border bg-card">
-                    {image && (
+                    {image ? (
                       <img
                         src={image}
                         alt=""
                         loading="lazy"
                         className="aspect-[16/9] w-full object-cover"
                       />
-                    )}
+                    ) : listing && item.available ? (
+                      <div className="aspect-[16/9]">
+                        <PropertyPhotoPlaceholder property={listing} />
+                      </div>
+                    ) : null}
                     <div className="space-y-2 p-4">
                       <h2 className="font-semibold text-primary">
                         {item.slug ? (

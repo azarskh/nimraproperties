@@ -1,6 +1,7 @@
 import { key, guestIds } from "@/lib/guest-saves";
 import { useContext, useEffect, useState, type ReactNode } from "react";
-import { Heart, ImageOff } from "lucide-react";
+import { Heart } from "lucide-react";
+import { PropertyPhotoPlaceholder } from "./PropertyPhotoPlaceholder";
 import { toast } from "sonner";
 import { supabase } from "@/integrations/supabase/client";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
@@ -286,7 +287,7 @@ export function SavedList({ limit }: { limit?: number }) {
                     src={p.photo_urls[0]}
                   />
                 ) : (
-                  <ImageOff className="size-5 text-muted-foreground" />
+                  <PropertyPhotoPlaceholder property={p} size="thumbnail" />
                 )}
               </Link>
               <div className="min-w-0">
