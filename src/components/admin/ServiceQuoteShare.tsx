@@ -9,32 +9,40 @@ import {
 } from "@/lib/service-quotes";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { QuoteWhatsAppAction } from "@/components/admin/QuoteWhatsAppAction";
 
 export function ServiceQuoteShare({
   record,
   customer,
   privateLink,
+  ensurePrivateLink,
+  disabled = false,
 }: {
   record: ServiceQuoteRecord;
   customer?: { full_name: string; phone: string; contact_via: string; verified_at: string | null };
   privateLink?: string;
+  ensurePrivateLink?: (() => Promise<string>) | undefined;
+  disabled?: boolean;
 }) {
   const [excluded, setExcluded] = useState<string[]>([]);
   const [message, setMessage] = useState("");
   const [copyStatus, setCopyStatus] = useState("");
+  const [copying, setCopying] = useState(false);
   const offers = offeredServiceQuotes(record);
   const chosen = offers.filter((line) => !excluded.includes(line.quote.id));
   const recipient = normalizeWhatsAppRecipient(customer?.phone ?? "");
-  const content = chosen.length
-    ? serviceQuoteMessage({
-        record,
-        lines: chosen,
-        customerName: customer?.full_name ?? "there",
-        privateLink: privateLink ?? "",
-        verified: Boolean(customer?.verified_at),
-        message,
-      })
-    : "";
+  const contentForLink = (link?: string) =>
+    chosen.length
+      ? serviceQuoteMessage({
+          record,
+          lines: chosen,
+          customerName: customer?.full_name ?? "there",
+          privateLink: link ?? "",
+          verified: Boolean(customer?.verified_at),
+          message,
+        })
+      : "";
+  const content = contentForLink(customer?.verified_at ? privateLink : undefined);
   const draft = recipient && content ? whatsappDraft(recipient, content) : null;
   const longDraft = Boolean(draft && draft.length > 7000);
   const amount = serviceQuoteCurrency.format(
@@ -122,8 +130,8 @@ export function ServiceQuoteShare({
           )}
           {customer?.verified_at && !privateLink && (
             <p className="text-sm text-muted-foreground">
-              The quote can be shared without replacing an existing private link. Prepare a new
-              private link above only if one is needed.
+              Sharing or copying the quotation automatically attaches a private tracking link.
+              Previously shared links remain valid.
             </p>
           )}
           {!chosen.length && (
@@ -132,29 +140,45 @@ export function ServiceQuoteShare({
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            {draft && !longDraft ? (
-              <Button asChild>
-                <a href={draft} target="_blank" rel="noreferrer">
-                  Share selected quotes on WhatsApp
-                </a>
-              </Button>
-            ) : (
-              <Button disabled>Share selected quotes on WhatsApp</Button>
-            )}
+            <QuoteWhatsAppAction
+              recipient={recipient}
+              verified={Boolean(customer?.verified_at)}
+              {...(privateLink ? { privateLink } : {})}
+              ensurePrivateLink={ensurePrivateLink}
+              contentForLink={contentForLink}
+              label="Share selected quotes on WhatsApp"
+              disabled={disabled || copying || !chosen.length}
+            />
             <Button
               type="button"
               variant="outline"
-              disabled={!content}
+              disabled={!content || copying || disabled}
               onClick={async () => {
+                setCopying(true);
+                let text = content;
                 try {
-                  await navigator.clipboard.writeText(content);
+                  if (customer?.verified_at && ensurePrivateLink)
+                    text = contentForLink(await ensurePrivateLink());
+                } catch (error) {
+                  setCopyStatus(
+                    error instanceof Error
+                      ? error.message
+                      : "Could not prepare a private link. Try copying again.",
+                  );
+                  setCopying(false);
+                  return;
+                }
+                try {
+                  await navigator.clipboard.writeText(text);
                   setCopyStatus("Quotation copied.");
                 } catch {
                   setCopyStatus("Copy the quotation from the preview below.");
+                } finally {
+                  setCopying(false);
                 }
               }}
             >
-              Copy quotation text
+              {copying ? "Preparing quotation..." : "Copy quotation text"}
             </Button>
             {longDraft && recipient && (
               <Button asChild variant="outline">

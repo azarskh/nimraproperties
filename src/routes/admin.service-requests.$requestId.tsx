@@ -1,5 +1,6 @@
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { ServiceQuoteShare } from "@/components/admin/ServiceQuoteShare";
+import { QuoteWhatsAppAction } from "@/components/admin/QuoteWhatsAppAction";
 import {
   offeredServiceQuotes,
   serviceQuoteCurrency,
@@ -7,7 +8,7 @@ import {
   serviceQuoteReference,
 } from "@/lib/service-quotes";
 import { createFileRoute, Link } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { Appointments } from "@/components/Appointments";
 import { ConciergeServicePayment } from "@/components/concierge/ConciergeServicePayment";
@@ -42,7 +43,11 @@ function RequestWorkspace({ request }: { request: string }) {
   const [record, setRecord] = useState<z.infer<typeof serviceRecord> | null>();
   const [customer, setCustomer] = useState<z.infer<typeof serviceQueueEntry>>();
   const [notice, setNotice] = useState<{ error: boolean; text: string }>();
-  const [link, setLink] = useState("");
+  const [trackingLink, setTrackingLink] = useState<{ url: string; expiresAt: number }>();
+  const trackingRef = useRef<{ url: string; expiresAt: number } | null>(null);
+  const pendingLink = useRef<Promise<string> | null>(null);
+  const [linkBusy, setLinkBusy] = useState(false);
+  const link = trackingLink && trackingLink.expiresAt > Date.now() + 30000 ? trackingLink.url : "";
   const [busy, setBusy] = useState(false);
   const [revision, refresh] = useState(0);
   useEffect(() => {
@@ -68,6 +73,53 @@ function RequestWorkspace({ request }: { request: string }) {
       active = false;
     };
   }, [request, revision]);
+  function rememberTrackingLink(token: string, expiresAt: number) {
+    if (!/^[0-9a-f]{64}$/.test(token) || !Number.isFinite(expiresAt) || expiresAt <= Date.now())
+      throw Error("The private tracking link could not be prepared. Try again.");
+    const result = {
+      url: new URL("/service-status/" + encodeURIComponent(request) + "#" + token, productionOrigin)
+        .href,
+      expiresAt,
+    };
+    trackingRef.current = result;
+    setTrackingLink(result);
+    return result.url;
+  }
+  function ensurePrivateLink(): Promise<string> {
+    if (!customer?.verified_at)
+      return Promise.reject(
+        new Error("Verify the contact first before sharing a private tracking link."),
+      );
+    const current = trackingRef.current;
+    if (current && current.expiresAt > Date.now() + 30000) return Promise.resolve(current.url);
+    if (pendingLink.current) return pendingLink.current;
+    setLinkBusy(true);
+    const promise = (async () => {
+      try {
+        const result = await supabase.rpc("admin_issue_concierge_service_link", { request });
+        if (result.error) {
+          if (result.error.message.startsWith("Too many active private links"))
+            throw Error(
+              "The service request has reached its private link limit. Use Replace all private links above only if previously shared links can stop working.",
+            );
+          throw Error(
+            "Could not prepare the private tracking link. Verify the contact or try again.",
+          );
+        }
+        const parsed = z
+          .object({ token: z.string(), expires_at: z.string() })
+          .safeParse(result.data);
+        if (!parsed.success)
+          throw Error("The private tracking link could not be prepared. Try again.");
+        return rememberTrackingLink(parsed.data.token, Date.parse(parsed.data.expires_at));
+      } finally {
+        pendingLink.current = null;
+        setLinkBusy(false);
+      }
+    })();
+    pendingLink.current = promise;
+    return promise;
+  }
   async function mutation(action: () => PromiseLike<{ error: unknown }>, message: string) {
     if (busy) return;
     setBusy(true);
@@ -161,7 +213,7 @@ function RequestWorkspace({ request }: { request: string }) {
                 <h3 className="font-medium">Select and share the quotation</h3>
                 <p className="text-sm">
                   Choose saved items, review the scope and total, then open the WhatsApp draft and
-                  send it.
+                  send it. Verified customers automatically get a private tracking link.
                 </p>
                 <p className="text-xs font-semibold text-primary">
                   {offeredServiceQuotes(record).length} current quotes ready to share
@@ -218,17 +270,23 @@ function RequestWorkspace({ request }: { request: string }) {
               ) : (
                 <Button
                   variant="outline"
-                  disabled={busy}
-                  onClick={() =>
+                  disabled={busy || linkBusy}
+                  onClick={() => {
+                    if (
+                      !window.confirm(
+                        "Replace all private tracking links for this service request? Previously shared links will stop working.",
+                      )
+                    )
+                      return;
                     void mutation(async () => {
                       const result = await supabase.rpc("admin_service_share_link", { request });
                       if (result.data)
-                        setLink(`${productionOrigin}/service-status/${request}#${result.data}`);
+                        rememberTrackingLink(result.data, Date.now() + 30 * 86400000);
                       return { error: result.error };
-                    }, "Private link prepared. The previous guest link is revoked.")
-                  }
+                    }, "Private link prepared. All previous tracking links are revoked.");
+                  }}
                 >
-                  Prepare or replace private link
+                  Replace all private links
                 </Button>
               )}
               {link && <p className="break-all select-all text-xs">{link}</p>}
@@ -254,7 +312,9 @@ function RequestWorkspace({ request }: { request: string }) {
               </div>
               <p className="text-xs text-muted-foreground">
                 WhatsApp opens a message draft for manual review and sending. Verify the customer
-                before generating their private tracking link; save quotations first.
+                before sharing a private tracking link. Saved quotations attach a link automatically
+                after verification without revoking previous links. Use Replace all private links
+                only when you intend earlier links to stop working.
               </p>
             </section>
           )}
@@ -262,6 +322,8 @@ function RequestWorkspace({ request }: { request: string }) {
             record={record}
             {...(customer ? { customer } : {})}
             privateLink={link}
+            ensurePrivateLink={ensurePrivateLink}
+            disabled={busy}
           />
           <section
             id="service-quotes"
@@ -280,33 +342,28 @@ function RequestWorkspace({ request }: { request: string }) {
                       {serviceQuoteCurrency.format(line.quote.amount / 100)}
                     </p>
                     <p className="whitespace-pre-wrap break-words">{line.quote.scope}</p>
-                    {line.quote.status === "offered" &&
-                      recipient &&
-                      customer &&
-                      (() => {
-                        const selected = offeredServiceQuotes(record).filter(
-                          (item) => item.id === line.id,
-                        );
-                        const content = serviceQuoteMessage({
-                          record,
-                          lines: selected,
-                          customerName: customer.full_name,
-                          verified: Boolean(customer.verified_at),
-                          privateLink: link,
-                        });
-                        const href = whatsappDraft(recipient, content);
-                        return href && href.length <= 7000 ? (
-                          <Button asChild variant="outline">
-                            <a href={href} target="_blank" rel="noreferrer">
-                              Share this quote on WhatsApp
-                            </a>
-                          </Button>
-                        ) : (
-                          <a href="#quote-sharing" className="underline text-primary">
-                            Copy or share this quotation above
-                          </a>
-                        );
-                      })()}
+                    {line.quote.status === "offered" && recipient && customer && (
+                      <QuoteWhatsAppAction
+                        recipient={recipient}
+                        verified={Boolean(customer.verified_at)}
+                        privateLink={link}
+                        ensurePrivateLink={ensurePrivateLink}
+                        disabled={busy}
+                        variant="outline"
+                        label="Share this quote on WhatsApp"
+                        contentForLink={(privateLink) =>
+                          serviceQuoteMessage({
+                            record,
+                            lines: offeredServiceQuotes(record).filter(
+                              (item) => item.id === line.id,
+                            ),
+                            customerName: customer.full_name,
+                            verified: Boolean(customer.verified_at),
+                            privateLink: privateLink ?? "",
+                          })
+                        }
+                      />
+                    )}
                     {line.quote.response && <p>Response: {line.quote.response}</p>}
                   </div>
                 )}

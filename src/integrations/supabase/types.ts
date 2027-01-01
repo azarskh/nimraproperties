@@ -993,6 +993,7 @@ export type Database = {
       open_concierge_service: { Args: { request: string; token?: string | null }; Returns: Json };
       admin_concierge_service_queue: { Args: never; Returns: Json };
       admin_service_share_link: { Args: { request: string }; Returns: string };
+      admin_issue_concierge_service_link: { Args: { request: string }; Returns: Json };
       admin_offer_concierge_service: {
         Args: { line: string; scope: string; fee_paise: number };
         Returns: undefined;
