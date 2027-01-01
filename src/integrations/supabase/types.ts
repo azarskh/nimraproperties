@@ -920,6 +920,11 @@ export type Database = {
         Returns: Json;
       };
       my_concierge_requirements: { Args: never; Returns: Json };
+      concierge_deal_terms: { Args: { deal: string }; Returns: Json };
+      accept_concierge_deal_terms: {
+        Args: { deal: string; version: string; accepted: boolean };
+        Returns: undefined;
+      };
       prepare_concierge_deal: {
         Args: {
           requirement: string;
@@ -956,6 +961,21 @@ export type Database = {
       submit_concierge_services: {
         Args: { form: Json; request_key: string; access_secret: string };
         Returns: Json;
+      };
+      concierge_service_payment: { Args: { quote: string }; Returns: Json };
+      submit_concierge_service_proof: {
+        Args: { quote: string; transaction_reference: string; screenshot: string };
+        Returns: string;
+      };
+      review_concierge_service_receipt: {
+        Args: {
+          receipt: string;
+          received: boolean;
+          actual_amount: number | null;
+          actual_reference: string | null;
+          note: string;
+        };
+        Returns: undefined;
       };
       open_concierge_service: { Args: { request: string; token?: string | null }; Returns: Json };
       admin_concierge_service_queue: { Args: never; Returns: Json };

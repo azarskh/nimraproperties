@@ -3,6 +3,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
+import { ConciergeServicePayment } from "@/components/concierge/ConciergeServicePayment";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -78,6 +79,9 @@ function ServiceStatus() {
                       {(item.quote.amount / 100).toLocaleString("en-IN")}
                     </p>
                     <p className="whitespace-pre-wrap text-sm">{item.quote.scope}</p>
+                    {item.quote.status === "accepted" && item.quote.amount > 0 && (
+                      <ConciergeServicePayment quote={item.quote.id} />
+                    )}
                     {item.quote.status === "offered" ? (
                       <form
                         className="space-y-2"

@@ -34,6 +34,7 @@ import { Route as AdminVisitsRouteImport } from './routes/admin.visits'
 import { Route as BuyerDashboardRouteImport } from './routes/buyer.dashboard'
 import { Route as BuyerLoginRouteImport } from './routes/buyer.login'
 import { Route as CollectionCollectionIdRouteImport } from './routes/collection.$collectionId'
+import { Route as DealAgreementDealIdRouteImport } from './routes/deal-agreement.$dealId'
 import { Route as ListingReviewReviewIdRouteImport } from './routes/listing-review.$reviewId'
 import { Route as PropertiesIndexRouteImport } from './routes/properties.index'
 import { Route as PropertiesSlugRouteImport } from './routes/properties.$slug'
@@ -189,6 +190,11 @@ const BuyerLoginRoute = BuyerLoginRouteImport.update({
 const CollectionCollectionIdRoute = CollectionCollectionIdRouteImport.update({
   id: '/collection/$collectionId',
   path: '/collection/$collectionId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DealAgreementDealIdRoute = DealAgreementDealIdRouteImport.update({
+  id: '/deal-agreement/$dealId',
+  path: '/deal-agreement/$dealId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ListingReviewReviewIdRoute = ListingReviewReviewIdRouteImport.update({
@@ -380,6 +386,7 @@ export interface FileRoutesByFullPath {
   '/buyer/dashboard': typeof BuyerDashboardRoute
   '/buyer/login': typeof BuyerLoginRoute
   '/collection/$collectionId': typeof CollectionCollectionIdRoute
+  '/deal-agreement/$dealId': typeof DealAgreementDealIdRoute
   '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
@@ -435,6 +442,7 @@ export interface FileRoutesByTo {
   '/buyer/dashboard': typeof BuyerDashboardRoute
   '/buyer/login': typeof BuyerLoginRoute
   '/collection/$collectionId': typeof CollectionCollectionIdRoute
+  '/deal-agreement/$dealId': typeof DealAgreementDealIdRoute
   '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
@@ -494,6 +502,7 @@ export interface FileRoutesById {
   '/buyer/dashboard': typeof BuyerDashboardRoute
   '/buyer/login': typeof BuyerLoginRoute
   '/collection/$collectionId': typeof CollectionCollectionIdRoute
+  '/deal-agreement/$dealId': typeof DealAgreementDealIdRoute
   '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
@@ -554,6 +563,7 @@ export interface FileRouteTypes {
     | '/buyer/dashboard'
     | '/buyer/login'
     | '/collection/$collectionId'
+    | '/deal-agreement/$dealId'
     | '/listing-review/$reviewId'
     | '/properties/$slug'
     | '/property-intake/$linkId'
@@ -609,6 +619,7 @@ export interface FileRouteTypes {
     | '/buyer/dashboard'
     | '/buyer/login'
     | '/collection/$collectionId'
+    | '/deal-agreement/$dealId'
     | '/listing-review/$reviewId'
     | '/properties/$slug'
     | '/property-intake/$linkId'
@@ -667,6 +678,7 @@ export interface FileRouteTypes {
     | '/buyer/dashboard'
     | '/buyer/login'
     | '/collection/$collectionId'
+    | '/deal-agreement/$dealId'
     | '/listing-review/$reviewId'
     | '/properties/$slug'
     | '/property-intake/$linkId'
@@ -726,6 +738,7 @@ export interface RootRouteChildren {
   BuyerDashboardRoute: typeof BuyerDashboardRoute
   BuyerLoginRoute: typeof BuyerLoginRoute
   CollectionCollectionIdRoute: typeof CollectionCollectionIdRoute
+  DealAgreementDealIdRoute: typeof DealAgreementDealIdRoute
   ListingReviewReviewIdRoute: typeof ListingReviewReviewIdRoute
   PropertiesSlugRoute: typeof PropertiesSlugRoute
   PropertyIntakeLinkIdRoute: typeof PropertyIntakeLinkIdRoute
@@ -921,6 +934,13 @@ declare module '@tanstack/react-router' {
       path: '/collection/$collectionId'
       fullPath: '/collection/$collectionId'
       preLoaderRoute: typeof CollectionCollectionIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/deal-agreement/$dealId': {
+      id: '/deal-agreement/$dealId'
+      path: '/deal-agreement/$dealId'
+      fullPath: '/deal-agreement/$dealId'
+      preLoaderRoute: typeof DealAgreementDealIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/listing-review/$reviewId': {
@@ -1273,6 +1293,7 @@ const rootRouteChildren: RootRouteChildren = {
   BuyerDashboardRoute: BuyerDashboardRoute,
   BuyerLoginRoute: BuyerLoginRoute,
   CollectionCollectionIdRoute: CollectionCollectionIdRoute,
+  DealAgreementDealIdRoute: DealAgreementDealIdRoute,
   ListingReviewReviewIdRoute: ListingReviewReviewIdRoute,
   PropertiesSlugRoute: PropertiesSlugRoute,
   PropertyIntakeLinkIdRoute: PropertyIntakeLinkIdRoute,

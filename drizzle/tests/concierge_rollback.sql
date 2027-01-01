@@ -170,6 +170,8 @@ declare
   service uuid;
   line uuid;
   quote uuid;
+  receipt uuid;
+  proof text;
   expires timestamptz:= now()-interval '2 minutes';
 begin
   perform set_config('request.jwt.claim.sub',staff::text,true);
@@ -244,6 +246,36 @@ begin
     if sqlerrm<>'An accepted service quote cannot be changed' then raise;end if;
   end;
 
+  if public.concierge_service_payment(quote)->>'state' is distinct from 'disabled'
+  then raise exception 'Real payment checkout was enabled by default';end if;
+  update public.visit_operations_settings set concierge_service_checkout_enabled=true where id=1;
+  proof:='service/'||quote||'/'||gen_random_uuid()||'.png';
+  insert into storage.objects(bucket_id,name) values('visit-payment-evidence',proof);
+  perform set_config('request.jwt.claim.sub',seeker::text,true);
+  set local role authenticated;
+  if public.can_access_concierge_proof(proof,'upload') or public.concierge_service_payment(quote) is not null
+  then raise exception 'Unrelated account obtained service payment data';end if;
+  reset role;
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+  receipt:=public.submit_concierge_service_proof(quote,'QA0073REFERENCE01',proof);
+  if receipt is distinct from public.submit_concierge_service_proof(quote,'QA0073REFERENCE01',proof)
+    or public.concierge_service_payment(quote)->>'state' is distinct from 'pending'
+  then raise exception 'Proof submission not idempotent or marked verified too early';end if;
+  begin
+    perform public.review_concierge_service_receipt(receipt,true,9900,'QA0073REFERENCE01','Synthetic wrong amount');
+    raise exception 'Review accepted wrong amount';
+  exception when raise_exception then
+    if sqlerrm<>'Match the expected amount, reference and uploaded proof' then raise;end if;
+  end;
+  perform public.review_concierge_service_receipt(receipt,true,10000,'QA0073REFERENCE01','Verified synthetic receipt');
+  if public.concierge_service_payment(quote)->>'state' is distinct from 'verified'
+    or not exists(select 1 from public.payments where reference_no='QA0073REFERENCE01' and status='verified')
+  then raise exception 'Verified proof did not create an existing ledger receipt';end if;
+  perform public.calendar_action(jsonb_build_object('action','propose','id',line,'version',a.version,
+    'start',(now() at time zone 'Asia/Kolkata')::date+13+time '11:00','minutes',30))
+    from public.appointments a where a.id=line;
+  update public.visit_operations_settings set concierge_service_checkout_enabled=false where id=1;
+
   perform set_config('request.jwt.claim.sub',seeker::text,true);
   set local role authenticated;
   perform public.property_activity(rental_property,'view','00000000-0000-4000-8000-000000006900');
@@ -291,3 +323,54 @@ begin
   then raise exception 'WhatsApp source was not attributed to the verified contact';end if;
 end
 $intake$;
+
+do $deal_ack$
+declare
+  staff uuid:='00000000-0000-4000-8000-000000000001';
+  seeker uuid:='00000000-0000-4000-8000-000000000002';
+  owner_account uuid:='00000000-0000-4000-8000-000000000003';
+  owner_contact uuid;
+  property uuid;
+  requirement uuid;
+  deal uuid;
+  terms jsonb;
+begin
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+  select id into owner_contact from public.seller_contacts where auth_user_id=owner_account;
+  if owner_contact is null then
+    insert into public.seller_contacts(auth_user_id,full_name) values(owner_account,'Synthetic Owner') returning id into owner_contact;
+  end if;
+  insert into public.properties(seller_contact_id,seller_user_id,slug,title,property_type,locality,purpose,status,price)
+    values(owner_contact,owner_account,'rollback-qa-ack-0075','Synthetic resale','Apartment','Dhanori','sell','published',6000000) returning id into property;
+  perform set_config('request.jwt.claim.sub',seeker::text,true);
+  set local role authenticated;
+  requirement:=(public.submit_concierge_requirement(
+    '{"name":"Signed-in Seeker","phone":"9000099803","contact_via":"website","consent":true,"criteria":{"purpose":"sell"}}',
+    gen_random_uuid(),repeat('3',64))->>'id')::uuid;
+  reset role;
+  perform set_config('request.jwt.claim.sub',staff::text,true);
+  deal:=public.prepare_concierge_deal(requirement,property,600000000,'qa-resale-v2','Synthetic versioned resale terms, payable only on a successful transaction.');
+  if (select count(*) from public.customer_notifications where entity_id=deal and entity_type='concierge_deal')<>2
+  then raise exception 'Both verified account notifications were not created';end if;
+  perform set_config('request.jwt.claim.sub',seeker::text,true);
+  set local role authenticated;
+  terms:=public.concierge_deal_terms(deal);
+  if terms->>'role'<>'seeker' or terms->>'fee'<>'6000000' then raise exception 'Incorrect Seeker resale terms';end if;
+  begin
+    perform public.accept_concierge_deal_terms(deal,'old-version',true);
+    raise exception 'Stale deal agreement accepted';
+  exception when raise_exception then
+    if sqlerrm<>'Open the current agreement from your own account' then raise;end if;
+  end;
+  perform public.accept_concierge_deal_terms(deal,'qa-resale-v2',true);
+  perform public.accept_concierge_deal_terms(deal,'qa-resale-v2',true);
+  perform set_config('request.jwt.claim.sub',owner_account::text,true);
+  terms:=public.concierge_deal_terms(deal);
+  if terms->>'role'<>'owner' or terms->>'fee'<>'6000000' then raise exception 'Incorrect Owner resale terms';end if;
+  perform public.accept_concierge_deal_terms(deal,'qa-resale-v2',true);
+  reset role;
+  if (select status from public.concierge_deals where id=deal)<>'agreement_recorded'
+    or (select count(*) from public.concierge_deal_agreements a where a.deal_id=deal)<>2
+  then raise exception 'Signed-in agreement acceptance failed';end if;
+end
+$deal_ack$;

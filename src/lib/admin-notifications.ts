@@ -4,6 +4,8 @@ import type { Tables } from "@/integrations/supabase/types";
 export type Notification = Tables<"admin_notifications">;
 
 export function notificationPath(item: Notification) {
+  if (item.entity_type === "concierge_requirement") return `/admin/requirements/${item.entity_id}`;
+  if (item.entity_type === "concierge_service") return `/admin/service-requests/${item.entity_id}`;
   if (item.entity_type === "application") return `/admin/applications/${item.entity_id}`;
   if (item.entity_type === "property") return `/admin/properties/${item.entity_id}`;
   if (item.entity_type === "enquiry") return `/admin/enquiries/${item.entity_id}`;

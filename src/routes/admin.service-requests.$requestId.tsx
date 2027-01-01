@@ -1,6 +1,8 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
+import { Appointments } from "@/components/Appointments";
+import { ConciergeServicePayment } from "@/components/concierge/ConciergeServicePayment";
 import { AdminShell } from "@/components/admin/AdminShell";
 
 import { serviceQueueEntry, serviceRecord, whatsappDraft } from "@/lib/concierge";
@@ -176,7 +178,16 @@ function RequestWorkspace({ request }: { request: string }) {
                 </div>
               )}
               {line.quote?.status === "accepted" ? (
-                <p className="text-sm font-medium">Accepted scope and price</p>
+                <>
+                  <p className="text-sm font-medium">Accepted scope and price</p>
+                  {line.quote.amount > 0 && <ConciergeServicePayment quote={line.quote.id} admin />}
+                  <details>
+                    <summary className="cursor-pointer font-medium text-primary">
+                      Service appointment and closeout
+                    </summary>
+                    <Appointments role="admin" kind="assistance" focusId={line.id} />
+                  </details>
+                </>
               ) : (
                 <details>
                   <summary className="cursor-pointer text-primary underline">

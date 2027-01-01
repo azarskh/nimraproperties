@@ -27,6 +27,12 @@ function recordPath(item: Tables<"customer_notifications">) {
       return "/owner/visits?appointment=" + id;
     case "photoshoot":
       return "/owner/photoshoots?appointment=" + id;
+    case "concierge_deal":
+      return "/deal-agreement/" + id;
+    case "concierge_requirement":
+      return "/request-status/" + id;
+    case "concierge_service":
+      return "/service-status/" + id;
     case "service":
       return "/owner/assistance?appointment=" + id;
     default:

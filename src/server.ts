@@ -3,7 +3,8 @@ import "./lib/error-capture";
 
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
-import { visualPreview } from "./lib/visual-preview";
+import { applicationMode, visualPreview } from "./lib/visual-preview";
+import { productionRuntimeReady } from "./lib/release-mode";
 import { publicCustomerPath } from "./lib/customer-paths";
 
 type ServerEntry = {
@@ -50,7 +51,7 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
-      if (!visualPreview) {
+      if (applicationMode === "local-fixture") {
         const localHost = new URL(request.url).hostname;
         const fixture = process.env["SUPABASE_URL"] ?? "";
         if (
@@ -63,8 +64,20 @@ export default {
           });
         }
       }
+      if (
+        applicationMode === "production" &&
+        !productionRuntimeReady(process.env, import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"])
+      ) {
+        return new Response("Production configuration is not ready.", {
+          status: 503,
+          headers: { "X-Robots-Tag": "noindex, nofollow", "Cache-Control": "no-store" },
+        });
+      }
       const redirect = canonicalPage(request, process.env["VERCEL_ENV"]);
       if (redirect) return redirect;
+      if (applicationMode === "production" && new URL(request.url).origin !== productionOrigin) {
+        return new Response("Use the official Nimra website.", { status: 421 });
+      }
       const { pathname, search } = new URL(request.url);
       const customerPath = publicCustomerPath(pathname);
       if ((request.method === "GET" || request.method === "HEAD") && customerPath !== pathname) {
@@ -112,7 +125,7 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       if (
-        /^\/(collection|request-status|listing-review|service-status|visit-feedback|property-intake)(\/|$)/.test(
+        /^\/(collection|request-status|listing-review|service-status|visit-feedback|property-intake|deal-agreement)(\/|$)/.test(
           pathname,
         )
       ) {

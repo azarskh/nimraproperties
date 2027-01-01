@@ -63,6 +63,7 @@ const operationsColumns = {
     "id,property_id,owner_contact_id,version,status,expires_at,revoked_at,responded_at,created_at",
   concierge_service_requests:
     "id,reference,contact_id,source,location,property_id,preferred_date,created_at",
+  concierge_service_receipts: "id,quote_id,amount_paise,state,payment_id,created_at,checked_at",
   concierge_service_quotes: "id,line_id,version,fee_paise,status,created_at,responded_at",
   brokerage_visit_adjustments:
     "payment_acceptance_id,settlement_id,eligible_fee_paise,applied_paise",
@@ -215,6 +216,7 @@ export function workbooks(db: Snapshot) {
       "Concierge Listing Reviews": exportedOperations("concierge_listing_reviews"),
       "Concierge Service Requests": exportedOperations("concierge_service_requests"),
       "Concierge Service Quotes": exportedOperations("concierge_service_quotes"),
+      "Concierge Service Receipts": exportedOperations("concierge_service_receipts"),
       "Service Enquiries": exportedOperations("owner_service_requests"),
       "Photoshoot Charges": exportedOperations("owner_photoshoot_charges"),
       "Status Requests": grid("property_status_requests"),
