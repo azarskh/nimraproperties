@@ -82,7 +82,7 @@ export function PublicFooter() {
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row md:px-6">
           <span>© {new Date().getFullYear()} Nimra Properties. All rights reserved.</span>
           <a
-            href="https://muskaanlabs.com/"
+            href="https://www.muskmelonlabs.com/"
             className="w-fit underline underline-offset-4 hover:text-primary"
           >
             Built by Muskaan Labs
