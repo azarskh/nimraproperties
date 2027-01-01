@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { collectionReceipt, whatsappDraft } from "@/lib/concierge";
+import { collectionReceipt, normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
 import { productionOrigin } from "@/lib/production-url";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -41,14 +41,14 @@ export function ConciergeListingReview({
   const link = prepared
     ? `${productionOrigin}/listing-review/${prepared.id}#${prepared.token}`
     : "";
-  const normalized = phone?.replace(/[\s().-]/g, "") ?? "";
-  const recipient = /^[6-9]\d{9}$/.test(normalized) ? "+91" + normalized : normalized;
-  const whatsApp = link
-    ? whatsappDraft(
-        recipient,
-        `Please review your draft listing and confirm permission to publish it: ${link}`,
-      )
-    : null;
+  const recipient = normalizeWhatsAppRecipient(phone ?? "");
+  const whatsApp =
+    link && recipient
+      ? whatsappDraft(
+          recipient,
+          `Please review your draft listing and confirm permission to publish it: ${link}`,
+        )
+      : null;
   return (
     <section className="my-4 space-y-3 rounded-xl border bg-card p-4">
       <h2 className="font-semibold text-primary">Owner approval</h2>

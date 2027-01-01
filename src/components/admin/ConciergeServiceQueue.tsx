@@ -1,17 +1,18 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { useEffect, useState } from "react";
-import { Link } from "@tanstack/react-router";
+import { Link, useNavigate } from "@tanstack/react-router";
 import type { z } from "zod";
 import { serviceQueueEntry } from "@/lib/concierge";
 import { Button } from "@/components/ui/button";
 import { ServiceRequestForm } from "@/components/concierge/ServiceRequestForm";
 import { supabase } from "@/integrations/supabase/client";
 
-export function ConciergeServiceQueue() {
-  const [open, setOpen] = useState(false);
-  const [adding, setAdding] = useState(false);
+export function ConciergeServiceQueue({ initiallyOpen = false }: { initiallyOpen?: boolean }) {
+  const navigate = useNavigate();
+  const [open, setOpen] = useState(initiallyOpen);
+  const [adding, setAdding] = useState(initiallyOpen);
   const [items, setItems] = useState<z.infer<typeof serviceQueueEntry>[]>();
   const [failed, setFailed] = useState(false);
-  const [revision, refresh] = useState(0);
   useEffect(() => {
     if (!open) return;
     let active = true;
@@ -29,9 +30,10 @@ export function ConciergeServiceQueue() {
     return () => {
       active = false;
     };
-  }, [open, revision]);
+  }, [open]);
   return (
     <details
+      open={open}
       className="my-5 rounded-xl border bg-card p-4"
       onToggle={(event) => setOpen(event.currentTarget.open)}
     >
@@ -45,9 +47,11 @@ export function ConciergeServiceQueue() {
         {adding && (
           <ServiceRequestForm
             staff
-            onSaved={() => {
-              setAdding(false);
-              refresh((value) => value + 1);
+            onSaved={(id) => {
+              void navigate({
+                to: "/admin/service-requests/$requestId",
+                params: { requestId: id },
+              });
             }}
           />
         )}
@@ -71,6 +75,7 @@ export function ConciergeServiceQueue() {
                 <span>
                   {item.location} · <span className="capitalize">{item.source}</span>
                 </span>
+                <AdminContactActions phone={item.phone} path="/request-service" />
               </li>
             ))}
           </ul>

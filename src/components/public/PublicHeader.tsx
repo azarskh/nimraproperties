@@ -89,7 +89,7 @@ export function PublicHeader() {
           <Logo className="h-10 md:h-12" />
         </Link>
         <div className="ml-auto flex items-center gap-1 md:mx-auto md:gap-3">
-          <nav className="hidden items-center gap-7 md:flex" aria-label="Main navigation">
+          <nav className="hidden items-center gap-4 lg:flex xl:gap-7" aria-label="Main navigation">
             <Link
               to="/properties"
               className="text-sm font-medium hover:text-primary"
@@ -98,6 +98,16 @@ export function PublicHeader() {
               }}
             >
               Explore Properties
+            </Link>
+            <Link
+              to="/property-help"
+              search={{ properties: "" }}
+              className="whitespace-nowrap text-sm font-medium hover:text-primary"
+              activeProps={{
+                className: "text-primary underline underline-offset-8 decoration-gold",
+              }}
+            >
+              Find for me
             </Link>
             <Link
               to="/services"
@@ -222,6 +232,15 @@ export function PublicHeader() {
                     {n.label}
                   </Link>
                 ))}
+                <Link
+                  to="/property-help"
+                  search={{ properties: "" }}
+                  onClick={() => setOpen(false)}
+                  className="rounded-md px-3 py-2.5 text-sm font-medium hover:bg-secondary"
+                  activeProps={{ className: "bg-secondary text-primary" }}
+                >
+                  Find for me
+                </Link>
                 <Link
                   to="/services"
                   onClick={() => setOpen(false)}

@@ -15,7 +15,7 @@ Baseline is the verified free-visit preview at `092a7a8` (same tree as local `4b
 
 ## Migration and release boundary
 
-Draft migrations `0064`–`0076` were tested only in a local rollback transaction alongside the verified free-visit migrations. No migration or Apps Script update ran live. Before production, verify current DB and Storage backups, then rehearse `0058`–`0075` in dependency order against a sanitized copy of the actual database. Deploy compatible frontend/export and new Apps Script only after staging acceptance. The visual-preview build cannot be promoted to live unchanged.
+Draft migrations `0064`–`0077` were tested only in a local rollback transaction alongside the verified free-visit migrations. No migration or Apps Script update ran live. Before production, verify current DB and Storage backups, then rehearse `0058`–`0077` in dependency order against a sanitized copy of the actual database. Deploy compatible frontend/export and new Apps Script only after staging acceptance. The visual-preview build cannot be promoted to live unchanged.
 
 ## Pre-launch reset for separate approval
 
@@ -29,3 +29,11 @@ Draft migrations `0064`–`0076` were tested only in a local rollback transactio
 - 62 automated tests passed across 16 files. Workbook tests cover stable IDs, protected projections, repeat upserts and preservation of formula columns.
 - The combined 0063 regression and 0064–0076 rollback suite passed and left no QA rows. It exercised guest and staff booking, invitation expiry and replay, scope isolation, contact verification, revised scheduling, extra tour stops, locked service quotes, listing approval, independent rental settlement and deduped views.
 - Headless Chromium checked the public concierge intake and services at 390, 768 and 1440 pixels, including no horizontal overflow and no Supabase requests. Hosted previews expose no workbook endpoint or production data. This is not authenticated staging acceptance.
+
+## Concierge entry and intake refinement
+
+- Public home makes the free Concierge path prominent. Desktop and mobile navigation link to the actual intake. Each service links to its own service detail page. Eligible service CTAs preselect that item in the shared request form. Promotion has an enquiry action while its commercial workflow is pending.
+- Public Owner listing now has five steps, per-step validation, tab-local draft restore and review. The existing agreement and authenticated submission still apply. Tab-local drafts exclude passwords, contact details, exact address and media. A single shared public/Admin wizard and server-backed Owner editing of the draft remain open.
+- Admin Overview links directly to all three create flows and offers public links for new intakes. Authorized pages show a normalized recipient action with a public form or the existing verified private link where issued. Stored contact preferences and the server's existing verified link gates are preserved.
+- Migration 0077 scopes Owner review photo attachment to the current unconsented draft and requires a private bucket. It passed local rollback tests including wrong-token, public bucket, and post-consent denial. A connected Storage upload test is still required.
+- Release remains gated on Owner activation/recovery, guest receipt uploads, Featured activation and expiry, remaining follow-ups, connected three-role acceptance, and live workbook verification. Production cleanup follows acceptance and remains authorized only for the identified synthetic scope.

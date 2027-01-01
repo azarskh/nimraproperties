@@ -1,3 +1,5 @@
+import { uploadOwnerReviewPhoto } from "@/lib/owner-review.functions";
+import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -41,6 +43,8 @@ function ListingReview() {
   const [secret, setSecret] = useState<string | null>(null);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [photoStatus, setPhotoStatus] = useState<{ error: boolean; text: string }>();
   useEffect(() => {
     if (visualPreview || !z.string().uuid().safeParse(reviewId).success) return;
     let relevant = true;
@@ -109,6 +113,56 @@ function ListingReview() {
                 <p className="text-sm">{listing.amenities.join(", ")}</p>
               )}
             </section>
+            {review.status === "awaiting_owner" && secret && (
+              <form
+                className="space-y-3 rounded-lg border bg-card p-4"
+                onSubmit={async (event) => {
+                  event.preventDefault();
+                  if (uploading || busy) return;
+                  const form = event.currentTarget;
+                  const data = new FormData(form);
+                  data.set("review", reviewId);
+                  data.set("token", secret);
+                  setUploading(true);
+                  setPhotoStatus(undefined);
+                  try {
+                    const result = await uploadOwnerReviewPhoto({ data });
+                    form.reset();
+                    setPhotoStatus({
+                      error: false,
+                      text: `Photo added privately to this draft (${result.count} of 8).`,
+                    });
+                  } catch {
+                    setPhotoStatus({
+                      error: true,
+                      text: "Could not add this photo. Use a JPEG, PNG or WebP up to 4 MB and check that this is the latest review.",
+                    });
+                  } finally {
+                    setUploading(false);
+                  }
+                }}
+              >
+                <h2 className="font-semibold text-primary">Add a photo to your draft</h2>
+                <label className="block space-y-1 text-sm">
+                  <span>Property photo</span>
+                  <Input
+                    name="photo"
+                    type="file"
+                    accept="image/jpeg,image/png,image/webp"
+                    required
+                    disabled={uploading || busy}
+                  />
+                </label>
+                {photoStatus && (
+                  <p role={photoStatus.error ? "alert" : "status"} className="text-sm">
+                    {photoStatus.text}
+                  </p>
+                )}
+                <Button type="submit" variant="outline" disabled={uploading || busy}>
+                  {uploading ? "Adding photo…" : "Add photo"}
+                </Button>
+              </form>
+            )}
             {review.status !== "awaiting_owner" ? (
               <p role="status">
                 {review.status === "approved"
@@ -120,7 +174,7 @@ function ListingReview() {
                 className="space-y-3 rounded-lg border bg-card p-4"
                 onSubmit={async (event) => {
                   event.preventDefault();
-                  if (busy) return;
+                  if (busy || uploading) return;
                   const data = new FormData(event.currentTarget);
                   const response = String(data.get("response"));
                   if (response === "approved" && !data.has("permission")) {
@@ -172,7 +226,7 @@ function ListingReview() {
                     {error}
                   </p>
                 )}
-                <Button disabled={busy}>{busy ? "Saving…" : "Save response"}</Button>
+                <Button disabled={busy || uploading}>{busy ? "Saving…" : "Save response"}</Button>
               </form>
             )}
           </>

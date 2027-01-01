@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { useRecordPreference } from "@/lib/admin-record-filters";
 import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
@@ -254,7 +255,11 @@ function Sellers() {
                       <div className="min-w-0">{seller.email || "—"}</div>
                     </td>
                     <td role="cell" className="px-4 py-4">
-                      <div className="min-w-0">{seller.phone || "—"}</div>
+                      {seller.phone ? (
+                        <AdminContactActions phone={seller.phone} path="/list-property" />
+                      ) : (
+                        "—"
+                      )}
                     </td>
                     <td role="cell" className="px-4 py-4">
                       <div className="min-w-0">

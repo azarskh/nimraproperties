@@ -1,3 +1,4 @@
+import { usePublicServices } from "@/lib/public-services";
 import type { useOwnerListingAgreement } from "@/lib/owner-agreement";
 
 export type MediaPlan = "own_photos" | "nimra_photoshoot";
@@ -13,6 +14,12 @@ export function OwnerListingOptions({
   onMediaPlan: (value: MediaPlan) => void;
   part?: "all" | "media" | "agreement";
 }) {
+  const fee = usePublicServices().find((service) => service.code === "photography")?.fee;
+  const photoshootPrice =
+    fee == null
+      ? "Nimra will confirm the photoshoot price."
+      : new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" }).format(fee / 100) +
+        " for the photoshoot.";
   return (
     <section className="space-y-3 rounded-lg border p-3 md:col-span-2">
       {part !== "agreement" && (
@@ -36,8 +43,8 @@ export function OwnerListingOptions({
           </label>
           {mediaPlan === "nimra_photoshoot" && (
             <p className="text-sm text-muted-foreground">
-              The photoshoot is ₹999. Nimra will confirm any applicable travel charge separately.
-              You can submit now and add approved photos before publication.
+              {photoshootPrice} Nimra will confirm any applicable travel charge separately. You can
+              submit now and add approved photos before publication.
             </p>
           )}
         </fieldset>

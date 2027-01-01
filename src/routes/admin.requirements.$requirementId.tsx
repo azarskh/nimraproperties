@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -151,12 +152,18 @@ function RequirementRecord({ requirement }: { requirement: string }) {
       <div className="grid gap-4 lg:grid-cols-2">
         <section className="space-y-2 rounded-lg border bg-card p-4">
           <h2 className="font-semibold text-primary">Contact</h2>
-          <p>
-            <a href={`tel:${record.phone}`} className="underline">
-              {record.phone}
-            </a>
-            {record.email && <span className="ml-3 break-all">{record.email}</span>}
-          </p>
+          <div>
+            <AdminContactActions
+              phone={record.phone}
+              path="/property-help"
+              message={
+                whatsApp && share
+                  ? `Nimra has prepared a collection for request ${record.reference}. Review the properties here: ${share}`
+                  : undefined
+              }
+            />
+            {record.email && <span className="break-all">{record.email}</span>}
+          </div>
           <p className="text-sm">
             {record.verified_at ? "Contact verified" : "Verification pending"}
           </p>

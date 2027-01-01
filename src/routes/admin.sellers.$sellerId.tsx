@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { CustomerReset } from "@/components/admin/CustomerReset";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
@@ -155,18 +156,34 @@ function SellerDetail() {
           <div className="rounded-xl border bg-card p-5">
             <h2 className="text-lg font-semibold text-primary">Profile details</h2>
             <dl className="mt-4 grid gap-3 sm:grid-cols-2">
-              {[
-                ["Email (unverified)", seller.email],
-                ["Phone (unverified)", seller.phone || "Not provided"],
-                ["Alternate phone", seller.alternate_phone || "Not provided"],
-                ["Address", seller.address || "Not provided"],
+              {(
                 [
-                  "Contact added",
-                  new Date(seller.created_at).toLocaleDateString("en-IN", {
-                    timeZone: "Asia/Kolkata",
-                  }),
-                ],
-              ].map(([label, value]) => (
+                  ["Email (unverified)", seller.email],
+                  [
+                    "Phone (unverified)",
+                    seller.phone ? (
+                      <AdminContactActions phone={seller.phone} path="/list-property" />
+                    ) : (
+                      "Not provided"
+                    ),
+                  ],
+                  [
+                    "Alternate phone",
+                    seller.alternate_phone ? (
+                      <AdminContactActions phone={seller.alternate_phone} path="/list-property" />
+                    ) : (
+                      "Not provided"
+                    ),
+                  ],
+                  ["Address", seller.address || "Not provided"],
+                  [
+                    "Contact added",
+                    new Date(seller.created_at).toLocaleDateString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    }),
+                  ],
+                ] as const
+              ).map(([label, value]) => (
                 <div key={label} className="rounded-lg bg-secondary/50 p-3">
                   <dt className="text-xs text-muted-foreground">{label}</dt>
                   <dd className="mt-1 break-words text-sm">{value}</dd>

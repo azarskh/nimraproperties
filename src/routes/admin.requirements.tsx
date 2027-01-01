@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
@@ -8,7 +9,11 @@ import { supabase } from "@/integrations/supabase/client";
 import { conciergeStatuses, requirementSummary } from "@/lib/concierge";
 import type { z } from "zod";
 
-export const Route = createFileRoute("/admin/requirements")({ component: RequirementsRoute });
+export const Route = createFileRoute("/admin/requirements")({
+  component: RequirementsRoute,
+  validateSearch: (input): { create?: boolean } =>
+    input["create"] === true ? { create: true } : {},
+});
 
 function RequirementsRoute() {
   const children = useChildMatches();
@@ -25,7 +30,8 @@ function Requirements() {
 
 function RequirementQueue() {
   const navigate = Route.useNavigate();
-  const [adding, setAdding] = useState(false);
+  const { create = false } = Route.useSearch();
+  const [adding, setAdding] = useState(create);
   const [query, setQuery] = useState("");
   const [status, setStatus] = useState("");
   const [items, setItems] = useState<z.infer<typeof requirementSummary>[]>();
@@ -140,6 +146,7 @@ function RequirementQueue() {
                 {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{" "}
                 IST
               </time>
+              <AdminContactActions phone={item.phone} path="/property-help" />
             </li>
           ))}
         </ul>

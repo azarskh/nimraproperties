@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { MapPicker } from "@/components/map/MapPicker";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
@@ -33,6 +34,7 @@ function NewProperty() {
   const [purpose, setPurpose] = useState("sell");
   const [category, setCategory] = useState("residential");
   const [contacts, setContacts] = useState<Tables<"seller_contacts">[]>([]);
+  const [phone, setPhone] = useState("");
   const [contactSearch, setContactSearch] = useState("");
   const [contactsLoading, setContactsLoading] = useState(true);
   const [selectedContactId, setSelectedContactId] = useState("");
@@ -327,7 +329,13 @@ function NewProperty() {
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="owner_phone">Owner phone</Label>
-              <Input id="owner_phone" name="owner_phone" inputMode="tel" />
+              <Input
+                id="owner_phone"
+                name="owner_phone"
+                type="tel"
+                value={phone}
+                onChange={(event) => setPhone(event.target.value)}
+              />
             </div>
             <div className="space-y-1.5 md:col-span-2">
               <Label htmlFor="owner_email">Owner email</Label>
@@ -339,6 +347,18 @@ function NewProperty() {
             </div>
           </>
         )}
+        <div className="col-span-full">
+          <AdminContactActions
+            phone={
+              selectedContactId
+                ? contacts.find((contact) => contact.id === selectedContactId)?.phone
+                : phone
+            }
+            path="/list-property"
+            showNumber={false}
+            copy
+          />
+        </div>
         <details className="col-span-full rounded-lg border p-4">
           <summary className="cursor-pointer font-semibold text-primary">
             Property details, location and photos

@@ -213,7 +213,29 @@ begin
   if public.open_concierge_listing_review((listing_review->>'id')::uuid,guest_secret) is not null
     or public.open_concierge_listing_review((listing_review->>'id')::uuid,listing_review->>'token') is null
   then raise exception 'Owner review capability was not isolated';end if;
+  if has_function_privilege('anon','public.attach_concierge_review_photo(uuid,text,text)','EXECUTE')
+  then raise exception 'Guest can execute the media commit directly';end if;
+  reset role;
+  update storage.buckets set public=true where id='property-photos';
+  if public.can_attach_concierge_review_photo((listing_review->>'id')::uuid,listing_review->>'token')
+  then raise exception 'Draft upload allowed while its bucket was public';end if;
+  update storage.buckets set public=false where id='property-photos';
+  proof:='concierge-review/'||(listing_review->>'id')||'/'||gen_random_uuid()||'.png';
+  insert into storage.objects(bucket_id,name) values('property-photos',proof);
+  set local role service_role;
+  if public.can_attach_concierge_review_photo((listing_review->>'id')::uuid,guest_secret)
+    or not public.can_attach_concierge_review_photo((listing_review->>'id')::uuid,listing_review->>'token')
+  then raise exception 'Owner media did not require the correct active capability';end if;
+  if public.attach_concierge_review_photo((listing_review->>'id')::uuid,listing_review->>'token',proof)<>1
+  then raise exception 'Owner media did not attach';end if;
+  reset role;
+  if public.listing_photo_live(proof) then raise exception 'Draft media became public';end if;
+  set local role anon;
   perform public.respond_concierge_listing_review((listing_review->>'id')::uuid,listing_review->>'token','approved');
+  reset role;
+  if public.can_attach_concierge_review_photo((listing_review->>'id')::uuid,listing_review->>'token')
+  then raise exception 'Owner can modify a consented draft';end if;
+  set local role anon;
   reset role;
   perform set_config('request.jwt.claim.sub',staff::text,true);
   update public.properties set status='published' where id=listing_draft;

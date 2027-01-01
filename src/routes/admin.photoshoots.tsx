@@ -40,7 +40,8 @@ type Appointment = {
 };
 export const Route = createFileRoute("/admin/photoshoots")({
   component: PhotoshootsRoute,
-  validateSearch: (input): { period?: string; from?: string; to?: string } => ({
+  validateSearch: (input): { period?: string; from?: string; to?: string; create?: boolean } => ({
+    ...(input["create"] === true ? { create: true } : {}),
     period:
       typeof input["period"] === "string" &&
       ["attention", "today", "tomorrow", "upcoming", "past", "all", "custom"].includes(
@@ -62,7 +63,7 @@ function PhotoshootsRoute() {
 }
 
 function Photoshoots() {
-  const { period = "attention", from = "", to = "" } = Route.useSearch();
+  const { period = "attention", from = "", to = "", create = false } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [rows, set] = useState<Appointment[]>([]),
     [view, show] = useState("list"),
@@ -110,6 +111,7 @@ function Photoshoots() {
   const page = useRecordPage(visible, 30, "photoshoots");
   return (
     <AdminShell>
+      {create && <ConciergeServiceQueue initiallyOpen />}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
@@ -325,7 +327,7 @@ function Photoshoots() {
       {view === "list" && (
         <RecordPagination page={page.page} pages={page.pages} select={page.select} />
       )}
-      <ConciergeServiceQueue />
+      {!create && <ConciergeServiceQueue />}
     </AdminShell>
   );
 }

@@ -66,7 +66,7 @@ export function PropertyCard({
         to="/properties/$slug"
         params={{ slug: p.slug }}
         className={cn(
-          "group flex h-full overflow-hidden rounded-xl border bg-card shadow-card transition-shadow hover:shadow-md",
+          "group flex h-full overflow-hidden rounded-xl border bg-card shadow-card motion-safe:transition-shadow hover:shadow-md focus-visible:shadow-md focus-visible:outline-2 focus-visible:-outline-offset-2 focus-visible:outline-primary active:bg-secondary",
           compact ? "flex-row items-start p-2.5 sm:gap-2" : "flex-col",
         )}
       >
@@ -83,7 +83,7 @@ export function PropertyCard({
               src={img}
               alt={p.title}
               loading="lazy"
-              className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035]"
+              className="h-full w-full object-cover motion-safe:transition-transform motion-safe:duration-500 motion-safe:group-hover:scale-[1.035] motion-safe:group-focus-visible:scale-[1.035]"
             />
           ) : (
             <div className="flex h-full w-full items-center justify-center text-muted-foreground">

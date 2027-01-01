@@ -143,10 +143,16 @@ export function SaveHeart({ id }: { id: string }) {
       aria-label={saved ? "Remove saved property" : "Save property"}
       aria-pressed={saved}
       disabled={busy}
-      className="inline-flex size-10 items-center justify-center rounded-full border bg-card text-primary shadow-sm hover:bg-secondary focus-visible:ring-2"
+      className="inline-flex size-10 items-center justify-center rounded-full border bg-card text-primary shadow-sm hover:bg-secondary focus-visible:ring-2 active:scale-95 motion-safe:transition"
       onClick={() => toggle(id)}
     >
-      <Heart className={saved ? "size-5 fill-current text-destructive" : "size-5"} />
+      <Heart
+        className={
+          saved
+            ? "size-5 fill-current text-destructive motion-safe:transition-colors"
+            : "size-5 motion-safe:transition-colors"
+        }
+      />
     </button>
   );
 }

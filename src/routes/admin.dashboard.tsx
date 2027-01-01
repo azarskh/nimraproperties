@@ -1,3 +1,4 @@
+import { AdminQuickIntake } from "@/components/admin/AdminQuickIntake";
 import { AdminDailyAgenda } from "@/components/admin/AdminDailyAgenda";
 import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
@@ -129,7 +130,6 @@ function AdminDashboard() {
     { label: "Unpaid photoshoots", value: operations?.unpaidShoots ?? "—", icon: HandCoins },
   ];
   const actions = [
-    ["New Seeker requirement", "/admin/requirements", "Capture a call or review incoming requests"],
     [
       "Service and photoshoot requests",
       "/admin/photoshoots",
@@ -138,7 +138,6 @@ function AdminDashboard() {
     ["Review applications", "/admin/applications", "Check new Owner submissions"],
     ["View Owner accounts", "/admin/sellers", "Find an Owner and their properties"],
     ["Manage properties", "/admin/properties", "Publish or update listings"],
-    ["Add a property", "/admin/properties/new", "Create a Nimra-managed listing"],
   ] as const;
   return (
     <AdminShell>
@@ -149,6 +148,7 @@ function AdminDashboard() {
           See what needs attention, what is scheduled, and which listings are ready for review.
         </p>
       </div>
+      <AdminQuickIntake />
       <section className="mt-6 rounded-xl border bg-card p-5">
         <div className="flex items-center justify-between gap-3">
           <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
@@ -300,7 +300,7 @@ function AdminDashboard() {
           )}
         </section>
         <section className="rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold text-primary">Quick actions</h2>
+          <h2 className="text-lg font-semibold text-primary">Manage records</h2>
           <div className="mt-4 grid gap-3">
             {actions.map(([label, to, detail]) => (
               <Link

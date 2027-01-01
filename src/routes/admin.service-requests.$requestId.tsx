@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
@@ -105,11 +106,13 @@ function RequestWorkspace({ request }: { request: string }) {
           {customer && (
             <section className="space-y-2 rounded-lg border p-4">
               <h2 className="font-semibold text-primary">{customer.full_name}</h2>
-              <p>
-                <a className="underline" href={`tel:${customer.phone}`}>
-                  {customer.phone}
-                </a>
-              </p>
+              <AdminContactActions
+                phone={customer.phone}
+                path="/request-service"
+                message={
+                  draft ? `Nimra has an update for your service request: ${link}` : undefined
+                }
+              />
               {!customer.verified_at ? (
                 <details>
                   <summary className="cursor-pointer text-primary">

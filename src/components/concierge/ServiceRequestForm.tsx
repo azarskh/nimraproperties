@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
@@ -32,6 +33,7 @@ export function ServiceRequestForm({
   const [selected, select] = useState<string[]>(
     initial && initial !== "promotion" ? [initial] : [],
   );
+  const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<{ key: string; token: string } | null>(null);
@@ -195,8 +197,18 @@ export function ServiceRequestForm({
         </label>
         <label className="space-y-1 text-sm">
           <span>Mobile number</span>
-          <Input name="phone" type="tel" maxLength={32} required />
+          <Input
+            name="phone"
+            type="tel"
+            value={phone}
+            onChange={(event) => setPhone(event.target.value)}
+            maxLength={32}
+            required
+          />
         </label>
+        {staff && (
+          <AdminContactActions phone={phone} path="/request-service" showNumber={false} copy />
+        )}
         <label className="space-y-1 text-sm">
           <span>Email (optional)</span>
           <Input name="email" type="email" maxLength={254} />

@@ -50,6 +50,7 @@ import { Route as SellerPhotoshootsRouteImport } from './routes/seller.photoshoo
 import { Route as SellerProfileRouteImport } from './routes/seller.profile'
 import { Route as SellerVisitsRouteImport } from './routes/seller.visits'
 import { Route as ServiceStatusRequestIdRouteImport } from './routes/service-status.$requestId'
+import { Route as ServicesServiceCodeRouteImport } from './routes/services_.$serviceCode'
 import { Route as VisitFeedbackVisitIdRouteImport } from './routes/visit-feedback.$visitId'
 import { Route as AdminApplicationsIndexRouteImport } from './routes/admin.applications.index'
 import { Route as AdminApplicationsApplicationIdRouteImport } from './routes/admin.applications.$applicationId'
@@ -273,6 +274,11 @@ const ServiceStatusRequestIdRoute = ServiceStatusRequestIdRouteImport.update({
   path: '/service-status/$requestId',
   getParentRoute: () => rootRouteImport,
 } as any)
+const ServicesServiceCodeRoute = ServicesServiceCodeRouteImport.update({
+  id: '/services_/$serviceCode',
+  path: '/services/$serviceCode',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const VisitFeedbackVisitIdRoute = VisitFeedbackVisitIdRouteImport.update({
   id: '/visit-feedback/$visitId',
   path: '/visit-feedback/$visitId',
@@ -401,6 +407,7 @@ export interface FileRoutesByFullPath {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/visits': typeof SellerVisitsRoute
   '/service-status/$requestId': typeof ServiceStatusRequestIdRoute
+  '/services/$serviceCode': typeof ServicesServiceCodeRoute
   '/visit-feedback/$visitId': typeof VisitFeedbackVisitIdRoute
   '/properties/': typeof PropertiesIndexRoute
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
@@ -457,6 +464,7 @@ export interface FileRoutesByTo {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/visits': typeof SellerVisitsRoute
   '/service-status/$requestId': typeof ServiceStatusRequestIdRoute
+  '/services/$serviceCode': typeof ServicesServiceCodeRoute
   '/visit-feedback/$visitId': typeof VisitFeedbackVisitIdRoute
   '/properties': typeof PropertiesIndexRoute
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
@@ -517,6 +525,7 @@ export interface FileRoutesById {
   '/seller/profile': typeof SellerProfileRoute
   '/seller/visits': typeof SellerVisitsRoute
   '/service-status/$requestId': typeof ServiceStatusRequestIdRoute
+  '/services_/$serviceCode': typeof ServicesServiceCodeRoute
   '/visit-feedback/$visitId': typeof VisitFeedbackVisitIdRoute
   '/properties/': typeof PropertiesIndexRoute
   '/admin/applications/$applicationId': typeof AdminApplicationsApplicationIdRoute
@@ -578,6 +587,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/visits'
     | '/service-status/$requestId'
+    | '/services/$serviceCode'
     | '/visit-feedback/$visitId'
     | '/properties/'
     | '/admin/applications/$applicationId'
@@ -634,6 +644,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/visits'
     | '/service-status/$requestId'
+    | '/services/$serviceCode'
     | '/visit-feedback/$visitId'
     | '/properties'
     | '/admin/applications/$applicationId'
@@ -693,6 +704,7 @@ export interface FileRouteTypes {
     | '/seller/profile'
     | '/seller/visits'
     | '/service-status/$requestId'
+    | '/services_/$serviceCode'
     | '/visit-feedback/$visitId'
     | '/properties/'
     | '/admin/applications/$applicationId'
@@ -753,6 +765,7 @@ export interface RootRouteChildren {
   SellerProfileRoute: typeof SellerProfileRoute
   SellerVisitsRoute: typeof SellerVisitsRoute
   ServiceStatusRequestIdRoute: typeof ServiceStatusRequestIdRoute
+  ServicesServiceCodeRoute: typeof ServicesServiceCodeRoute
   VisitFeedbackVisitIdRoute: typeof VisitFeedbackVisitIdRoute
   PropertiesIndexRoute: typeof PropertiesIndexRoute
   AdminServiceRequestsRequestIdRoute: typeof AdminServiceRequestsRequestIdRoute
@@ -1048,6 +1061,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ServiceStatusRequestIdRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/services_/$serviceCode': {
+      id: '/services_/$serviceCode'
+      path: '/services/$serviceCode'
+      fullPath: '/services/$serviceCode'
+      preLoaderRoute: typeof ServicesServiceCodeRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/visit-feedback/$visitId': {
       id: '/visit-feedback/$visitId'
       path: '/visit-feedback/$visitId'
@@ -1308,6 +1328,7 @@ const rootRouteChildren: RootRouteChildren = {
   SellerProfileRoute: SellerProfileRoute,
   SellerVisitsRoute: SellerVisitsRoute,
   ServiceStatusRequestIdRoute: ServiceStatusRequestIdRoute,
+  ServicesServiceCodeRoute: ServicesServiceCodeRoute,
   VisitFeedbackVisitIdRoute: VisitFeedbackVisitIdRoute,
   PropertiesIndexRoute: PropertiesIndexRoute,
   AdminServiceRequestsRequestIdRoute: AdminServiceRequestsRequestIdRoute,

@@ -1,3 +1,4 @@
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { BHK_OPTIONS, FURNISHING_OPTIONS, PROPERTY_TYPES_BY_CATEGORY } from "@/lib/constants";
@@ -87,6 +88,7 @@ export function RequirementForm({
   edit?: { id: string; initial: Criteria; secret?: string | null; onSaved: () => void };
   onSubmitted?: (receipt: { id: string; reference: string }, secret: string) => void;
 }) {
+  const [phone, setPhone] = useState(knownContact?.phone ?? "");
   const [criteria, setCriteria] = useState<Criteria | undefined>(edit?.initial);
   const [selected, setSelected] = useState<string[]>(edit?.initial.categories ?? []);
   const [step, setStep] = useState(0);
@@ -430,12 +432,16 @@ export function RequirementForm({
                   type="tel"
                   name="phone"
                   readOnly={!!knownContact}
-                  defaultValue={knownContact?.phone}
+                  value={phone}
+                  onChange={(event) => setPhone(event.target.value)}
                   placeholder="+91 or 10-digit Indian number"
                   maxLength={32}
                   required
                 />
               </label>
+              {staff && (
+                <AdminContactActions phone={phone} path="/property-help" showNumber={false} copy />
+              )}
               <label className="space-y-1 text-sm">
                 <span>Email (optional)</span>
                 <Input

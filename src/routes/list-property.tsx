@@ -1,3 +1,5 @@
+import { ownerIntakeSteps } from "@/lib/owner-intake";
+import { OwnerIntakeProgress } from "@/components/property/OwnerIntakeProgress";
 import { productionOrigin } from "@/lib/production-url";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { OwnerListingOptions, type MediaPlan } from "@/components/property/OwnerListingOptions";
@@ -6,7 +8,7 @@ import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { phoneField, sellerAccess, authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ImagePlus, Mail, Phone } from "lucide-react";
@@ -77,6 +79,8 @@ type FormState = {
   owner_email: string;
 };
 
+const DRAFT_KEY = "nimra:public-owner-listing:v1";
+
 function ListProperty() {
   const navigate = useNavigate();
   const [f, setF] = useState<FormState>({
@@ -94,6 +98,59 @@ function ListProperty() {
     owner_phone: "",
     owner_email: "",
   });
+  const [step, setStep] = useState(0);
+  const [stepError, setStepError] = useState("");
+  const [draftStatus, setDraftStatus] = useState("");
+  const heading = useRef<HTMLHeadingElement>(null);
+  function goTo(target: number) {
+    setStepError("");
+    setStep(target);
+    requestAnimationFrame(() => heading.current?.focus());
+  }
+
+  useEffect(() => {
+    try {
+      const stored = sessionStorage.getItem(DRAFT_KEY);
+      if (!stored) return;
+      const draft = z
+        .object({
+          fields: z.record(z.string(), z.string()).optional(),
+          amenities: z.string().array().optional(),
+          values: z.record(z.string(), z.string()).optional(),
+          mediaPlan: z.enum(["own_photos", "nimra_photoshoot"]).optional(),
+        })
+        .safeParse(JSON.parse(stored));
+      if (!draft.success) return;
+      const { fields, amenities, values, mediaPlan } = draft.data;
+      const category = z
+        .enum(["residential", "commercial", "plot"])
+        .catch("residential")
+        .parse(fields?.["category"]);
+      const purpose = z.enum(["sell", "rent", "lease"]).catch("sell").parse(fields?.["purpose"]);
+      const types = propertyTypesFor(category);
+      setF((current) => ({
+        ...current,
+        title: fields?.["title"] ?? "",
+        category,
+        purpose,
+        property_type: types.find((type) => type === fields?.["property_type"]) ?? types[0] ?? "",
+        locality: fields?.["locality"] ?? "",
+        expected_price: fields?.["expected_price"] ?? "",
+        carpet_area: fields?.["carpet_area"] ?? "",
+        bhk: fields?.["bhk"] ?? "",
+        description: fields?.["description"] ?? "",
+      }));
+      if (amenities) setAmenities(amenities);
+      if (values) setTerms((current) => ({ ...current, values }));
+      if (mediaPlan) setMediaPlan(mediaPlan);
+      setDraftStatus(
+        "Draft restored. Add contact information, address and photos again before submitting.",
+      );
+    } catch {
+      // The form remains usable without session storage.
+    }
+  }, []);
+
   const [photos, setPhotos] = useState<{ id: string; file: File; category: PhotoCategory }[]>([]);
   const [amenities, setAmenities] = useState<string[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
@@ -139,7 +196,47 @@ function ListProperty() {
 
   const consent = useOwnerListingAgreement();
   const [mediaPlan, setMediaPlan] = useState<MediaPlan>("own_photos");
-  async function submitProperty(userId: string) {
+  function saveDraft() {
+    const {
+      title,
+      category,
+      purpose,
+      property_type,
+      locality,
+      expected_price,
+      carpet_area,
+      bhk,
+      description,
+    } = f;
+    try {
+      sessionStorage.setItem(
+        DRAFT_KEY,
+        JSON.stringify({
+          fields: {
+            title,
+            category,
+            purpose,
+            property_type,
+            locality,
+            expected_price,
+            carpet_area,
+            bhk,
+            description,
+          },
+          amenities,
+          values: terms.values,
+          mediaPlan,
+        }),
+      );
+      setDraftStatus(
+        "Draft saved in this tab. Contact details, exact address and photos were excluded.",
+      );
+    } catch {
+      setDraftStatus("Draft storage is unavailable. Keep this tab open to retain your entries.");
+    }
+  }
+
+  async function submitProperty(userId: string, email?: string) {
     const parsed = schema.safeParse(f);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
@@ -190,10 +287,16 @@ function ListProperty() {
           photo_paths: uploaded,
           owner_name: p.owner_name,
           owner_phone: p.owner_phone,
-          owner_email: accountEmail || p.owner_email || null,
+          owner_email: email || accountEmail || p.owner_email || null,
         },
       });
       if (error) throw error;
+      try {
+        sessionStorage.removeItem(DRAFT_KEY);
+      } catch {
+        // Draft storage may be unavailable.
+      }
+      uploaded.length = 0;
       toast.success("Your property is with our team for review.");
       await navigate({ to: "/seller/dashboard" });
     } catch (error) {
@@ -207,6 +310,33 @@ function ListProperty() {
               "Could not send the listing. Your details are still here. Try signing in and submitting again.",
             ),
       );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function submitAsCurrentOwner() {
+    if (busy) return;
+    setBusy(true);
+    setStepError("");
+    try {
+      const { data, error } = await supabase.auth.getSession();
+      if (error) throw error;
+      if (data.session) {
+        const kind = await supabase.rpc("customer_kind");
+        if (kind.error) throw kind.error;
+        if (kind.data === "seller") {
+          await submitProperty(data.session.user.id, data.session.user.email);
+          return;
+        }
+        if (kind.data === "locked") {
+          setStepError("Change your temporary password from your account before submitting.");
+          return;
+        }
+      }
+      setAccountStep(true);
+    } catch {
+      setStepError("We couldn’t check your account. Try again to continue.");
     } finally {
       setBusy(false);
     }
@@ -252,9 +382,8 @@ function ListProperty() {
   }
 
   const sel = "h-10 w-full rounded-md border bg-card px-3 text-sm";
-  const formFields = (
+  const steps = [
     <>
-      <h2 className="text-section-title md:col-span-2">Property Details</h2>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="property-title">Property title *</Label>
         <Input
@@ -320,16 +449,12 @@ function ListProperty() {
           placeholder="e.g. Kharadi"
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="expected-price">Expected price (₹)</Label>
-        <Input
-          id="expected-price"
-          type="number"
-          min={0}
-          value={f.expected_price}
-          onChange={set("expected_price")}
-        />
+      <div className="space-y-1.5 md:col-span-2">
+        <Label htmlFor="address">Property address (shared with Nimra team)</Label>
+        <Input id="address" value={f.address} onChange={set("address")} />
       </div>
+    </>,
+    <>
       {f.category !== "plot" && (
         <div className="space-y-1.5">
           <Label htmlFor="area">Carpet area (sq ft)</Label>
@@ -344,7 +469,13 @@ function ListProperty() {
         </div>
       )}
       {f.category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
-      <ListingTerms category={f.category} purpose={f.purpose} value={terms} onChange={setTerms} />
+      <ListingTerms
+        part="specifications"
+        category={f.category}
+        purpose={f.purpose}
+        value={terms}
+        onChange={setTerms}
+      />
       <div className="space-y-1.5">
         <Label htmlFor="bedrooms">{detailField.label}</Label>
         {f.category === "residential" ? (
@@ -367,10 +498,34 @@ function ListProperty() {
           />
         )}
       </div>
-      <div className="space-y-1.5 md:col-span-2">
-        <Label htmlFor="address">Property address (shared with Nimra team)</Label>
-        <Input id="address" value={f.address} onChange={set("address")} />
+      <div className="space-y-2 md:col-span-2">
+        <Label>Amenities</Label>
+        <p className="text-xs text-muted-foreground">
+          Select every feature available at this property.
+        </p>
+        <AmenitySelector value={amenities} onChange={setAmenities} />
       </div>
+    </>,
+    <>
+      <div className="space-y-1.5">
+        <Label htmlFor="expected-price">Expected price (₹)</Label>
+        <Input
+          id="expected-price"
+          type="number"
+          min={0}
+          value={f.expected_price}
+          onChange={set("expected_price")}
+        />
+      </div>
+      <ListingTerms
+        part="pricing"
+        category={f.category}
+        purpose={f.purpose}
+        value={terms}
+        onChange={setTerms}
+      />
+    </>,
+    <>
       <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="property-description">Description</Label>
         <Textarea
@@ -383,14 +538,12 @@ function ListProperty() {
         />
       </div>
       <div className="space-y-2 md:col-span-2">
-        <Label>Amenities</Label>
-        <p className="text-xs text-muted-foreground">
-          Select every feature available at this property.
-        </p>
-        <AmenitySelector value={amenities} onChange={setAmenities} />
-      </div>
-      <div className="space-y-2 md:col-span-2">
-        <OwnerListingOptions consent={consent} mediaPlan={mediaPlan} onMediaPlan={setMediaPlan} />
+        <OwnerListingOptions
+          part="media"
+          consent={consent}
+          mediaPlan={mediaPlan}
+          onMediaPlan={setMediaPlan}
+        />
         <Label htmlFor="property-photos">Property photos (up to 8, 10 MB each)</Label>
         <label
           htmlFor="property-photos"
@@ -421,7 +574,12 @@ function ListProperty() {
           onRemove={(id) => setPhotos((current) => current.filter((photo) => photo.id !== id))}
         />
       </div>
-      <h2 className="text-section-title md:col-span-2">Your contact details</h2>
+      <p className="col-span-full text-sm text-muted-foreground">
+        You can add an optional video walkthrough from the Owner dashboard once the listing is
+        published.
+      </p>
+    </>,
+    <>
       <div className="space-y-1.5">
         <Label htmlFor="owner-name">Name *</Label>
         <Input id="owner-name" required value={f.owner_name} onChange={set("owner_name")} />
@@ -446,8 +604,30 @@ function ListProperty() {
           placeholder="We’ll prefill this for account setup"
         />
       </div>
-    </>
-  );
+      <div className="col-span-full rounded-lg border bg-secondary/40 p-4 text-sm">
+        <p className="font-semibold text-primary">{f.title}</p>
+        <p className="mt-1">
+          {f.property_type} · {f.locality}
+        </p>
+        <p className="mt-1">
+          {f.expected_price
+            ? `₹${Number(f.expected_price).toLocaleString("en-IN")}`
+            : "Asking price to confirm"}
+        </p>
+        <p className="mt-1">
+          {photos.length} photos ·{" "}
+          {mediaPlan === "nimra_photoshoot" ? "Photography requested" : "Owner photos"}
+        </p>
+        <p className="mt-2 text-muted-foreground">Select a completed step above to make changes.</p>
+      </div>
+      <OwnerListingOptions
+        part="agreement"
+        consent={consent}
+        mediaPlan={mediaPlan}
+        onMediaPlan={setMediaPlan}
+      />
+    </>,
+  ];
 
   return (
     <PublicLayout>
@@ -485,28 +665,59 @@ function ListProperty() {
                 ? createAccountAndSubmit
                 : (e) => {
                     e.preventDefault();
-                    const result = schema.safeParse(f);
-                    const invalid = areaError(terms, f.category, f.carpet_area);
-                    if (invalid) return void toast.error(invalid);
-                    if (!result.success) {
-                      toast.error(result.error.issues[0]?.message ?? "Check your details.");
-                      return;
+                    if (step === 1) {
+                      const invalid = areaError(terms, f.category, f.carpet_area);
+                      if (invalid) return setStepError(invalid);
                     }
+                    if (step === 3 && !photos.length && mediaPlan === "own_photos") {
+                      return setStepError("Add a photo or request a Nimra photoshoot.");
+                    }
+                    if (step < steps.length - 1) return goTo(step + 1);
+                    const result = schema.safeParse(f);
+                    if (!result.success)
+                      return setStepError(result.error.issues[0]?.message ?? "Check your details.");
+                    if (!consent.accepted)
+                      return setStepError("Read and accept the Owner agreement before submitting.");
                     setAccountEmail(f.owner_email);
-                    setAccountStep(true);
+                    void submitAsCurrentOwner();
                   }
             }
             className="grid gap-4 md:grid-cols-2"
           >
             {!accountStep ? (
               <>
-                {formFields}
-                <Button type="submit" className="md:col-span-2">
-                  Continue to account setup
-                </Button>
-                <p className="text-center text-xs text-muted-foreground md:col-span-2">
-                  Your property details are saved in this form until you finish account setup.
-                </p>
+                <OwnerIntakeProgress step={step} onBack={goTo} />
+                <h2 ref={heading} tabIndex={-1} className="text-section-title col-span-full">
+                  {ownerIntakeSteps[step]}
+                </h2>
+                {steps[step]}
+                {stepError && (
+                  <p role="alert" className="col-span-full text-sm text-destructive">
+                    {stepError}
+                  </p>
+                )}
+                <div className="col-span-full flex flex-wrap items-center gap-2 border-t pt-4">
+                  {step > 0 && (
+                    <Button type="button" variant="outline" onClick={() => goTo(step - 1)}>
+                      Back
+                    </Button>
+                  )}
+                  <Button type="button" variant="outline" onClick={saveDraft}>
+                    Save draft in this tab
+                  </Button>
+                  <Button type="submit" className="sm:ml-auto" disabled={busy}>
+                    {busy
+                      ? "Please wait…"
+                      : step === steps.length - 1
+                        ? "Continue to submit"
+                        : "Continue"}
+                  </Button>
+                </div>
+                {draftStatus && (
+                  <p role="status" className="col-span-full text-xs text-muted-foreground">
+                    {draftStatus}
+                  </p>
+                )}
               </>
             ) : (
               <>
@@ -518,7 +729,7 @@ function ListProperty() {
                   </p>
                 </div>
                 <div className="space-y-1.5 md:col-span-2">
-                  <Label htmlFor="account-email">Seller account email</Label>
+                  <Label htmlFor="account-email">Owner account email</Label>
                   <Input
                     id="account-email"
                     type="email"
@@ -566,7 +777,7 @@ function ListProperty() {
                   }}
                 >
                   {accountMode === "signup"
-                    ? "Already have a Owner account? Sign in"
+                    ? "Already have an Owner account? Sign in"
                     : "Need a new Owner account? Create one"}
                 </button>
                 <button
@@ -616,7 +827,7 @@ function ListProperty() {
             to="/seller/login"
             className="block border-t pt-4 font-medium text-primary underline underline-offset-4"
           >
-            Already have a Owner account? Sign in
+            Already have an Owner account? Sign in
           </Link>
         </aside>
       </div>

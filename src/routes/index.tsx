@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { useState } from "react";
 import {
   ArrowRight,
+  HousePlus,
   Building2,
   House,
   KeyRound,
@@ -153,16 +154,32 @@ function Index() {
           >
             <SearchBar hero />
           </div>
-          <p className="home-hero-enter home-hero-search mt-4 text-sm text-muted-foreground">
-            Tired of searching?{" "}
-            <Link
-              to="/property-help"
-              search={{ properties: "" }}
-              className="font-semibold text-primary underline underline-offset-4"
-            >
-              Find a property for me
-            </Link>
-          </p>
+        </div>
+      </section>
+
+      <section className="home-hero-enter home-concierge-enter mx-auto mt-5 max-w-6xl px-4 sm:mt-7">
+        <div className="flex flex-col items-start gap-4 rounded-2xl border border-gold/30 bg-[#fcf5e9] px-5 py-5 sm:px-7 md:flex-row md:items-center md:justify-between">
+          <div className="flex items-start gap-3 sm:gap-4">
+            <span className="mt-1 grid size-10 shrink-0 place-items-center rounded-xl bg-gold-soft text-primary">
+              <HousePlus className="size-5" aria-hidden="true" />
+            </span>
+            <div>
+              <h2 className="text-2xl font-semibold tracking-tight text-primary">
+                Let us find your next property.
+              </h2>
+              <p className="mt-1 max-w-xl text-sm leading-relaxed text-muted-foreground">
+                Tell us what you’re looking for. We’ll shortlist suitable properties and arrange
+                free guided visits for you.
+              </p>
+            </div>
+          </div>
+          <Link
+            to="/property-help"
+            search={{ properties: "" }}
+            className="inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary active:scale-[.98] motion-safe:transition"
+          >
+            Find a property for me <ArrowRight className="size-4" aria-hidden="true" />
+          </Link>
         </div>
       </section>
 

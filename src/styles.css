@@ -235,9 +235,12 @@ select:not([multiple]) {
 }
 
 @media (prefers-reduced-motion: no-preference) {
-  .home-architecture path[pathLength] {
-    stroke-dasharray: 1;
-    animation: home-draw-plan 1.15s ease-out both;
+  .home-architecture svg {
+    animation: home-arrive 620ms ease-out both;
+  }
+
+  .home-architecture svg:last-child {
+    animation-delay: 90ms;
   }
 
   .home-hero-enter {
@@ -246,6 +249,10 @@ select:not([multiple]) {
 
   .home-hero-subtitle {
     animation-delay: 90ms;
+  }
+
+  .home-concierge-enter {
+    animation-delay: 190ms;
   }
 
   .home-hero-search {
@@ -262,15 +269,6 @@ select:not([multiple]) {
     .home-section-reveal:focus-within {
       animation: none;
     }
-  }
-}
-
-@keyframes home-draw-plan {
-  from {
-    stroke-dashoffset: 1;
-  }
-  to {
-    stroke-dashoffset: 0;
   }
 }
 

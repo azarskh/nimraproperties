@@ -950,6 +950,15 @@ export type Database = {
         Returns: Json;
       };
       admin_concierge_listing_status: { Args: { property: string }; Returns: Json };
+      can_attach_concierge_review_photo: {
+        Args: { review: string; token: string };
+        Returns: boolean;
+      };
+      attach_concierge_review_photo: {
+        Args: { review: string; token: string; object_path: string };
+        Returns: number;
+      };
+      listing_photo_used: { Args: { object_path: string }; Returns: boolean };
       open_concierge_listing_review: {
         Args: { review: string; token?: string | null };
         Returns: Json;

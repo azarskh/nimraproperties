@@ -42,6 +42,13 @@ export function privateCollectionUrl(id: string, token: string) {
   ).href;
 }
 
+export function normalizeWhatsAppRecipient(value: string) {
+  const compact = value.trim().replace(/[\s().-]/g, "");
+  if (/^[6-9][0-9]{9}$/.test(compact)) return "+91" + compact;
+  if (compact.startsWith("+91")) return /^\+91[6-9][0-9]{9}$/.test(compact) ? compact : null;
+  return /^\+[1-9][0-9]{7,14}$/.test(compact) ? compact : null;
+}
+
 export function whatsappDraft(phone: string, message: string) {
   if (!/^\+[1-9][0-9]{7,14}$/.test(phone)) return null;
   return `https://wa.me/${phone.slice(1)}?text=${encodeURIComponent(message)}`;
