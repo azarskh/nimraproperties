@@ -85,7 +85,7 @@ export function PublicFooter() {
             href="https://www.muskmelonlabs.com/"
             className="w-fit underline underline-offset-4 hover:text-primary"
           >
-            Built by Muskaan Labs
+            Built by Muskmelon Labs
           </a>
         </div>
       </div>
