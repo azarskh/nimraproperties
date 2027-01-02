@@ -1,3 +1,4 @@
+import { isolatedReview } from "@/lib/visual-preview";
 import { productionOrigin } from "./production-url";
 import { createClient } from "@supabase/supabase-js";
 import type { Database } from "@/integrations/supabase/types";
@@ -40,6 +41,7 @@ function createRecovery() {
 }
 let client: ReturnType<typeof createRecovery> | undefined;
 export function recovery() {
+  if (isolatedReview) throw new Error("Recovery is unavailable in synthetic review.");
   return (client ??= createRecovery());
 }
 

@@ -1,8 +1,11 @@
-export const CONTACT = {
-  callPhone: "+91 9881666837",
-  whatsappPhone: "+91 9763344377",
-  email: "nimra.properties09@gmail.com",
-};
+import { isolatedReview } from "./visual-preview";
+export const CONTACT = isolatedReview
+  ? { callPhone: "+1 2025550100", whatsappPhone: "+1 2025550100", email: "review@example.invalid" }
+  : {
+      callPhone: "+91 9881666837",
+      whatsappPhone: "+91 9763344377",
+      email: "nimra.properties09@gmail.com",
+    };
 
 export const telHref = (p: string) => `tel:${p.replace(/\s/g, "")}`;
 export const waHref = (p: string, text?: string) =>

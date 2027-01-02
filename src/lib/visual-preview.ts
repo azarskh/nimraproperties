@@ -10,3 +10,5 @@ export const visualPreviewNotice =
 
 export const applicationMode: ReleaseMode =
   typeof __NIMRA_RELEASE_MODE__ !== "undefined" ? __NIMRA_RELEASE_MODE__ : "visual";
+
+export const isolatedReview = applicationMode === "isolated-review";

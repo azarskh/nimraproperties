@@ -1,5 +1,5 @@
 import { amenityAliases, isDiscoveryType } from "./property-discovery";
-import { visualPreview } from "./visual-preview";
+import { visualPreview, isolatedReview } from "./visual-preview";
 import { previewProperties, filterPreviewProperties } from "./preview-properties";
 import { createServerFn } from "@tanstack/react-start";
 import { createClient } from "@supabase/supabase-js";
@@ -138,7 +138,7 @@ export type PropertyFilters = z.infer<typeof filterSchema>;
 export const listPublicProperties = createServerFn({ method: "POST" })
   .validator((d: unknown) => filterSchema.parse(d ?? {}))
   .handler(async ({ data: f }) => {
-    if (visualPreview) return filterPreviewProperties(f);
+    if (visualPreview || isolatedReview) return filterPreviewProperties(f);
     const sb = publicClient();
     const page = f.page ?? 1;
     const size = f.pageSize ?? 12;
@@ -216,7 +216,7 @@ export const listPublicProperties = createServerFn({ method: "POST" })
 export const getPublicProperty = createServerFn({ method: "GET" })
   .validator((d: { slug: string }) => z.object({ slug: z.string().min(1).max(120) }).parse(d))
   .handler(async ({ data }) => {
-    if (visualPreview) {
+    if (visualPreview || isolatedReview) {
       return {
         property: previewProperties.find((p) => p.slug === data.slug) ?? null,
         similar: previewProperties.filter((p) => p.slug !== data.slug),
@@ -273,6 +273,36 @@ export const getPublicProperty = createServerFn({ method: "GET" })
   });
 
 export const listPublicServices = createServerFn({ method: "GET" }).handler(async () => {
+  if (isolatedReview)
+    return {
+      items: [
+        {
+          code: "photography",
+          title: "Professional photoshoot",
+          description: "Sample photography service",
+          fee_paise: null,
+        },
+        {
+          code: "painting",
+          title: "Painting",
+          description: "Sample painting service",
+          fee_paise: null,
+        },
+        {
+          code: "plumbing",
+          title: "Plumbing",
+          description: "Sample plumbing service",
+          fee_paise: null,
+        },
+        {
+          code: "cleaning",
+          title: "Cleaning",
+          description: "Sample cleaning service",
+          fee_paise: null,
+        },
+      ],
+      failed: false,
+    };
   if (visualPreview) return { items: [], failed: true };
   const client = publicClient();
   const priced = await client.rpc("public_service_catalogue");

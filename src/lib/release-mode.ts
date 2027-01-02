@@ -1,5 +1,5 @@
 export const liveSupabaseOrigin = "https://lrljotblgtcwdsscvbya.supabase.co";
-export type ReleaseMode = "visual" | "local-fixture" | "production";
+export type ReleaseMode = "visual" | "local-fixture" | "isolated-review" | "production";
 type Environment = Record<string, string | undefined>;
 
 function isGitProduction(env: Environment) {
@@ -37,7 +37,15 @@ function validServerKey(key: string | undefined) {
   return !!key && (/^sb_secret_[A-Za-z0-9_-]+$/.test(key) || validProjectJwt(key, "service_role"));
 }
 
+export function isolatedReviewEnvironment(env: Environment) {
+  return (
+    env["VERCEL"] === "1" &&
+    env["VERCEL_ENV"] === "preview" &&
+    env["VERCEL_GIT_COMMIT_REF"] === "review/nimra-legal-roles-20270102"
+  );
+}
 export function releaseMode(env: Environment): ReleaseMode {
+  if (isolatedReviewEnvironment(env)) return "isolated-review";
   if (env["VERCEL"] === "1" && env["VERCEL_ENV"] === "production") {
     if (!isGitProduction(env)) {
       throw new Error(

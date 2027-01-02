@@ -1,3 +1,4 @@
+import { isolatedReview } from "@/lib/visual-preview";
 import { Analytics } from "@vercel/analytics/react";
 import { publicPage } from "../lib/public-page";
 import { SavedProvider } from "@/components/public/Saved";
@@ -121,6 +122,38 @@ function RootShell({ children }: { children: ReactNode }) {
 
 function RootComponent() {
   const { queryClient } = Route.useRouteContext();
+  useEffect(() => {
+    if (!isolatedReview) return;
+    const deny = (event: MouseEvent) => {
+      const anchor = (event.target as Element)?.closest?.("a[href]");
+      if (!anchor) return;
+      const url = new URL(anchor.getAttribute("href") ?? "", window.location.href);
+      if (
+        url.origin !== window.location.origin &&
+        url.protocol !== "blob:" &&
+        url.protocol !== "data:"
+      ) {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        window.alert("External communications are disabled in this synthetic review.");
+      }
+    };
+    document.addEventListener("click", deny, true);
+    const original = window.open;
+    window.open = function (url, ...args) {
+      if (!url || String(url) === "about:blank") return null;
+      const target = new URL(String(url), window.location.href);
+      if (target.origin !== window.location.origin && target.protocol !== "blob:") {
+        window.alert("External communications are disabled in this synthetic review.");
+        return null;
+      }
+      return original.call(window, url, ...args);
+    };
+    return () => {
+      window.open = original;
+      document.removeEventListener("click", deny, true);
+    };
+  }, []);
   const router = useRouter();
   useEffect(() => {
     const { data } = supabase.auth.onAuthStateChange((event) => {
@@ -134,9 +167,18 @@ function RootComponent() {
   return (
     <QueryClientProvider client={queryClient}>
       <SavedProvider>
+        {isolatedReview && (
+          <div
+            role="status"
+            className="relative z-[100] bg-amber-100 text-amber-950 px-4 py-2 text-center text-xs font-semibold"
+          >
+            SYNTHETIC REVIEW ONLY. Sign-in and sample records only; real submissions, payments and
+            outbound communication disabled. Do not send messages.
+          </div>
+        )}
         <Outlet />
       </SavedProvider>
-      <Analytics beforeSend={publicPage} />
+      {!isolatedReview && <Analytics beforeSend={publicPage} />}
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
   );

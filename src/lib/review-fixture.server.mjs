@@ -1,0 +1,837 @@
+// Synthetic, read-only role-review data. Never uses any Supabase URL or credentials.
+import { createHmac } from "node:crypto";
+const sign = (value) =>
+  createHmac("sha256", "synthetic-fixture-account-signing-not-a-live-secret")
+    .update(value)
+    .digest("base64url");
+const uid = "00000000-0000-4000-8000-000000000001",
+  owner = "00000000-0000-4000-8000-000000000002",
+  seeker = "00000000-0000-4000-8000-000000000003",
+  pid = "00000000-0000-4000-8000-000000000101",
+  reqid = "00000000-0000-4000-8000-000000000201",
+  appId = "00000000-0000-4000-8000-000000000301",
+  visit1 = "00000000-0000-4000-8000-000000000401",
+  visit2 = "00000000-0000-4000-8000-000000000402",
+  visit3 = "00000000-0000-4000-8000-000000000403";
+const version = "2027-01-02-v2",
+  fakeToken = "a".repeat(64),
+  fakePass = "nimra-review-only",
+  now = new Date().toISOString();
+const knownTokens = new Set([fakeToken]);
+const day = (n) =>
+  new Date(Date.now() + n * 86400000).toLocaleDateString("sv-SE", { timeZone: "Asia/Kolkata" });
+const at = (n, time) => new Date(day(n) + "T" + time + ":00+05:30").toISOString();
+const listings = [
+  {
+    id: pid,
+    ref_code: "PR-QA-01",
+    slug: "local-review-home",
+    title: "Synthetic Review Example Apartment",
+    category: "residential",
+    purpose: "sell",
+    property_type: "Apartment",
+    bhk: "2 BHK",
+    project_name: "Example Residency",
+    description:
+      "Synthetic synthetic review listing. This is not a real property available for sale.",
+    city: "Pune",
+    locality: "Dhanori",
+    latitude: null,
+    longitude: null,
+    public_latitude: null,
+    public_longitude: null,
+    carpet_area: 750,
+    builtup_area: 970,
+    total_floors: 8,
+    floor_number: 3,
+    property_age: "3 years",
+    parking: "Car",
+    facing: "East",
+    possession_status: "Ready",
+    furnishing: "Unfurnished",
+    price: 5000000,
+    price_negotiable: true,
+    listing_terms: {},
+    maintenance: null,
+    deposit: null,
+    amenities: ["Lift", "Gym"],
+    landmarks: [],
+    photos: ["fixture/property.jpg"],
+    photo_metadata: null,
+    video_url: null,
+    featured: true,
+    interest_count: 0,
+    published_at: now,
+    created_at: now,
+    status: "published",
+  },
+];
+const base = {
+  id: visit1,
+  reference: "SV-REVIEW-1",
+  property_id: pid,
+  property_title: listings[0].title,
+  property_reference: "PR-QA-01",
+  property_slug: "local-review-home",
+  property_image: "fixture/property.jpg",
+  locality: "Dhanori, Pune",
+  seeker_name: "Demo Seeker",
+  seeker_phone: "+12025550101",
+  seeker_email: "review-seeker@example.invalid",
+  owner_name: "Demo Owner",
+  owner_phone: "+12025550102",
+  starts_at: at(1, "11:00"),
+  ends_at: at(1, "11:30"),
+  status: "scheduled",
+  requirement_id: null,
+  group_id: "00000000-0000-4000-8000-000000000405",
+  group_capacity: 4,
+  participant_count: 2,
+  assessment: null,
+  follow_up_date: null,
+  notes: null,
+  actual_response: null,
+  response_comment: null,
+  owner_access_confirmed: true,
+  history: [],
+};
+let rows = [
+  base,
+  {
+    ...base,
+    id: visit2,
+    reference: "SV-REVIEW-2",
+    seeker_name: "Demo Seeker Two",
+    seeker_phone: "+12025550103",
+  },
+  {
+    ...base,
+    id: visit3,
+    reference: "SV-REVIEW-3",
+    status: "completed",
+    starts_at: at(-1, "11:00"),
+    ends_at: at(-1, "11:30"),
+    assessment: "follow_up_required",
+    actual_response: "interested",
+    follow_up_date: day(1),
+    notes: "Review requested documents",
+    history: [{ action: "guided_visit_complete", created_at: at(-1, "11:30"), details: {} }],
+  },
+];
+rows.push({
+  ...base,
+  id: "00000000-0000-4000-8000-000000000404",
+  reference: "SV-REVIEW-4",
+  status: "requested",
+  starts_at: at(2, "13:00"),
+  ends_at: at(2, "13:30"),
+  group_id: null,
+  participant_count: 1,
+  seeker_name: "Demo New Seeker",
+  seeker_phone: "+12025550106",
+  seeker_email: "review-new-seeker@example.invalid",
+});
+const application = {
+  id: appId,
+  ref_code: "APP-REVIEW-001",
+  owner_user_id: owner,
+  seller_contact_id: "00000000-0000-4000-8000-000000000501",
+  owner_name: "Demo Owner",
+  owner_email: "review-owner@example.invalid",
+  owner_phone: "+12025550102",
+  title: "Synthetic Review Listing",
+  category: "residential",
+  purpose: "sell",
+  property_type: "Apartment",
+  locality: "Dhanori",
+  expected_price: 5000000,
+  details: {
+    description: "Synthetic synthetic review application.",
+    city: "Pune",
+    project_name: "Example Residency",
+    carpet_area: 750,
+    builtup_area: 970,
+    bhk: "2 BHK",
+  },
+  status: "under_verification",
+  photo_paths: ["fixture/property.jpg"],
+  property_id: null,
+  admin_notes: null,
+  created_at: now,
+  updated_at: now,
+};
+const service = {
+  reference: "SR-REVIEW-2027-01",
+  location: "Dhanori, Pune (synthetic example)",
+  preferred_date: null,
+  created_at: now,
+  requester: { name: "Demo Service Requester", phone: "+12025550104" },
+  admin_contact: {
+    email: "review-service@example.invalid",
+    id: reqid,
+    reference: "SR-REVIEW-2027-01",
+    location: "Dhanori, Pune (synthetic example)",
+    source: "website",
+    full_name: "Demo Service Requester",
+    phone: "+12025550104",
+    verified_at: now,
+    contact_id: "00000000-0000-4000-8000-000000000601",
+    contact_via: "whatsapp",
+  },
+  lines: [
+    {
+      id: "00000000-0000-4000-8000-000000000611",
+      title: "Painting",
+      request_notes: "Paint bedroom walls; example request.",
+      inspection_state: "completed",
+      inspection_instructions: "Sample inspection completed.",
+      inspection_at: at(-2, "10:00"),
+      inspected_at: at(-2, "10:30"),
+      appointment_status: "requested",
+      scheduled_at: null,
+      work_started_at: null,
+      quote: {
+        id: "00000000-0000-4000-8000-000000000621",
+        scope: "Bedroom wall preparation and two coats of paint, including materials.",
+        amount: 1250000,
+        version: 1,
+        status: "offered",
+        response: null,
+        created_at: now,
+        responded_at: null,
+        payment_state: null,
+        receipt: null,
+      },
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000612",
+      title: "Plumbing",
+      request_notes: "Check a leaking kitchen tap.",
+      inspection_state: "required",
+      inspection_instructions:
+        "A physical inspection is needed before the quotation can be prepared.",
+      inspection_at: null,
+      inspected_at: null,
+      appointment_status: "requested",
+      scheduled_at: null,
+      work_started_at: null,
+      quote: null,
+    },
+    {
+      id: "00000000-0000-4000-8000-000000000613",
+      title: "Cleaning",
+      request_notes: "Example completed deep cleaning.",
+      inspection_state: "not_required",
+      inspection_instructions: null,
+      inspection_at: null,
+      inspected_at: null,
+      appointment_status: "completed",
+      scheduled_at: at(-2, "11:00"),
+      work_started_at: at(-2, "11:00"),
+      quote: {
+        id: "00000000-0000-4000-8000-000000000623",
+        scope: "One full apartment deep cleaning visit.",
+        amount: 250000,
+        version: 1,
+        status: "accepted",
+        response: "accepted",
+        created_at: at(-3, "11:00"),
+        responded_at: at(-3, "12:00"),
+        payment_state: "verified",
+        receipt: {
+          id: "00000000-0000-4000-8000-000000000631",
+          amount: 250000,
+          reference: "RECEIPT-REVIEW-01",
+          verified_at: at(-2, "15:00"),
+        },
+      },
+    },
+  ],
+};
+const localEmailReplies = [];
+service.lines.push({
+  ...service.lines[2],
+  id: "00000000-0000-4000-8000-000000000614",
+  title: "Plumbing repair (scheduled)",
+  request_notes: "Local example of a confirmed appointment.",
+  appointment_status: "scheduled",
+  scheduled_at: at(4, "11:00"),
+  work_started_at: null,
+  quote: {
+    ...service.lines[2].quote,
+    id: "00000000-0000-4000-8000-000000000624",
+    scope: "Repair bathroom tap and fittings.",
+    receipt: {
+      ...service.lines[2].quote.receipt,
+      id: "00000000-0000-4000-8000-000000000634",
+      reference: "RECEIPT-REVIEW-02",
+    },
+  },
+});
+const audit = (id, kind = "appointment", assisted = false) => [
+  {
+    id: "00000000-0000-4000-8000-000000000701",
+    record_kind: kind,
+    record_id: id,
+    action:
+      kind === "property_application"
+        ? "property_listing_submit"
+        : kind === "service_quote"
+          ? "service_quote_accept"
+          : kind === "service_request"
+            ? "service_request_submit"
+            : "guided_visit_request",
+    version,
+    accepted_at: now,
+    actor_id: assisted ? uid : kind === "property_application" ? owner : seeker,
+    actor_role: assisted
+      ? "admin_attestation"
+      : kind === "property_application"
+        ? "owner"
+        : "seeker",
+    source: assisted ? "phone" : "website",
+    assisted,
+    subject_matches_current_owner:
+      kind === "property_application" || kind === "property" ? true : null,
+    subject_owner_user_id: kind === "property_application" || kind === "property" ? owner : null,
+    subject_owner_contact_id:
+      kind === "property_application" || kind === "property"
+        ? "00000000-0000-4000-8000-000000000501"
+        : null,
+    document_sha256: "e610145590cd356210bc9bd06f50a872e6be7db3e7fe24baad6cfab821350a87",
+  },
+];
+const demoRequirement = "00000000-0000-4000-8000-000000000801",
+  demoDealId = "00000000-0000-4000-8000-000000000811",
+  cancelledDealId = "00000000-0000-4000-8000-000000000812";
+const reqDemo = {
+  id: demoRequirement,
+  reference: "REQ-LOCAL-001",
+  criteria: {
+    purpose: "sell",
+    property_types: ["Apartment"],
+    locality: ["Dhanori"],
+    budget_min: 4000000,
+    budget_max: 6000000,
+  },
+  source: "phone",
+  status: "follow_up",
+  full_name: "Demo Seeker",
+  phone: "+12025550101",
+  email: "review-seeker@example.invalid",
+  verified_at: now,
+  contact_id: "00000000-0000-4000-8000-000000000802",
+  contact_via: "whatsapp",
+  created_at: now,
+  updated_at: now,
+  collection: null,
+  visits: [],
+};
+const finance = (party, paid, review = null) => ({
+  party,
+  fee: 10000000,
+  paid,
+  retention_cap: 1500000,
+  review,
+});
+let dealsDemo = [
+  {
+    id: demoDealId,
+    reference: "DEAL-LOCAL-001",
+    property_reference: "PR-QA-01",
+    status: "agreement_recorded",
+    agreement_version: version,
+    owner_fee_paise: 10000000,
+    seeker_fee_paise: 10000000,
+    final_value_paise: 500000000,
+    parties: ["owner", "seeker"],
+    transaction_kind: "resale",
+    brokerage_stage: "token",
+    token_confirmed_at: now,
+    token_evidence_reference: "LOCAL SAMPLE - written token receipt",
+    owner_finance: finance("owner", 10000000),
+    seeker_finance: finance("seeker", 0),
+    owner_contact: {
+      name: "Demo Owner",
+      phone: "+12025550102",
+      email: "review-owner@example.invalid",
+    },
+    seeker_contact: {
+      name: "Demo Seeker",
+      phone: "+12025550101",
+      email: "review-seeker@example.invalid",
+    },
+  },
+  {
+    id: cancelledDealId,
+    reference: "DEAL-LOCAL-002",
+    property_reference: "PR-QA-01",
+    status: "cancelled_after_closure",
+    cancelled_after_closure_at: now,
+    post_closure_cancellation_reason: "LOCAL ONLY - both parties agreed cancellation",
+    agreement_version: version,
+    owner_fee_paise: 10000000,
+    seeker_fee_paise: 10000000,
+    final_value_paise: 500000000,
+    parties: ["owner", "seeker"],
+    transaction_kind: "resale",
+    brokerage_stage: "token",
+    token_confirmed_at: now,
+    token_evidence_reference: "LOCAL SAMPLE - token record",
+    owner_finance: finance("owner", 10000000, {
+      retain: 1500000,
+      refund: 8500000,
+      refunded_at: null,
+      category: "customer_cancelled",
+    }),
+    seeker_finance: finance("seeker", 10000000, null),
+    owner_contact: {
+      name: "Demo Owner",
+      phone: "+12025550102",
+      email: "review-owner@example.invalid",
+    },
+    seeker_contact: {
+      name: "Demo Seeker",
+      phone: "+12025550101",
+      email: "review-seeker@example.invalid",
+    },
+  },
+];
+const users = {
+  admin: { id: uid, email: "review.admin@nimra.test", role: "admin" },
+  owner: { id: owner, email: "review.owner@nimra.test", role: "seller" },
+  seeker: { id: seeker, email: "review.seeker@nimra.test", role: "buyer" },
+};
+const userObj = (u) => ({
+  id: u.id,
+  aud: "authenticated",
+  role: "authenticated",
+  email: u.email,
+  app_metadata: { provider: "email" },
+  user_metadata: {},
+  created_at: now,
+});
+function tokenFor(u) {
+  const exp = Math.floor(Date.now() / 1000) + 7200,
+    enc = (v) => Buffer.from(JSON.stringify(v)).toString("base64url");
+  const raw =
+    enc({ alg: "HS256", typ: "JWT" }) +
+    "." +
+    enc({ sub: u.id, exp, role: "authenticated", aud: "authenticated" });
+  const sig = sign(raw);
+  return {
+    access_token: raw + "." + sig,
+    refresh_token: "review-" + u.id + "." + sign(u.id),
+    token_type: "bearer",
+    expires_in: 7200,
+    expires_at: exp,
+    user: userObj(u),
+  };
+}
+function who(req) {
+  try {
+    const t = (req.headers.authorization || "").replace(/^Bearer /, "");
+    const [head, payload, sig] = t.split(".");
+    if (sig !== sign(head + "." + payload)) return;
+    const parsed = JSON.parse(Buffer.from(payload, "base64url"));
+    if (parsed.exp < Date.now() / 1000) return;
+    return Object.values(users).find((u) => u.id === parsed.sub);
+  } catch {
+    return undefined;
+  }
+}
+const invited = {
+  id: "00000000-0000-4000-8000-000000000801",
+  kind: "blank_owner",
+  reference: application.ref_code,
+  recipient_name: "Demo Owner",
+  recipient_phone: "+12025550102",
+  status: "responded",
+  created_at: at(-2, "10:00"),
+  expires_at: at(14, "10:00"),
+  shared_at: at(-2, "10:00"),
+  opened_at: at(-2, "11:00"),
+  submitted_at: now,
+  followed_up_at: null,
+  record_id: appId,
+  contact_id: null,
+  contact_verified: true,
+  contact_via: "whatsapp",
+};
+let capacity = 4;
+const readRpcs = new Set([
+  "is_admin",
+  "customer_kind",
+  "admin_appointment_register",
+  "admin_visit_operations",
+  "admin_guided_visit_capacity",
+  "admin_shared_forms",
+  "admin_listing_publication_consent",
+  "admin_nimra_terms",
+  "admin_nimra_email_acknowledgements",
+  "current_owner_review",
+  "my_listings",
+  "calendar_items",
+  "guided_visit_slots",
+  "service_cancellation_status",
+  "open_concierge_service",
+  "public_service_catalogue",
+  "public_owner_services",
+  "published_walkthrough_path",
+  "admin_concierge_detail",
+  "admin_concierge_matches",
+  "admin_concierge_deals",
+  "concierge_deal_terms",
+  "admin_concierge_queue",
+  "property_visit_quote",
+  "property_visit_quotes",
+  "admin_concierge_service_queue",
+  "seeker_enquiry_history",
+  "my_enquiries",
+  "owner_portfolio_activity",
+  "owner_workspace_agenda",
+  "concierge_service_payment",
+  "my_current_property_review",
+  "managed_visit_itinerary",
+  "owner_listing_terms",
+  "owner_service_catalogue",
+  "owner_service_records",
+]);
+export async function reviewFixtureFetch(request) {
+  const u = new URL(request.url);
+  const p = u.pathname.replace(/^\/__nimra_review/, "");
+  const last = p.split("/").pop();
+  const method = request.method;
+  const req = { headers: Object.fromEntries(request.headers) };
+  let body = {};
+  if (method === "POST") {
+    try {
+      body = await request.json();
+    } catch {}
+  }
+  const json = (x, status = 200, count = Array.isArray(x) ? x.length : 1) =>
+    new Response(method === "HEAD" || status === 204 ? null : JSON.stringify(x), {
+      status,
+      headers: {
+        "Content-Type": "application/json",
+        "Content-Range": count ? "0-" + (count - 1) + "/" + count : "*/0",
+        "Cache-Control": "no-store",
+        "X-Robots-Tag": "noindex, nofollow",
+      },
+    });
+  const blocked = () =>
+    json(
+      {
+        code: "synthetic_review_read_only",
+        message:
+          "This isolated synthetic review permits sign-in and inspection only. This action is unavailable; no record or message was changed.",
+      },
+      403,
+    );
+  const actor = who(req);
+  if (
+    p.startsWith("/storage/v1/") &&
+    !p.includes("/object/sign/") &&
+    !["GET", "HEAD"].includes(method)
+  )
+    return blocked();
+  if (p === "/auth/v1/token") {
+    const u = Object.values(users).find(
+      (u) =>
+        (u.email === body.email && body.password === fakePass) ||
+        body.refresh_token === "review-" + u.id + "." + sign(u.id),
+    );
+    if (!u)
+      return json(
+        { code: "invalid_credentials", message: "Use the synthetic review account and password." },
+        400,
+      );
+    return json(tokenFor(u));
+  }
+  if (p === "/auth/v1/user")
+    return actor
+      ? json(userObj(actor))
+      : json({ code: "invalid_token", msg: "Local demo sign in required" }, 401);
+  if (p === "/auth/v1/logout") return json(null, 204);
+  if (p.startsWith("/auth/v1/"))
+    return json(
+      {
+        code: "local_review_only",
+        message: "This review fixture does not send real email or create accounts.",
+      },
+      400,
+    );
+  if (p.includes("/storage/v1/object/sign/property-photos/")) {
+    if (method === "POST") {
+      const objectPath = p.split("/property-photos/").pop();
+      return json({
+        signedURL: "/object/sign/property-photos/" + objectPath + "?token=local-fixture",
+      });
+    }
+    return Response.redirect(new URL("/review-media/hero-home.jpg", request.url), 302);
+  }
+  if (p.endsWith("/storage/v1/object/sign/property-photos"))
+    return json(
+      (body.paths || []).map((p) => ({
+        path: p,
+        signedURL: "/object/sign/property-photos/" + p + "?token=local-fixture",
+      })),
+    );
+  if (p.includes("/storage/v1/object/") && p.endsWith(".jpg")) {
+    return Response.redirect(new URL("/review-media/hero-home.jpg", request.url), 302);
+  }
+  if (p.startsWith("/rest/v1/") && !p.includes("/rpc/") && !["GET", "HEAD"].includes(method))
+    return blocked();
+  if (p.startsWith("/rest/v1/rpc/") && !readRpcs.has(last)) return blocked();
+  if (p.startsWith("/rest/v1/rpc/admin_") && actor?.role !== "admin")
+    return json({ message: "Synthetic administrator sign-in required" }, 403);
+  if (p === "/rest/v1/properties") {
+    let list = listings;
+    if (u.searchParams.get("slug")?.startsWith("eq."))
+      list = list.filter((x) => x.slug === u.searchParams.get("slug").slice(3));
+    return json(
+      req.headers.accept?.includes("vnd.pgrst.object") ? (list[0] ?? null) : list,
+      200,
+      list.length,
+    );
+  }
+  if (
+    p === "/rest/v1/seller_applications" &&
+    !(actor?.role === "admin" || actor?.role === "seller")
+  )
+    return json([]);
+  if (p === "/rest/v1/seller_applications")
+    return json(req.headers.accept?.includes("vnd.pgrst.object") ? application : [application]);
+  if (p.endsWith("/seller_contacts") && !(actor?.role === "admin" || actor?.role === "seller"))
+    return json(null);
+  if (p.endsWith("/seller_contacts"))
+    return json({
+      auth_user_id: owner,
+      full_name: "Demo Owner",
+      email: users.owner.email,
+      phone: "+12025550102",
+      whatsapp: "+12025550102",
+    });
+  if (p.endsWith("/buyer_profiles") || p.endsWith("/seller_profiles")) {
+    const queried = u.searchParams.get("user_id")?.replace(/^eq\./, "");
+    const recipient =
+      actor?.role === "admin" ? Object.values(users).find((x) => x.id === queried) || actor : actor;
+    if (!recipient) return json(null);
+    return json({
+      user_id: recipient.id,
+      full_name: recipient.role === "buyer" ? "Demo Seeker" : "Demo Owner",
+      email: recipient.email,
+      phone: "+12025550102",
+      must_change_password: false,
+      created_at: now,
+    });
+  }
+  if (p.endsWith("/user_roles"))
+    return json(actor?.role === "admin" ? [{ user_id: uid, role: "admin" }] : []);
+  switch (last) {
+    case "is_admin":
+      return json(actor?.role === "admin");
+    case "customer_kind":
+      return json(actor?.role || "guest");
+    case "admin_appointment_register":
+      return json(
+        rows.map((r) => ({
+          id: r.id,
+          kind: "visit",
+          title: r.property_title,
+          reference: r.reference,
+          start: r.starts_at,
+          status: r.status,
+          buyer: r.seeker_name,
+          owner: r.owner_name,
+          locality: r.locality,
+          stops: 1,
+          property_id: r.property_id,
+          created_at: now,
+          updated_at: now,
+          free_guided_visit: true,
+        })),
+      );
+    case "admin_visit_operations":
+      return json(body.appointment ? rows.filter((r) => r.id === body.appointment) : rows);
+
+    case "admin_guided_visit_capacity":
+      if (body.capacity) return blocked();
+      return json(capacity);
+    case "admin_shared_forms":
+      return json([invited]);
+    case "admin_listing_publication_consent":
+      return json(actor?.role === "admin" && body.property === pid);
+    case "admin_nimra_terms":
+      return json(actor?.role === "admin" ? audit(body.record_id, body.record_kind) : []);
+    case "admin_nimra_email_acknowledgements":
+      return json(
+        actor?.role === "admin"
+          ? localEmailReplies.filter((e) => body.acceptances.includes(e.acceptance_id))
+          : [],
+      );
+    case "current_owner_review":
+      return json(null);
+    case "my_listings":
+      return json(actor?.role === "seller" || actor?.role === "admin" ? listings : []);
+    case "calendar_items":
+      return json(
+        (actor?.role === "admin" || actor?.role === "seller"
+          ? rows
+          : actor?.role === "buyer"
+            ? [rows[0], rows[2]]
+            : []
+        ).map((r) => ({
+          id: r.id,
+          version: r.id,
+          kind: "visit",
+          reference: r.reference,
+          title: r.property_title,
+          status: r.status,
+          start: r.starts_at,
+          finish: r.ends_at,
+          property: {
+            reference: r.property_reference,
+            title: r.property_title,
+            locality: r.locality,
+          },
+          buyerConfirmed: "confirmed",
+          sellerConfirmed: "confirmed",
+          payment: null,
+          preferences: null,
+        })),
+      );
+    case "guided_visit_slots":
+      return json(
+        ["11:00", "13:00", "16:00"].map((t) => ({
+          time: t,
+          starts_at: new Date((body.visit_date || day(1)) + "T" + t + ":00+05:30").toISOString(),
+          places_remaining: 2,
+        })),
+      );
+
+    case "service_cancellation_status":
+      return actor?.role === "admin" || knownTokens.has(body.token)
+        ? json({
+            applies: service.lines.some(
+              (l) => l.id === body.line && l.quote?.status === "accepted",
+            ),
+            review: null,
+          })
+        : json(null);
+    case "open_concierge_service":
+      return body.request === reqid && (knownTokens.has(body.token) || actor?.role === "admin")
+        ? json(actor?.role === "admin" ? service : { ...service, admin_contact: null })
+        : json(null);
+
+    case "public_service_catalogue":
+      return json([
+        {
+          code: "photography",
+          title: "Professional photoshoot",
+          description: "Property photography",
+          fee_paise: null,
+        },
+        { code: "painting", title: "Painting", description: "Property painting", fee_paise: null },
+        {
+          code: "plumbing",
+          title: "Plumbing",
+          description: "Plumbing assistance",
+          fee_paise: null,
+        },
+        { code: "cleaning", title: "Cleaning", description: "Property cleaning", fee_paise: null },
+      ]);
+    case "public_owner_services":
+      return json([]);
+
+    case "published_walkthrough_path":
+      return json(null);
+    case "seeker_enquiry_history":
+    case "my_enquiries":
+    case "managed_visit_itinerary":
+    case "owner_service_records":
+    case "owner_service_catalogue":
+      return json([]);
+    case "owner_workspace_agenda":
+      return json(
+        actor?.role === "seller"
+          ? rows
+              .filter(
+                (r) =>
+                  r.status === "scheduled" && (!body.property || body.property === r.property_id),
+              )
+              .map((r) => ({
+                id: r.id,
+                kind: "visit",
+                status: r.status,
+                starts_at: r.starts_at,
+                property_id: r.property_id,
+                title: r.property_title,
+              }))
+          : [],
+      );
+    case "concierge_service_payment": {
+      const q = service.lines.find((l) => l.quote?.id === body.quote)?.quote;
+      return json(
+        actor?.role === "admin" && q?.receipt
+          ? {
+              amount: q.amount,
+              state: "verified",
+              id: q.receipt.id,
+              reference: q.receipt.reference,
+              proof: null,
+              upi_id: null,
+              name: "Synthetic review",
+              note: "Sample verified payment; no real payment made.",
+            }
+          : null,
+      );
+    }
+    case "owner_portfolio_activity":
+      return json(actor?.role === "seller" ? { [pid]: { views: 12, completed_visits: 1 } } : {});
+    case "my_current_property_review":
+    case "owner_listing_terms":
+      return json(null);
+    case "admin_concierge_detail":
+      return json(actor?.role === "admin" && body.requirement === demoRequirement ? reqDemo : null);
+    case "admin_concierge_matches":
+      return json([]);
+    case "admin_concierge_deals":
+      return json(actor?.role === "admin" && body.requirement === demoRequirement ? dealsDemo : []);
+    case "concierge_deal_terms": {
+      const d = dealsDemo.find((x) => x.id === body.deal);
+      const role = actor?.role === "seller" ? "owner" : actor?.role === "buyer" ? "seeker" : null;
+      if (!d || !role) return json(null);
+      return json({
+        reference: d.reference,
+        property_reference: d.property_reference,
+        kind: d.transaction_kind,
+        fee: 10000000,
+        value: 500000000,
+        version,
+        terms:
+          "SYNTHETIC ONLY. Both parties agree to the property transaction before separate token and brokerage payment. Sale brokerage is 2% per party. Qualifying post-payment cancellation refunds 1.70% of agreed sale value; retention capped at 0.30% per party and subject to applicable law and individual review.",
+        status: d.status,
+        role,
+        accepted: true,
+        brokerage_stage: "token",
+        token_confirmed_at: d.token_confirmed_at,
+        finance: role === "owner" ? d.owner_finance : d.seeker_finance,
+      });
+    }
+    case "admin_concierge_queue":
+      return json([reqDemo]);
+    case "admin_concierge_service_queue":
+      return json([service.admin_contact]);
+    case "property_visit_quote":
+      return json({ status: "priced", fee_paise: 0 });
+    case "property_visit_quotes":
+      return json({ [pid]: { status: "priced", fee_paise: 0 } });
+    default:
+      return p.startsWith("/rest/v1/rpc/")
+        ? blocked()
+        : p.startsWith("/rest/v1/") && ["GET", "HEAD"].includes(method)
+          ? json([])
+          : blocked();
+  }
+}

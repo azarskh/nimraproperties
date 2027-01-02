@@ -24,6 +24,16 @@ describe("Nimra release boundaries", () => {
     expect(() => releaseMode({ ...production, NIMRA_PRODUCTION_RELEASE: "0" })).toThrow();
   });
 
+  it("permits isolated review only in its exact Vercel preview branch", () => {
+    const env = {
+      ...production,
+      VERCEL_ENV: "preview",
+      VERCEL_GIT_COMMIT_REF: "review/nimra-legal-roles-20270102",
+    };
+    expect(releaseMode(env)).toBe("isolated-review");
+    expect(releaseMode({ ...env, VERCEL_GIT_COMMIT_REF: "other" })).toBe("visual");
+    expect(() => releaseMode({ ...env, VERCEL_ENV: "production" })).toThrow();
+  });
   it("permits only loopback fixtures in local QA mode", () => {
     expect(
       releaseMode({ NIMRA_LOCAL_AUTH_QA: "1", VITE_SUPABASE_URL: "http://127.0.0.1:55499" }),

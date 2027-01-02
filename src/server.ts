@@ -4,7 +4,7 @@ import "./lib/error-capture";
 import { consumeLastCapturedError } from "./lib/error-capture";
 import { renderErrorPage } from "./lib/error-page";
 import { applicationMode, visualPreview } from "./lib/visual-preview";
-import { productionRuntimeReady } from "./lib/release-mode";
+import { productionRuntimeReady, isolatedReviewEnvironment } from "./lib/release-mode";
 import { publicCustomerPath } from "./lib/customer-paths";
 
 type ServerEntry = {
@@ -51,6 +51,23 @@ function isH3SwallowedErrorBody(body: string): boolean {
 export default {
   async fetch(request: Request, env: unknown, ctx: unknown) {
     try {
+      const path = new URL(request.url).pathname;
+      if (applicationMode === "isolated-review") {
+        if (!isolatedReviewEnvironment(process.env))
+          return new Response("Synthetic review runtime misconfiguration", {
+            status: 503,
+            headers: { "X-Robots-Tag": "noindex, nofollow" },
+          });
+        process.env["SUPABASE_URL"] = "https://nimra-synthetic.invalid";
+        process.env["SUPABASE_PUBLISHABLE_KEY"] = "synthetic-review";
+        process.env["SUPABASE_SERVICE_ROLE_KEY"] = "synthetic-disabled";
+        if (path.startsWith("/__nimra_review/")) {
+          const { reviewFixtureFetch } = await import("./lib/review-fixture.server.mjs");
+          return reviewFixtureFetch(request);
+        }
+        if (["/api/workbooks", "/sitemap.xml"].includes(path))
+          return new Response(null, { status: 404 });
+      } else if (path.startsWith("/__nimra_review/")) return new Response(null, { status: 404 });
       if (applicationMode === "local-fixture") {
         const localHost = new URL(request.url).hostname;
         const fixture = process.env["SUPABASE_URL"] ?? "";
@@ -141,7 +158,8 @@ export default {
         response.headers.set("Referrer-Policy", "no-referrer");
         response.headers.set("X-Robots-Tag", "noindex, nofollow");
       }
-      if (visualPreview) response.headers.set("Content-Security-Policy", "connect-src 'self'");
+      if (visualPreview || applicationMode === "isolated-review")
+        response.headers.set("Content-Security-Policy", "connect-src 'self'");
       if (
         visualPreview ||
         process.env["VERCEL_ENV"] === "preview" ||

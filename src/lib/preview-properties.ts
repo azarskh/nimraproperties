@@ -1,3 +1,4 @@
+import { isolatedReview } from "./visual-preview";
 import { amenityAliases, discoveryType, isDiscoveryType } from "./property-discovery";
 import sampleVilla from "@/assets/hero-villa.jpg";
 import type { PropertyFilters, PublicProperty } from "./public.functions";
@@ -48,7 +49,18 @@ const example: PublicProperty = {
 };
 
 export const previewProperties: PublicProperty[] = [
-  example,
+  isolatedReview
+    ? {
+        ...example,
+        id: "00000000-0000-4000-8000-000000000101",
+        ref_code: "PR-QA-01",
+        slug: "local-review-home",
+        title: "Synthetic Review Example Apartment",
+        price: 5000000,
+        featured: true,
+        photo_urls: ["/review-media/hero-home.jpg"],
+      }
+    : example,
   {
     ...example,
     id: "1f3673f8-8e9d-4ae7-a24c-3a380f64c08b",

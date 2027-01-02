@@ -1,4 +1,9 @@
-export const productionOrigin = "https://nimraproperties.vercel.app";
+import { isolatedReview } from "./visual-preview";
+export const productionOrigin = isolatedReview
+  ? typeof window !== "undefined"
+    ? window.location.origin
+    : "https://nimra-synthetic.invalid"
+  : "https://nimraproperties.vercel.app";
 
 export function canonicalPage(request: Request, environment?: string) {
   if (environment !== "production" || !["GET", "HEAD"].includes(request.method)) return;

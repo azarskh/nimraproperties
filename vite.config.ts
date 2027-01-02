@@ -10,7 +10,10 @@ import { releaseMode } from "./src/lib/release-mode";
 const mode = releaseMode(process.env);
 const visualPreview = mode === "visual";
 
-if (visualPreview) {
+if (mode === "isolated-review") {
+  process.env["VITE_SUPABASE_URL"] = "https://nimra-synthetic.invalid";
+  process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = "synthetic-review";
+} else if (visualPreview) {
   process.env["VITE_SUPABASE_URL"] = "https://nimra-preview.invalid";
   process.env["VITE_SUPABASE_PUBLISHABLE_KEY"] = "visual-preview";
 }

@@ -1,6 +1,6 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { visualPreview, visualPreviewNotice } from "./visual-preview";
+import { visualPreview, visualPreviewNotice, isolatedReview } from "./visual-preview";
 import { CONTACT } from "./constants";
 
 export const phoneField = z
@@ -92,6 +92,10 @@ export async function sellerAccess(
     }
     return data.user.id;
   }
+  if (isolatedReview)
+    throw new FormError(
+      "Registration is unavailable in the synthetic review. Use a review account.",
+    );
   const parsed = sellerFields.safeParse({ email, password, full_name, phone });
   if (!parsed.success)
     throw new FormError(parsed.error.issues[0]?.message ?? "Check your registration details.");
