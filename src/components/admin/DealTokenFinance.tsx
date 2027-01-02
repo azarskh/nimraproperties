@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
@@ -40,8 +41,16 @@ export function DealTokenFinance({
 }) {
   const cancelled = status === "lost" || status === "cancelled_after_closure";
   const v3 = policyVersion === "2027-01-03-v3";
+  const nextParty =
+    (cancelled
+      ? (finance.find((item) => item.paid > 0 && !item.review) ??
+        finance.find((item) => item.review && item.review.refund > 0 && !item.review.refunded_at))
+      : finance.find((item) => item.paid < item.fee)
+    )?.party ??
+    finance[0]?.party ??
+    "seeker";
   return (
-    <section className="space-y-3 rounded-lg border bg-secondary/20 p-3">
+    <section className="space-y-4">
       <h4 className="font-semibold text-primary">Token-stage brokerage</h4>
       <p className="text-sm text-muted-foreground">
         The property token is paid directly between the parties. Nimra records evidence only; it
@@ -54,7 +63,7 @@ export function DealTokenFinance({
           {tokenEvidence}
         </p>
       ) : status === "agreement_recorded" ? (
-        <details>
+        <details open>
           <summary className="cursor-pointer font-medium text-primary">
             Record separate token arrangement
           </summary>
@@ -149,7 +158,7 @@ export function DealTokenFinance({
             innocent parties get full refund.
           </p>
         ) : (
-          <details>
+          <details open>
             <summary className="cursor-pointer font-medium text-primary">
               Review who was responsible for cancellation
             </summary>
@@ -204,205 +213,215 @@ export function DealTokenFinance({
             </form>
           </details>
         ))}
-      <div className="grid gap-2 sm:grid-cols-2">
-        {finance.map((item) => (
-          <div key={item.party} className="space-y-2 rounded-md border bg-card p-3">
-            <h5 className="font-medium capitalize">{item.party}</h5>
-            <p className="text-sm">
-              Brokerage {format(item.fee)} · Received {format(item.paid)}
-            </p>
-            {!cancelled && (
+      {finance.length > 0 && (
+        <Tabs defaultValue={nextParty} className="space-y-2 min-w-0">
+          <TabsList aria-label="Brokerage by party" className="h-10 w-full justify-start">
+            {finance.map((item) => (
+              <TabsTrigger key={item.party} value={item.party} className="capitalize flex-1">
+                {item.party}
+              </TabsTrigger>
+            ))}
+          </TabsList>
+          {finance.map((item) => (
+            <TabsContent key={item.party} value={item.party} className="space-y-3">
+              <h5 className="font-medium capitalize">{item.party}</h5>
               <p className="text-sm">
-                {tokenConfirmed
-                  ? `Outstanding ${format(Math.max(0, item.fee - item.paid))}`
-                  : "Not yet due"}
+                Brokerage {format(item.fee)} · Received {format(item.paid)}
               </p>
-            )}
-            {status === "agreement_recorded" && tokenConfirmed && item.fee > item.paid && (
-              <details>
-                <summary className="cursor-pointer text-sm font-medium text-primary">
-                  Record verified brokerage receipt
-                </summary>
-                <form
-                  className="mt-2 space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = new FormData(e.currentTarget);
-                    void run(
-                      () =>
-                        supabase.rpc("record_concierge_token_brokerage", {
-                          deal,
-                          party: item.party,
-                          paid_paise: Math.round(Number(f.get("amount")) * 100),
-                          reference: String(f.get("reference")),
-                          received: date(f.get("received")),
-                        }),
-                      "Actual brokerage receipt recorded.",
-                    );
-                  }}
-                >
-                  <label className="block text-sm">
-                    Amount received (₹)
-                    <Input
-                      name="amount"
-                      type="number"
-                      step="0.01"
-                      min="0.01"
-                      max={(item.fee - item.paid) / 100}
-                      required
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    Receipt / transaction reference
-                    <Input name="reference" minLength={8} maxLength={35} required />
-                  </label>
-                  <label className="block text-sm">
-                    Received date and time (IST)
-                    <Input name="received" type="datetime-local" required />
-                  </label>
-                  <label className="flex gap-2 text-sm">
-                    <input type="checkbox" required />I checked the actual amount received.
-                  </label>
-                  <Button disabled={busy}>Record receipt</Button>
-                </form>
-              </details>
-            )}
-            {cancelled && item.paid === 0 && (
-              <p className="text-sm">No brokerage paid. No refund to process.</p>
-            )}
-            {cancelled && item.paid > 0 && !item.review && (!v3 || responsibleParty) && (
-              <details>
-                <summary className="cursor-pointer text-sm font-medium text-primary">
-                  Review cancellation and refund
-                </summary>
-                <form
-                  className="mt-2 space-y-2"
-                  onSubmit={(e) => {
-                    e.preventDefault();
-                    const f = new FormData(e.currentTarget);
-                    void run(
-                      () =>
-                        supabase.rpc("review_concierge_token_refund", {
-                          deal,
-                          party: item.party,
-                          category: String(f.get("category")),
-                          reason: String(f.get("reason")),
-                          evidence: String(f.get("evidence")),
-                          retain_paise: Math.round(Number(f.get("retain")) * 100),
-                        }),
-                      "Refund review saved. No money has been transferred.",
-                    );
-                  }}
-                >
-                  <p className="text-xs">
-                    {v3
-                      ? "Reviewed cap, up to 15% of the responsible party’s actual paid brokerage"
-                      : "Normal maximum proposed retention"}{" "}
-                    {format(Math.min(item.paid, item.retention_cap))}. Exceptions require separate
-                    review and no automatic retention. Verify statutory rights and legal advice
-                    before approving.
-                  </p>
-                  <label className="block text-sm">
-                    Cancellation circumstances
-                    <select
-                      className="w-full rounded border bg-background p-2"
-                      name="category"
-                      required
-                      defaultValue=""
-                    >
-                      <option value="" disabled>
-                        Choose circumstances
-                      </option>
-                      {Object.entries(categoryLabels).map(([v, t]) => (
-                        <option key={v} value={v}>
-                          {t}
-                        </option>
-                      ))}
-                    </select>
-                  </label>
-                  <label className="block text-sm">
-                    Reviewed amount to retain (₹)
-                    <Input
-                      name="retain"
-                      type="number"
-                      min="0"
-                      max={Math.min(item.paid, item.retention_cap) / 100}
-                      step="0.01"
-                      required
-                    />
-                  </label>
-                  <label className="block text-sm">
-                    Reason and legal/exception review
-                    <Textarea name="reason" required minLength={5} maxLength={2000} />
-                  </label>
-                  <label className="block text-sm">
-                    Supporting review evidence reference
-                    <Input name="evidence" minLength={8} maxLength={400} required />
-                  </label>
-                  <label className="flex gap-2 text-sm">
-                    <input type="checkbox" required />I reviewed the circumstances, evidence and
-                    applicable legal rights. This records a decision, not a deduction.
-                  </label>
-                  <Button disabled={busy}>Record reviewed refund decision</Button>
-                </form>
-              </details>
-            )}
-            {item.review && (
-              <>
+              {!cancelled && (
                 <p className="text-sm">
-                  Reviewed retention {format(item.review.retain)} · Approved refund{" "}
-                  {format(item.review.refund)}
+                  {tokenConfirmed
+                    ? `Outstanding ${format(Math.max(0, item.fee - item.paid))}`
+                    : "Not yet due"}
                 </p>
-                {item.review.refunded_at ? (
-                  <p className="text-sm">Refund recorded as paid.</p>
-                ) : item.review.refund === 0 ? (
-                  <p className="text-sm">No approved refund due.</p>
-                ) : (
-                  <details>
-                    <summary className="cursor-pointer text-sm font-medium text-primary">
-                      Record completed refund payment
-                    </summary>
-                    <form
-                      className="mt-2 space-y-2"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        void run(
-                          () =>
-                            supabase.rpc("record_concierge_token_refund", {
-                              deal,
-                              party: item.party,
-                              reference: String(f.get("reference")),
-                              refunded: date(f.get("refunded")),
-                            }),
-                          "Actual refund payment recorded.",
-                        );
-                      }}
-                    >
-                      <p className="text-sm">
-                        Approved refund {format(item.review.refund)}. Complete it outside Nimra
-                        first.
-                      </p>
-                      <label className="block text-sm">
-                        Refund transaction reference
-                        <Input name="reference" minLength={8} maxLength={35} required />
-                      </label>
-                      <label className="block text-sm">
-                        Paid date and time (IST)
-                        <Input name="refunded" type="datetime-local" required />
-                      </label>
-                      <label className="flex gap-2 text-sm">
-                        <input type="checkbox" required />I verified this refund was actually paid.
-                      </label>
-                      <Button disabled={busy}>Record paid refund</Button>
-                    </form>
-                  </details>
-                )}
-              </>
-            )}
-          </div>
-        ))}
-      </div>
+              )}
+              {status === "agreement_recorded" && tokenConfirmed && item.fee > item.paid && (
+                <details open>
+                  <summary className="cursor-pointer text-sm font-medium text-primary">
+                    Record verified brokerage receipt
+                  </summary>
+                  <form
+                    className="mt-2 space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      void run(
+                        () =>
+                          supabase.rpc("record_concierge_token_brokerage", {
+                            deal,
+                            party: item.party,
+                            paid_paise: Math.round(Number(f.get("amount")) * 100),
+                            reference: String(f.get("reference")),
+                            received: date(f.get("received")),
+                          }),
+                        "Actual brokerage receipt recorded.",
+                      );
+                    }}
+                  >
+                    <label className="block text-sm">
+                      Amount received (₹)
+                      <Input
+                        name="amount"
+                        type="number"
+                        step="0.01"
+                        min="0.01"
+                        max={(item.fee - item.paid) / 100}
+                        required
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Receipt / transaction reference
+                      <Input name="reference" minLength={8} maxLength={35} required />
+                    </label>
+                    <label className="block text-sm">
+                      Received date and time (IST)
+                      <Input name="received" type="datetime-local" required />
+                    </label>
+                    <label className="flex gap-2 text-sm">
+                      <input type="checkbox" required />I checked the actual amount received.
+                    </label>
+                    <Button disabled={busy}>Record receipt</Button>
+                  </form>
+                </details>
+              )}
+              {cancelled && item.paid === 0 && (
+                <p className="text-sm">No brokerage paid. No refund to process.</p>
+              )}
+              {cancelled && item.paid > 0 && !item.review && (!v3 || responsibleParty) && (
+                <details open>
+                  <summary className="cursor-pointer text-sm font-medium text-primary">
+                    Review cancellation and refund
+                  </summary>
+                  <form
+                    className="mt-2 space-y-2"
+                    onSubmit={(e) => {
+                      e.preventDefault();
+                      const f = new FormData(e.currentTarget);
+                      void run(
+                        () =>
+                          supabase.rpc("review_concierge_token_refund", {
+                            deal,
+                            party: item.party,
+                            category: String(f.get("category")),
+                            reason: String(f.get("reason")),
+                            evidence: String(f.get("evidence")),
+                            retain_paise: Math.round(Number(f.get("retain")) * 100),
+                          }),
+                        "Refund review saved. No money has been transferred.",
+                      );
+                    }}
+                  >
+                    <p className="text-xs">
+                      {v3
+                        ? "Reviewed cap, up to 15% of the responsible party’s actual paid brokerage"
+                        : "Normal maximum proposed retention"}{" "}
+                      {format(Math.min(item.paid, item.retention_cap))}. Exceptions require separate
+                      review and no automatic retention. Verify statutory rights and legal advice
+                      before approving.
+                    </p>
+                    <label className="block text-sm">
+                      Cancellation circumstances
+                      <select
+                        className="w-full rounded border bg-background p-2"
+                        name="category"
+                        required
+                        defaultValue=""
+                      >
+                        <option value="" disabled>
+                          Choose circumstances
+                        </option>
+                        {Object.entries(categoryLabels).map(([v, t]) => (
+                          <option key={v} value={v}>
+                            {t}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="block text-sm">
+                      Reviewed amount to retain (₹)
+                      <Input
+                        name="retain"
+                        type="number"
+                        min="0"
+                        max={Math.min(item.paid, item.retention_cap) / 100}
+                        step="0.01"
+                        required
+                      />
+                    </label>
+                    <label className="block text-sm">
+                      Reason and legal/exception review
+                      <Textarea name="reason" required minLength={5} maxLength={2000} />
+                    </label>
+                    <label className="block text-sm">
+                      Supporting review evidence reference
+                      <Input name="evidence" minLength={8} maxLength={400} required />
+                    </label>
+                    <label className="flex gap-2 text-sm">
+                      <input type="checkbox" required />I reviewed the circumstances, evidence and
+                      applicable legal rights. This records a decision, not a deduction.
+                    </label>
+                    <Button disabled={busy}>Record reviewed refund decision</Button>
+                  </form>
+                </details>
+              )}
+              {item.review && (
+                <>
+                  <p className="text-sm">
+                    Reviewed retention {format(item.review.retain)} · Approved refund{" "}
+                    {format(item.review.refund)}
+                  </p>
+                  {item.review.refunded_at ? (
+                    <p className="text-sm">Refund recorded as paid.</p>
+                  ) : item.review.refund === 0 ? (
+                    <p className="text-sm">No approved refund due.</p>
+                  ) : (
+                    <details open>
+                      <summary className="cursor-pointer text-sm font-medium text-primary">
+                        Record completed refund payment
+                      </summary>
+                      <form
+                        className="mt-2 space-y-2"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          void run(
+                            () =>
+                              supabase.rpc("record_concierge_token_refund", {
+                                deal,
+                                party: item.party,
+                                reference: String(f.get("reference")),
+                                refunded: date(f.get("refunded")),
+                              }),
+                            "Actual refund payment recorded.",
+                          );
+                        }}
+                      >
+                        <p className="text-sm">
+                          Approved refund {format(item.review.refund)}. Complete it outside Nimra
+                          first.
+                        </p>
+                        <label className="block text-sm">
+                          Refund transaction reference
+                          <Input name="reference" minLength={8} maxLength={35} required />
+                        </label>
+                        <label className="block text-sm">
+                          Paid date and time (IST)
+                          <Input name="refunded" type="datetime-local" required />
+                        </label>
+                        <label className="flex gap-2 text-sm">
+                          <input type="checkbox" required />I verified this refund was actually
+                          paid.
+                        </label>
+                        <Button disabled={busy}>Record paid refund</Button>
+                      </form>
+                    </details>
+                  )}
+                </>
+              )}
+            </TabsContent>
+          ))}
+        </Tabs>
+      )}
     </section>
   );
 }

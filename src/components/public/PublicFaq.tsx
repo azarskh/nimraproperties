@@ -78,7 +78,11 @@ export function PublicFaq() {
   );
   const topics = [...new Set(filtered.map((row) => row.topic))];
   return (
-    <section id="faq" className="mx-auto mt-12 max-w-4xl scroll-mt-24 px-4 md:mt-16">
+    <section
+      data-public-reveal="section"
+      id="faq"
+      className="mx-auto mt-12 max-w-4xl scroll-mt-24 px-4 md:mt-16"
+    >
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 className="text-2xl font-semibold tracking-tight text-primary md:text-3xl">
           Common questions

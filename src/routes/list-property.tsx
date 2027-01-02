@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ImagePlus, Mail, Phone } from "lucide-react";
-import villa from "@/assets/hero-villa.jpg";
+import heroBackground from "@/assets/nimra-brand-hero.webp";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { ValuePillars } from "@/components/public/ValuePillars";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -646,23 +646,26 @@ function ListProperty() {
 
   return (
     <PublicLayout>
-      <section className="relative mx-auto max-w-7xl overflow-hidden md:mt-4 md:rounded-2xl">
+      <section className="relative isolate mx-auto max-w-7xl overflow-hidden bg-[#123b34] md:mt-4 md:rounded-2xl">
         <img
-          src={villa}
+          src={heroBackground}
           alt=""
-          width={1600}
-          height={912}
-          className="absolute inset-0 h-full w-full object-cover"
+          fetchPriority="high"
+          aria-hidden="true"
+          className="brand-hero-image absolute inset-0 -z-20 h-full w-full object-cover object-center"
         />
-        <div className="absolute inset-0 bg-gradient-to-r from-cream via-cream/90 to-transparent" />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-[#082f29]/15 bg-gradient-to-r from-[#072c27]/40 via-[#072c27]/10 to-transparent"
+        />
         <div className="relative px-5 py-10 md:px-12 md:py-16">
-          <p className="text-xs font-semibold uppercase tracking-widest text-gold">
+          <p className="home-hero-enter text-xs font-semibold uppercase tracking-widest text-[#f4da9c]">
             List your property
           </p>
-          <h1 className="mt-2 max-w-lg text-3xl font-semibold text-primary md:text-5xl">
-            Get the right exposure for <span className="text-gold">your property</span>
+          <h1 className="home-hero-enter mt-2 max-w-lg text-3xl font-semibold text-white md:text-5xl">
+            Get the right exposure for <span className="text-[#f4da9c]">your property</span>
           </h1>
-          <p className="mt-3 max-w-lg text-sm text-foreground/75 md:text-base">
+          <p className="home-hero-enter home-hero-subtitle mt-3 max-w-lg text-sm text-white/95 md:text-base">
             Your details will be reviewed by our team. A listing only goes public after approval.
           </p>
         </div>

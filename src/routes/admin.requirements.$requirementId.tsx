@@ -5,6 +5,13 @@ import { z } from "zod";
 import { productionOrigin } from "@/lib/production-url";
 import { ConciergeDealWorkspace } from "@/components/admin/ConciergeDealWorkspace";
 import { RequirementForm, type Criteria } from "@/components/concierge/RequirementForm";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -76,6 +83,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
       setStep("collection");
     } else if (hash === "deal" || hash === "#deal") setStep("deal");
   }, [hash]);
+  const [editPreferences, setEditPreferences] = useState(false);
   const [intake, setIntake] = useState<{ id: string; url: string }>();
   const [prepared, setPrepared] = useState<z.infer<typeof collectionReceipt>>();
   const [version, reload] = useState(0);
@@ -203,12 +211,15 @@ function RequirementRecord({ requirement }: { requirement: string }) {
         ))}
       </nav>
       <div hidden={step !== "requirement"} className="space-y-4">
-        <div className="grid gap-4 lg:grid-cols-2">
+        <div className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)]">
           <section className="space-y-2 rounded-lg border bg-card p-4">
             <h2 className="font-semibold text-primary">Contact</h2>
+            <p className="font-medium">{record.full_name}</p>
+            <p className="text-sm">{record.phone}</p>
             <div>
               <AdminContactActions
                 phone={record.phone}
+                showNumber={false}
                 path="/property-help"
                 message={
                   whatsApp && share
@@ -290,52 +301,80 @@ function RequirementRecord({ requirement }: { requirement: string }) {
               </details>
             )}
           </section>
-          <section className="space-y-2 rounded-lg border bg-card p-4">
-            <h2 className="font-semibold text-primary">Property preferences</h2>
-            <p>
-              {criteria["purpose"] === "sell"
-                ? "Buy"
-                : criteria["purpose"] === "lease"
-                  ? "Lease"
-                  : "Rent"}
-            </p>
-            {(
-              [
-                ["localities", "Preferred localities"],
-                ["flexible_localities", "Flexible localities"],
-                ["types", "Property types"],
-                ["bhk", "Home configuration"],
-                ["min_price", "Minimum budget (₹)"],
-                ["max_price", "Maximum budget (₹)"],
-                ["min_area", "Minimum area (sq. ft.)"],
-                ["available_by", "Available by"],
-                ["notes", "Must-haves"],
-              ] as const
-            ).map(([key, label]) => {
-              const value = criteria[key];
-              return (Array.isArray(value) ? value.length > 0 : value != null && value !== "") ? (
-                <p className="text-sm" key={key}>
-                  <strong>{label}</strong> {Array.isArray(value) ? value.join(", ") : String(value)}
-                </p>
-              ) : null;
-            })}
+          <section className="rounded-lg border bg-card p-4 space-y-4">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="font-semibold text-primary">Property preferences</h2>
+              {canCurate && (
+                <Button size="sm" variant="outline" onClick={() => setEditPreferences(true)}>
+                  Edit preferences
+                </Button>
+              )}
+            </div>
+            <dl className="grid gap-x-5 gap-y-4 sm:grid-cols-2 text-sm">
+              {(
+                [
+                  ["purpose", "Transaction"],
+                  ["categories", "Property category"],
+                  ["types", "Property types"],
+                  ["bhk", "Home configuration"],
+                  ["localities", "Preferred localities"],
+                  ["flexible_localities", "Flexible localities"],
+                  ["min_price", "Minimum budget"],
+                  ["max_price", "Maximum budget"],
+                  ["min_area", "Minimum area"],
+                  ["available_by", "Available by"],
+                  ["furnishing", "Furnishing"],
+                  ["notes", "Must-haves / notes"],
+                ] as const
+              ).map(([key, label]) => {
+                const value = criteria[key];
+                const missing =
+                  value == null || value === "" || (Array.isArray(value) && value.length === 0);
+                const purpose =
+                  key === "purpose"
+                    ? (({ sell: "Buy", rent: "Rent", lease: "Lease" } as Record<string, string>)[
+                        String(value)
+                      ] ?? String(value))
+                    : null;
+                const display = missing
+                  ? "Not specified"
+                  : (purpose ??
+                    (Array.isArray(value)
+                      ? value.join(", ")
+                      : typeof value === "number" && (key === "min_price" || key === "max_price")
+                        ? new Intl.NumberFormat("en-IN", {
+                            style: "currency",
+                            currency: "INR",
+                            maximumFractionDigits: 0,
+                          }).format(value)
+                        : key === "min_area"
+                          ? String(value) + " sq ft"
+                          : String(value)));
+                return (
+                  <div key={key} className={key === "notes" ? "sm:col-span-2 min-w-0" : "min-w-0"}>
+                    <dt className="text-xs text-muted-foreground">{label}</dt>
+                    <dd
+                      className={
+                        "mt-1 break-words " + (missing ? "text-muted-foreground" : "font-medium")
+                      }
+                    >
+                      {display}
+                    </dd>
+                  </div>
+                );
+              })}
+            </dl>
+            {canBrowseMatches && (
+              <Button
+                onClick={() => {
+                  setStep("collection");
+                  setRematching(true);
+                }}
+              >
+                Find matches
+              </Button>
+            )}
           </section>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-          <div>
-            <h2 className="font-semibold text-primary">Find suitable properties</h2>
-            <p className="text-sm text-muted-foreground">
-              Use the preferences above to review matching listings.
-            </p>
-          </div>
-          <Button
-            onClick={() => {
-              setStep("collection");
-              setRematching(true);
-            }}
-          >
-            Find matches
-          </Button>
         </div>
       </div>
       {message && (
@@ -429,42 +468,6 @@ function RequirementRecord({ requirement }: { requirement: string }) {
             )}
           </section>
         )}
-        {canCurate && (
-          <details className="rounded-lg border bg-card p-4">
-            <summary className="cursor-pointer font-medium text-primary">
-              Edit property preferences
-            </summary>
-            <div className="mt-3">
-              {record.status === "visit_requested" && (
-                <p className="mb-3 rounded bg-secondary p-3 text-sm">
-                  Existing visits and the previously shared collection remain unchanged while you
-                  refine preferences. Prepare a new collection when ready to replace the link.
-                </p>
-              )}
-              <RequirementForm
-                key={record.updated_at}
-                staff
-                edit={{
-                  id: requirement,
-                  initial: {
-                    ...criteria,
-                    categories: criteria["categories"] ?? [],
-                    types: criteria["types"] ?? [],
-                    bhk: criteria["bhk"] ?? [],
-                    localities: criteria["localities"] ?? [],
-                    flexible_localities: criteria["flexible_localities"] ?? [],
-                  } as Criteria,
-                  onSaved: () => {
-                    select([]);
-                    setPrepared(undefined);
-                    setRematching(true);
-                    reload((current) => current + 1);
-                  },
-                }}
-              />
-            </div>
-          </details>
-        )}
         {canBrowseMatches && !rematching && (
           <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
             <p className="text-sm text-muted-foreground">
@@ -481,9 +484,14 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                 reload((current) => current + 1);
               }}
             >
-              {activeCollection ? "Find matches again" : "Check matches"}
+              {activeCollection ? "Find more matches" : "Find matches"}
             </Button>
           </section>
+        )}
+        {canCurate && (
+          <Button size="sm" variant="ghost" onClick={() => setEditPreferences(true)}>
+            Revise preferences
+          </Button>
         )}
         {canBrowseMatches && showMatches && (
           <section id="similar-matches" className="space-y-3 scroll-mt-20">
@@ -734,7 +742,10 @@ function RequirementRecord({ requirement }: { requirement: string }) {
           <section className="space-y-2">
             <h2 className="font-semibold text-primary">Guided visits</h2>
             {record.visits.map((visit) => (
-              <div key={visit.id} className="flex items-center gap-3">
+              <div
+                key={visit.id}
+                className="flex flex-wrap items-center gap-3 rounded-lg border bg-card p-3"
+              >
                 <Link
                   to="/admin/visits/$visitId"
                   params={{ visitId: visit.id }}
@@ -743,9 +754,17 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                   {visit.reference}
                 </Link>
                 <StatusBadge status={visit.status} />
+                {visit.starts_at && (
+                  <span className="text-xs text-muted-foreground">
+                    {new Date(visit.starts_at).toLocaleString("en-IN", {
+                      timeZone: "Asia/Kolkata",
+                    })}{" "}
+                    IST
+                  </span>
+                )}
                 <Button asChild size="sm" variant="outline">
                   <Link to="/admin/visits/$visitId" params={{ visitId: visit.id }}>
-                    View visit & send acknowledgement
+                    View visit
                   </Link>
                 </Button>
               </div>
@@ -760,19 +779,47 @@ function RequirementRecord({ requirement }: { requirement: string }) {
             </p>
           </section>
         )}
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-3 rounded-xl border bg-card p-4">
-          <div>
-            <h2 className="font-semibold text-primary">Ready to proceed?</h2>
-            <p className="text-sm text-muted-foreground">
-              Open deal and payment management only when a property has been selected to buy or
-              rent.
-            </p>
-          </div>
-          <Button variant="outline" onClick={() => setStep("deal")}>
-            Open deal & payments
-          </Button>
-        </div>
       </div>
+      <Sheet open={editPreferences} onOpenChange={setEditPreferences}>
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+          <SheetHeader className="pr-8 text-left">
+            <SheetTitle>Edit property preferences</SheetTitle>
+            <SheetDescription>
+              Update this requirement without changing past visits or completed records.
+            </SheetDescription>
+          </SheetHeader>
+          <div className="mt-4">
+            {record.status === "visit_requested" && (
+              <p className="mb-3 rounded bg-secondary p-3 text-sm">
+                Existing visits and the previously shared collection remain unchanged while you
+                refine preferences. Prepare a new collection when ready to replace the link.
+              </p>
+            )}
+            <RequirementForm
+              key={record.updated_at}
+              staff
+              edit={{
+                id: requirement,
+                initial: {
+                  ...criteria,
+                  categories: criteria["categories"] ?? [],
+                  types: criteria["types"] ?? [],
+                  bhk: criteria["bhk"] ?? [],
+                  localities: criteria["localities"] ?? [],
+                  flexible_localities: criteria["flexible_localities"] ?? [],
+                } as Criteria,
+                onSaved: () => {
+                  select([]);
+                  setPrepared(undefined);
+                  setRematching(true);
+                  setEditPreferences(false);
+                  reload((current) => current + 1);
+                },
+              }}
+            />
+          </div>
+        </SheetContent>
+      </Sheet>
     </div>
   );
 }
