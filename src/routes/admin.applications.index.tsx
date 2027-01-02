@@ -1,4 +1,9 @@
 import {
+  listingApplicationOrigins,
+  listingOriginLabel,
+  type ListingOrigin,
+} from "@/lib/admin-listing-workflow";
+import {
   AdminCustomerContact,
   type AdminOwnerContact,
 } from "@/components/admin/AdminCustomerContact";
@@ -30,6 +35,7 @@ export function Applications() {
   const dates = useAdminRecordFilters("applications");
   const [applications, setApplications] = useState<Application[]>([]);
   const [loading, setLoading] = useState(true);
+  const [origins, setOrigins] = useState<Record<string, ListingOrigin>>({});
   const [status, setStatus] = useRecordPreference("applications:status", "active");
   const [query, setQuery] = useRecordPreference("applications:query", "");
 
@@ -43,6 +49,7 @@ export function Applications() {
         .order("created_at", { ascending: false });
       if (error) toast.error("Could not load seller applications.");
       setApplications(data ?? []);
+      setOrigins(await listingApplicationOrigins((data ?? []).map((row) => row.id).slice(0, 1000)));
       setLoading(false);
     })();
   }, []);
@@ -189,6 +196,9 @@ export function Applications() {
                         </Link>
                         <span className="block text-xs text-muted-foreground">
                           {item.ref_code || item.id.slice(0, 8).toUpperCase()}
+                        </span>
+                        <span className="block text-xs text-muted-foreground">
+                          {listingOriginLabel(origins[item.id])}
                         </span>
                       </div>
                     </td>

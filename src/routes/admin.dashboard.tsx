@@ -1,4 +1,9 @@
 import {
+  listingApplicationOrigins,
+  listingOriginLabel,
+  type ListingOrigin,
+} from "@/lib/admin-listing-workflow";
+import {
   AdminCustomerContact,
   type AdminOwnerContact,
 } from "@/components/admin/AdminCustomerContact";
@@ -96,6 +101,7 @@ function Overview() {
     };
   }, [modernVisits]);
   const [applications, setApplications] = useState<ListingApplication[]>();
+  const [origins, setOrigins] = useState<Record<string, ListingOrigin>>({});
   const [requirements, setRequirements] = useState<Requirement[]>();
   const [enquiries, setEnquiries] = useState<Tables<"enquiries">[]>();
   const [properties, setProperties] = useState<Record<string, string>>({});
@@ -126,7 +132,12 @@ function Overview() {
         ({ data, error }) => {
           if (!active) return;
           if (error) fail("applications");
-          else setApplications(data ?? []);
+          else {
+            setApplications(data ?? []);
+            void listingApplicationOrigins((data ?? []).map((row) => row.id)).then((value) => {
+              if (active) setOrigins(value);
+            });
+          }
         },
         () => fail("applications"),
       );
@@ -292,6 +303,9 @@ function Overview() {
                       </p>
                       <h3 className="font-semibold text-primary break-words">{item.title}</h3>
                       <p className="text-sm text-muted-foreground">{item.locality}</p>
+                      <p className="text-xs text-muted-foreground">
+                        {listingOriginLabel(origins[item.id])}
+                      </p>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>

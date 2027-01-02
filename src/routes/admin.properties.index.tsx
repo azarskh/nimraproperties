@@ -1,4 +1,9 @@
 import {
+  listingApplicationOrigins,
+  listingOriginLabel,
+  type ListingOrigin,
+} from "@/lib/admin-listing-workflow";
+import {
   AdminCustomerContact,
   type AdminOwnerContact,
 } from "@/components/admin/AdminCustomerContact";
@@ -34,6 +39,7 @@ function AdminProperties() {
     (Tables<"properties"> & { owner: AdminOwnerContact | null })[]
   >([]);
   const [loading, setLoading] = useState(true);
+  const [origins, setOrigins] = useState<Record<string, ListingOrigin>>({});
   const [query, setQuery] = useRecordPreference("properties:query", ""),
     [status, setStatus] = useRecordPreference("properties:status", "all");
   const [purpose, setPurpose] = useRecordPreference("properties:purpose", "");
@@ -62,6 +68,13 @@ function AdminProperties() {
         .order("created_at", { ascending: false });
       if (error) toast.error("Could not load properties.");
       setProperties(data ?? []);
+      setOrigins(
+        await listingApplicationOrigins(
+          (data ?? [])
+            .flatMap((row) => (row.application_id ? [row.application_id] : []))
+            .slice(0, 1000),
+        ),
+      );
       setLoading(false);
     })();
   }, []);
@@ -325,7 +338,11 @@ function AdminProperties() {
                     </td>
                     <td role="cell" className="px-4 py-4 text-muted-foreground">
                       <div className="min-w-0">
-                        {property.source_type === "manual_entry" ? "Nimra managed" : "Owner"}
+                        {listingOriginLabel(
+                          property.application_id
+                            ? origins[property.application_id]
+                            : "admin_assisted",
+                        )}
                       </div>
                     </td>
                     <td role="cell" className="px-4 py-4">
