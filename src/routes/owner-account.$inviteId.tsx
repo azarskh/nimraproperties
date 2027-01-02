@@ -1,3 +1,4 @@
+import { beginCustomerAuthentication, rememberCustomerActivity } from "@/lib/customer-inactivity";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
 import { PublicLayout } from "@/components/public/PublicLayout";
@@ -46,6 +47,7 @@ function OwnerAccount() {
     const password = String(values.get("password") ?? "");
     setWaiting(true);
     setError("");
+    const finishAuthentication = beginCustomerAuthentication();
     try {
       const session = await supabase.auth.getSession();
       if (session.error) throw session.error;
@@ -65,6 +67,7 @@ function OwnerAccount() {
             await supabase.auth.signOut({ scope: "local" });
             throw new Error("Owner account required");
           }
+          if (verified.data.user) rememberCustomerActivity(verified.data.user.id, "seller");
           setRecoveryVerified(true);
         }
         const updated = await supabase.auth.updateUser({ password });
@@ -84,12 +87,15 @@ function OwnerAccount() {
             return;
           }
         }
+        let freshOwnerId: string | undefined;
         if (!session.data.session) {
           const signed = await supabase.auth.signInWithPassword({ email, password });
           if (signed.error) throw signed.error;
+          freshOwnerId = signed.data.user.id;
         }
         const claim = await supabase.rpc("claim_owner_account_invite", { invite: inviteId, token });
         if (claim.error) throw claim.error;
+        if (freshOwnerId) rememberCustomerActivity(freshOwnerId, "seller");
         const listings = await supabase.rpc("my_listings");
         if (!listings.error && Array.isArray(listings.data)) {
           const drafts = listings.data.filter(
@@ -122,6 +128,7 @@ function OwnerAccount() {
         "Could not open this setup or recovery link. Check your details or ask Nimra for a fresh link.",
       );
     } finally {
+      finishAuthentication();
       setWaiting(false);
     }
   }

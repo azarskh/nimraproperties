@@ -1,3 +1,4 @@
+import { CustomerSessionProvider } from "@/components/auth/CustomerSessionProvider";
 import { isolatedReview } from "@/lib/visual-preview";
 import { PwaInstallProvider, isAdminAppPath } from "@/components/public/PwaInstallProvider";
 import { Analytics } from "@vercel/analytics/react";
@@ -182,6 +183,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <CustomerSessionProvider>
       <PwaInstallProvider>
       <SavedProvider>
         {isolatedReview && (
@@ -196,6 +198,7 @@ function RootComponent() {
         <Outlet />
       </SavedProvider>
       </PwaInstallProvider>
+      </CustomerSessionProvider>
       {!isolatedReview && <Analytics beforeSend={publicPage} />}
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
