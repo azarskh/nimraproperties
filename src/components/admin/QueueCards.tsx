@@ -18,13 +18,21 @@ export function RequirementCard({ item }: { item: Requirement }) {
             ? "Follow up"
             : "View requirement";
   return (
-    <article className="space-y-3 rounded-xl border bg-card p-4">
+    <article className="relative isolate space-y-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/60">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="text-xs font-medium text-muted-foreground">
             {item.reference} · {item.source}
           </p>
-          <h3 className="font-semibold text-primary break-words">{item.full_name}</h3>
+          <h3 className="font-semibold text-primary break-words">
+            <Link
+              to="/admin/requirements/$requirementId"
+              params={{ requirementId: item.id }}
+              className="after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring hover:underline"
+            >
+              {item.full_name}
+            </Link>
+          </h3>
         </div>
         <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-primary">
           {conciergeStatuses[item.status] ?? item.status}
@@ -33,7 +41,7 @@ export function RequirementCard({ item }: { item: Requirement }) {
       <p className="text-sm break-words">
         {requirementCriteria(item.criteria) || "Open requirement for criteria"}
       </p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <AdminContactActions
           phone={item.phone}
           path="/property-help"
@@ -60,13 +68,21 @@ export function EnquiryCard({
   property?: string | undefined;
 }) {
   return (
-    <article className="space-y-3 rounded-xl border bg-card p-4">
+    <article className="relative isolate space-y-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/60">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
           <p className="text-xs text-muted-foreground">
             {item.ref_code} · {item.kind} · {item.buyer_id ? "Registered Seeker" : "Guest"}
           </p>
-          <h3 className="font-semibold text-primary break-words">{item.name}</h3>
+          <h3 className="font-semibold text-primary break-words">
+            <Link
+              to="/admin/enquiries/$leadId"
+              params={{ leadId: item.id }}
+              className="after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring hover:underline"
+            >
+              {item.name}
+            </Link>
+          </h3>
         </div>
         <StatusBadge status={item.status} />
       </div>
@@ -74,7 +90,7 @@ export function EnquiryCard({
       {item.message && (
         <p className="line-clamp-3 break-words text-sm text-muted-foreground">{item.message}</p>
       )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <AdminContactActions
           phone={item.phone}
           path="/property-help"
@@ -91,13 +107,21 @@ export function EnquiryCard({
 }
 export function ServiceLineCard({ item }: { item: ServiceLine }) {
   return (
-    <article className="space-y-3 rounded-xl border bg-card p-4">
+    <article className="relative isolate space-y-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/60">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
           <p className="text-xs text-muted-foreground">
             {item.parent.reference} · {item.parent.source} · Shared request
           </p>
-          <h3 className="font-semibold text-primary">{item.title}</h3>
+          <h3 className="font-semibold text-primary">
+            <Link
+              to="/admin/service-requests/$requestId"
+              params={{ requestId: item.parent.id }}
+              className="after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring hover:underline"
+            >
+              {item.title}
+            </Link>
+          </h3>
         </div>
         <StatusBadge status={item.status} />
       </div>
@@ -105,7 +129,7 @@ export function ServiceLineCard({ item }: { item: ServiceLine }) {
         {item.parent.full_name} · {item.parent.location}
       </p>
       <p className="line-clamp-3 break-words text-sm text-muted-foreground">{item.notes}</p>
-      <div className="flex flex-wrap items-center justify-between gap-2">
+      <div className="relative z-10 flex flex-wrap items-center justify-between gap-2">
         <AdminContactActions
           phone={item.parent.phone}
           path="/request-service"
@@ -142,13 +166,22 @@ export function PhotoshootCard({ item }: { item: Shoot }) {
         ? "View details"
         : "Review / schedule";
   return (
-    <article className="rounded-xl border bg-card p-4 space-y-3">
+    <article className="relative isolate rounded-xl border bg-card p-4 space-y-3 transition-colors hover:border-primary/60">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
           <p className="text-xs text-muted-foreground">
             {item.reference || "Photography appointment"}
           </p>
-          <h3 className="font-semibold text-primary">{item.title || "Professional photoshoot"}</h3>
+          <h3 className="font-semibold text-primary">
+            <Link
+              to="/admin/photoshoots/$shootId"
+              params={{ shootId: item.id }}
+              search={(previous) => previous}
+              className="after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring hover:underline"
+            >
+              {item.title || "Professional photoshoot"}
+            </Link>
+          </h3>
         </div>
         <StatusBadge status={item.service_status ?? item.status} />
       </div>
@@ -158,7 +191,7 @@ export function PhotoshootCard({ item }: { item: Shoot }) {
           ? new Date(item.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) + " IST"
           : "Time not confirmed"}
       </p>
-      <div className="flex flex-wrap justify-between items-center gap-2">
+      <div className="relative z-10 flex flex-wrap justify-between items-center gap-2">
         {item.payment && <StatusBadge status={item.payment} />}
         <Button asChild size="sm">
           <Link

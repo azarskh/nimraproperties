@@ -30,7 +30,7 @@ const tasks = [
   },
 ] as const;
 
-function ShareForm({ path }: { path: IntakePath }) {
+export function ShareForm({ path, embedded = false }: { path: IntakePath; embedded?: boolean }) {
   const [phone, setPhone] = useState("");
   const [name, setName] = useState("");
   const [busy, setBusy] = useState(false);
@@ -115,11 +115,8 @@ function ShareForm({ path }: { path: IntakePath }) {
       setBusy(false);
     }
   }
-  return (
-    <details className="space-y-2">
-      <summary className="cursor-pointer rounded-md border bg-card px-2 py-2 text-center text-sm font-medium text-primary hover:bg-secondary">
-        Share blank form
-      </summary>
+  const content = (
+    <div className="space-y-3">
       <p className="text-xs text-muted-foreground">
         Create a recipient-specific link for follow-up. Send it manually from WhatsApp Business.
       </p>
@@ -197,6 +194,15 @@ function ShareForm({ path }: { path: IntakePath }) {
         </p>
         <CopyIntakeLink path={path} />
       </details>
+    </div>
+  );
+  if (embedded) return content;
+  return (
+    <details className="space-y-2">
+      <summary className="cursor-pointer rounded-md border bg-card px-2 py-2 text-center text-sm font-medium text-primary hover:bg-secondary">
+        Share blank form
+      </summary>
+      {content}
     </details>
   );
 }

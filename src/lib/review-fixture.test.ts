@@ -37,6 +37,16 @@ describe("isolated preview fixture", () => {
       (await call("/rest/v1/rpc/submit_concierge_services_with_terms", {}, token)).status,
     ).toBe(403);
     expect((await call("/rest/v1/rpc/admin_record_service_refund", {}, token)).status).toBe(403);
+    const records = await (await call("/rest/v1/rpc/owner_service_records", {}, token)).json();
+    expect(records).toHaveLength(kind === "admin" ? 5 : kind === "seller" ? 1 : 0);
+    const register = await call("/rest/v1/rpc/admin_appointment_register", {}, token);
+    if (kind === "admin") {
+      const appointments = (await register.json()) as { kind: string }[];
+      expect(appointments.filter((x) => x.kind === "shoot")).toHaveLength(1);
+      expect(appointments.filter((x) => x.kind === "assistance")).toHaveLength(5);
+    } else {
+      expect(register.status).toBe(403);
+    }
   });
   it("rejects non-demo credentials and forged access token", async () => {
     expect(

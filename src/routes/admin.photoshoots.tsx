@@ -9,7 +9,9 @@ import { supabase } from "@/integrations/supabase/client";
 import { AppointmentCalendar } from "@/components/admin/AppointmentCalendar";
 import { inAppointmentPeriod } from "@/lib/appointment-dates";
 import { AppointmentDateFilter } from "@/components/admin/AppointmentDateFilter";
-import { Input } from "@/components/ui/input";
+import { Settings2 } from "lucide-react";
+import { ServiceQueueToolbar, FilterTriggerContent } from "@/components/admin/ServiceQueueToolbar";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -64,22 +66,43 @@ function Photoshoots() {
   const { period = "attention", from = "", to = "" } = Route.useSearch();
   const navigate = Route.useNavigate();
   const [rows, set] = useState<Appointment[]>([]),
-    [view, show] = useState("list"),
+    [view, show] = useState<"list" | "calendar">("list"),
     [query, setQuery] = useRecordPreference("photoshoots:query", ""),
     [sort, setSort] = useRecordPreference("photoshoots:sort", "schedule"),
     [status, setStatus] = useRecordPreference("photoshoots:status", "all"),
     [payment, setPayment] = useRecordPreference("photoshoots:payment", "all"),
     [filterOpen, setFilterOpen] = useState(false),
-    [draft, setDraft] = useState({ status: "all", payment: "all" }),
+    [draft, setDraft] = useState({
+      status: "all",
+      payment: "all",
+      sort: "schedule",
+      period: "attention",
+      from: "",
+      to: "",
+    }),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
+  const tick = useAdminRefreshTick(filterOpen);
   useEffect(() => {
-    void supabase.rpc("admin_appointment_register").then(({ data, error }) => {
-      setLoading(false);
-      setFailed(!!error);
-      if (!error) set(((data as Appointment[]) ?? []).filter((r) => r.kind === "shoot"));
-    });
-  }, []);
+    let active = true;
+    void supabase.rpc("admin_appointment_register").then(
+      ({ data, error }) => {
+        if (!active) return;
+        setLoading(false);
+        setFailed(!!error);
+        if (!error) set(((data as Appointment[]) ?? []).filter((r) => r.kind === "shoot"));
+      },
+      () => {
+        if (active) {
+          setLoading(false);
+          setFailed(true);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [tick]);
   const selected = rows
     .filter(
       (row) =>
@@ -104,167 +127,232 @@ function Photoshoots() {
   const page = useRecordPage(visible, 30, "photoshoots");
   return (
     <AdminShell>
-      <div className="flex flex-wrap items-start justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
-            Professional Photoshoots
-          </h1>
-          <p className="mt-2 text-muted-foreground">
-            Review photography appointments and verify offline payments.
-          </p>
-        </div>
-        <Button asChild variant="outline">
-          <Link to="/admin/availability">Admin availability</Link>
-        </Button>
-      </div>
-      <div className="mt-6 flex flex-wrap items-center gap-2 rounded-xl border bg-card p-3">
-        <button
-          className={`rounded-md border px-4 py-2 ${view === "list" ? "bg-primary text-primary-foreground" : ""}`}
-          aria-pressed={view === "list"}
-          onClick={() => show("list")}
-        >
-          List
-        </button>
-        <button
-          className={`rounded-md border px-4 py-2 ${view === "calendar" ? "bg-primary text-primary-foreground" : ""}`}
-          aria-pressed={view === "calendar"}
-          onClick={() => show("calendar")}
-        >
-          Calendar
-        </button>
-        {view === "list" && (
-          <Sheet
-            open={filterOpen}
-            onOpenChange={(open) => {
-              if (open) setDraft({ status, payment });
-              setFilterOpen(open);
-            }}
-          >
-            <SheetTrigger asChild>
-              <Button variant="outline">
-                Filters {Number(status !== "all") + Number(payment !== "all") || ""}
-              </Button>
-            </SheetTrigger>
-            <SheetContent side="right" className="overflow-y-auto">
-              <SheetHeader>
-                <SheetTitle>Filter photoshoots</SheetTitle>
-                <SheetDescription>
-                  Find service requests by appointment or payment status.
-                </SheetDescription>
-              </SheetHeader>
-              <form
-                className="mt-5 grid gap-3"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  setStatus(draft.status);
-                  setPayment(draft.payment);
-                  setFilterOpen(false);
-                }}
-              >
-                <select
-                  aria-label="Request status"
-                  className="h-10 rounded-md border bg-background px-3 pr-10"
-                  value={draft.status}
-                  onChange={(event) => setDraft({ ...draft, status: event.target.value })}
-                >
-                  <option value="all">All statuses</option>
-                  {[
-                    "requested",
-                    "proposed",
-                    "awaiting_confirmation",
-                    "scheduled",
-                    "reschedule_requested",
-                    "completed",
-                    "cancelled",
-                  ].map((value) => (
-                    <option key={value} value={value}>
-                      {value.replaceAll("_", " ")}
-                    </option>
-                  ))}
-                </select>
-                <select
-                  aria-label="Payment status"
-                  className="h-10 rounded-md border bg-background px-3 pr-10"
-                  value={draft.payment}
-                  onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
-                >
-                  <option value="all">All payments</option>
-                  <option value="unpaid">Unpaid</option>
-                  <option value="paid">Paid</option>
-                </select>
-                <div className="flex gap-2">
-                  <Button type="submit">Apply filters</Button>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setDraft({ status: "all", payment: "all" })}
-                  >
-                    Reset
-                  </Button>
-                </div>
-              </form>
-            </SheetContent>
-          </Sheet>
-        )}
-        {view === "list" && (
-          <>
-            <AppointmentDateFilter
-              attention
-              value={period}
-              from={from}
-              to={to}
-              onValue={(value) =>
-                void navigate({ search: (previous) => ({ ...previous, period: value }) })
-              }
-              onFrom={(value) =>
-                void navigate({ search: (previous) => ({ ...previous, from: value }) })
-              }
-              onTo={(value) =>
-                void navigate({ search: (previous) => ({ ...previous, to: value }) })
-              }
-            />
-            <Input
-              className="w-full sm:max-w-xs"
-              aria-label="Search appointments"
-              placeholder="Search reference, locality or participant"
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-            <select
-              aria-label="Sort appointments"
-              className="h-10 rounded-md border bg-background px-3 pr-9"
-              value={sort}
-              onChange={(event) => setSort(event.target.value)}
+      <div className="space-y-5 min-w-0">
+        <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+          <div>
+            <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
+              Professional Photoshoots
+            </h1>
+            <p className="mt-2 text-muted-foreground">
+              Review photography appointments and verify offline payments.
+            </p>
+          </div>
+          <Button asChild variant="outline">
+            <Link to="/admin/availability">
+              <Settings2 aria-hidden="true" />
+              Availability settings
+            </Link>
+          </Button>
+        </header>
+        <ServiceQueueToolbar
+          view={view}
+          onView={show}
+          query={query}
+          onQuery={(x) => {
+            setQuery(x);
+            page.select(1);
+          }}
+          filterCount={
+            Number(status !== "all") +
+            Number(payment !== "all") +
+            Number(period !== "attention") +
+            Number(sort !== "schedule")
+          }
+          summary={
+            period === "attention"
+              ? "Action required"
+              : period === "all"
+                ? "All requests"
+                : period === "custom"
+                  ? "Custom appointment dates"
+                  : period.charAt(0).toUpperCase() + period.slice(1) + " appointments"
+          }
+          filters={
+            <Sheet
+              open={filterOpen}
+              onOpenChange={(open) => {
+                if (open) setDraft({ status, payment, period, from, to, sort });
+                setFilterOpen(open);
+              }}
             >
-              <option value="created">Newest requests</option>
-              <option value="updated">Recently updated</option>
-              <option value="schedule">Appointment time</option>
-            </select>
-          </>
+              <SheetTrigger asChild>
+                <Button variant="outline">
+                  <FilterTriggerContent
+                    count={
+                      Number(status !== "all") +
+                      Number(payment !== "all") +
+                      Number(period !== "attention") +
+                      Number(sort !== "schedule")
+                    }
+                  />
+                </Button>
+              </SheetTrigger>
+              <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-md">
+                <SheetHeader>
+                  <SheetTitle>Filter photoshoots</SheetTitle>
+                  <SheetDescription>
+                    Find appointments by timing, request status and payment status.
+                  </SheetDescription>
+                </SheetHeader>
+                <form
+                  className="mt-5 space-y-4"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    setStatus(draft.status);
+                    setPayment(draft.payment);
+                    setSort(draft.sort);
+                    page.select(1);
+                    void navigate({
+                      search: (previous) => ({
+                        ...previous,
+                        period: draft.period,
+                        from: draft.from,
+                        to: draft.to,
+                      }),
+                    });
+                    setFilterOpen(false);
+                  }}
+                >
+                  <label className="block space-y-1 text-sm">
+                    Request status
+                    <select
+                      className="block h-11 w-full rounded-md border bg-background px-3"
+                      value={draft.status}
+                      onChange={(event) => setDraft({ ...draft, status: event.target.value })}
+                    >
+                      <option value="all">All statuses</option>
+                      {[
+                        "requested",
+                        "proposed",
+                        "awaiting_confirmation",
+                        "scheduled",
+                        "reschedule_requested",
+                        "completed",
+                        "cancelled",
+                        "no_show",
+                      ].map((value) => (
+                        <option key={value} value={value}>
+                          {value.replaceAll("_", " ")}
+                        </option>
+                      ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    Payment status
+                    <select
+                      className="block h-11 w-full rounded-md border bg-background px-3"
+                      value={draft.payment}
+                      onChange={(event) => setDraft({ ...draft, payment: event.target.value })}
+                    >
+                      <option value="all">All payments</option>
+                      <option value="unpaid">Unpaid</option>
+                      <option value="paid">Paid</option>
+                    </select>
+                  </label>
+                  <div className="space-y-1 text-sm">
+                    <p>Appointment timing</p>
+                    <AppointmentDateFilter
+                      attention
+                      value={draft.period}
+                      from={draft.from}
+                      to={draft.to}
+                      onValue={(period) => setDraft({ ...draft, period })}
+                      onFrom={(from) => setDraft({ ...draft, from })}
+                      onTo={(to) => setDraft({ ...draft, to })}
+                    />
+                  </div>
+                  <label className="block space-y-1 text-sm">
+                    Sort by
+                    <select
+                      className="block h-11 w-full rounded-md border bg-background px-3"
+                      value={draft.sort}
+                      onChange={(event) => setDraft({ ...draft, sort: event.target.value })}
+                    >
+                      <option value="created">Newest requests</option>
+                      <option value="updated">Recently updated</option>
+                      <option value="schedule">Appointment time</option>
+                    </select>
+                  </label>
+                  <div className="flex flex-wrap gap-2">
+                    <Button type="submit">Apply filters</Button>
+                    <Button
+                      variant="outline"
+                      type="button"
+                      onClick={() =>
+                        setDraft({
+                          status: "all",
+                          payment: "all",
+                          sort: "schedule",
+                          period: "attention",
+                          from: "",
+                          to: "",
+                        })
+                      }
+                    >
+                      Reset
+                    </Button>
+                  </div>
+                </form>
+              </SheetContent>
+            </Sheet>
+          }
+        />
+        {failed && (
+          <p role="alert" className="mt-4 text-destructive">
+            Could not refresh photoshoot requests. Refresh to try again.
+          </p>
+        )}
+        {loading && <p className="mt-4 text-sm text-muted-foreground">Loading service requests…</p>}
+        {view === "list" && !loading && (
+          <p className="text-sm text-muted-foreground">
+            {visible.length} {visible.length === 1 ? "request" : "requests"}
+          </p>
+        )}
+        {view === "calendar" ? (
+          <AppointmentCalendar kind="shoot" refreshTick={tick} />
+        ) : (
+          <div className="grid gap-3 lg:grid-cols-2">
+            {page.items.map((r) => (
+              <PhotoshootCard key={r.id} item={r} />
+            ))}
+            {!visible.length && !loading && !failed && (
+              <div className="col-span-full rounded-xl border border-dashed p-8 text-center">
+                <p className="font-medium text-primary">
+                  {rows.length
+                    ? "No photoshoots match these filters"
+                    : "No photoshoot requests yet"}
+                </p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  {rows.length
+                    ? "Try a different date range or remove filters."
+                    : "New photography appointments will appear here."}
+                </p>
+                {rows.length > 0 && (
+                  <Button
+                    className="mt-3"
+                    variant="outline"
+                    onClick={() => {
+                      setQuery("");
+                      setStatus("all");
+                      setPayment("all");
+                      setSort("schedule");
+                      page.select(1);
+                      void navigate({
+                        search: (previous) => ({ ...previous, period: "all", from: "", to: "" }),
+                      });
+                    }}
+                  >
+                    Clear filters
+                  </Button>
+                )}
+              </div>
+            )}
+          </div>
+        )}
+        {view === "list" && (
+          <RecordPagination page={page.page} pages={page.pages} select={page.select} />
         )}
       </div>
-      {failed && (
-        <p role="alert" className="mt-4 text-destructive">
-          Could not load service requests. Refresh to try again.
-        </p>
-      )}
-      {loading && <p className="mt-4 text-sm text-muted-foreground">Loading service requests…</p>}
-      <p className="mt-3 text-sm text-muted-foreground">
-        {visible.length} {visible.length === 1 ? "request" : "requests"}
-      </p>
-      {view === "calendar" ? (
-        <AppointmentCalendar kind="shoot" />
-      ) : (
-        <div className="mt-6 grid gap-3 lg:grid-cols-2">
-          {page.items.map((r) => (
-            <PhotoshootCard key={r.id} item={r} />
-          ))}
-          {!visible.length && !loading && <p className="p-6">No requests match these filters.</p>}
-        </div>
-      )}
-      {view === "list" && (
-        <RecordPagination page={page.page} pages={page.pages} select={page.select} />
-      )}
     </AdminShell>
   );
 }

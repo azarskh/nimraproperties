@@ -170,7 +170,7 @@ function RootComponent() {
         {isolatedReview && (
           <div
             role="status"
-            className="relative z-[100] bg-amber-100 text-amber-950 px-4 py-2 text-center text-xs font-semibold"
+            className="relative z-10 bg-amber-100 text-amber-950 px-4 py-2 text-center text-xs font-semibold"
           >
             SYNTHETIC REVIEW ONLY. Sign-in and sample records only; real submissions, payments and
             outbound communication disabled. Do not send messages.

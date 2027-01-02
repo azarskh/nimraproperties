@@ -40,12 +40,34 @@ function Visit() {
       ) : row ? (
         <>
           <VisitOperationsCard row={row} detail refresh={refresh} />
-          <details className="mt-5 rounded-xl border bg-card p-4">
-            <summary className="cursor-pointer font-medium text-primary">
-              Deal and brokerage
-            </summary>
-            <BrokerageSettlement appointment={visitId} />
-          </details>
+          <VisitAcknowledgement key={row.id + row.status} row={row} />
+          {row.status === "completed" && row.requirement_id && (
+            <section className="mt-5 rounded-xl border bg-card p-4 flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="font-semibold text-primary">Next steps after this visit</h2>
+                <p className="text-sm text-muted-foreground">
+                  If the Seeker chooses to proceed, record the deal separately.
+                </p>
+              </div>
+              <Button variant="outline" asChild>
+                <Link
+                  to="/admin/requirements/$requirementId"
+                  params={{ requirementId: row.requirement_id }}
+                  hash="deal"
+                >
+                  Open deal & payments
+                </Link>
+              </Button>
+            </section>
+          )}
+          {!row.requirement_id && (
+            <details className="mt-5 rounded-xl border bg-card p-4">
+              <summary className="cursor-pointer font-medium text-primary">
+                Earlier brokerage records
+              </summary>
+              <BrokerageSettlement appointment={visitId} />
+            </details>
+          )}
         </>
       ) : (
         <>
@@ -64,7 +86,6 @@ function Visit() {
         </>
       )}
       <AdminTermsAudit recordKind="visit" recordId={visitId} />
-      {row && <VisitAcknowledgement key={row.id + row.status} row={row} />}
     </AdminShell>
   );
 }

@@ -459,6 +459,132 @@ const invited = {
   contact_via: "whatsapp",
 };
 let capacity = 4;
+// Additional synthetic-only examples for the consolidated service and photoshoot queues.
+// These objects are immutable example projections, not real or writable records.
+const serviceCodes = ["painting", "plumbing", "cleaning", "plumbing"];
+const earlierServiceId = "00000000-0000-4000-8000-000000000615";
+const shootId = "00000000-0000-4000-8000-000000000901";
+const demoServiceRecords = service.lines.map((line, index) => ({
+  id: line.id,
+  concierge_request_id: reqid,
+  service_code: serviceCodes[index] ?? "maintenance",
+  status: line.appointment_status === "completed" ? "closed" : line.quote ? "quoted" : "new",
+  request_notes: line.request_notes,
+  quoted_fee_paise: line.quote?.amount ?? null,
+  response_notes: null,
+  created_at: now,
+  updated_at: now,
+  owner_id: null,
+  property_id: null,
+}));
+const legacyService = {
+  id: earlierServiceId,
+  concierge_request_id: null,
+  service_code: "maintenance",
+  status: "closed",
+  request_notes: "Earlier synthetic listing assistance",
+  quoted_fee_paise: null,
+  response_notes: "Sample completed coordination.",
+  created_at: at(-4, "10:00"),
+  updated_at: at(-3, "11:00"),
+  owner_id: owner,
+  property_id: pid,
+};
+const demoCatalogue = [
+  {
+    code: "painting",
+    title: "Painting",
+    description: "Sample painting services",
+    available: true,
+    fee_paise: null,
+  },
+  {
+    code: "plumbing",
+    title: "Plumbing",
+    description: "Sample plumbing services",
+    available: true,
+    fee_paise: null,
+  },
+  {
+    code: "cleaning",
+    title: "Cleaning",
+    description: "Sample cleaning services",
+    available: true,
+    fee_paise: null,
+  },
+  {
+    code: "maintenance",
+    title: "Maintenance",
+    description: "Sample property assistance",
+    available: true,
+    fee_paise: null,
+  },
+  {
+    code: "photography",
+    title: "Professional photoshoot",
+    description: "Sample photography",
+    available: true,
+    fee_paise: 99900,
+  },
+];
+const demoAdditionalAppointments = [
+  ...service.lines.map((line, index) => ({
+    id: line.id,
+    kind: "assistance",
+    title: line.title,
+    reference: service.reference + "-S" + (index + 1),
+    status: line.appointment_status,
+    service_status: demoServiceRecords[index].status,
+    start: line.scheduled_at,
+    finish: line.scheduled_at
+      ? new Date(Date.parse(line.scheduled_at) + 1800000).toISOString()
+      : null,
+    owner: service.requester.name,
+    buyer: null,
+    locality: service.location,
+    stops: null,
+    property_id: null,
+    payment: line.quote?.payment_state === "verified" ? "paid" : "unpaid",
+    created_at: now,
+    updated_at: now,
+  })),
+  {
+    id: earlierServiceId,
+    kind: "assistance",
+    title: "Earlier listing assistance",
+    reference: "SA-REVIEW-001",
+    status: "completed",
+    service_status: "closed",
+    start: at(-3, "11:00"),
+    finish: at(-3, "11:30"),
+    owner: "Demo Owner",
+    buyer: null,
+    locality: "Dhanori, Pune",
+    stops: null,
+    property_id: pid,
+    payment: null,
+    created_at: legacyService.created_at,
+    updated_at: legacyService.updated_at,
+  },
+  {
+    id: shootId,
+    kind: "shoot",
+    title: "Professional photoshoot - Example Residency",
+    reference: "PS-REVIEW-001",
+    status: "proposed",
+    service_status: "requested",
+    start: at(2, "14:00"),
+    finish: at(2, "14:30"),
+    owner: "Demo Owner",
+    buyer: null,
+    locality: "Dhanori, Pune",
+    stops: null,
+    property_id: pid,
+    payment: "unpaid",
+    created_at: now,
+    updated_at: now,
+  },
+];
 const readRpcs = new Set([
   "is_admin",
   "customer_kind",
@@ -634,8 +760,8 @@ export async function reviewFixtureFetch(request) {
     case "customer_kind":
       return json(actor?.role || "guest");
     case "admin_appointment_register":
-      return json(
-        rows.map((r) => ({
+      return json([
+        ...rows.map((r) => ({
           id: r.id,
           kind: "visit",
           title: r.property_title,
@@ -651,7 +777,8 @@ export async function reviewFixtureFetch(request) {
           updated_at: now,
           free_guided_visit: true,
         })),
-      );
+        ...demoAdditionalAppointments,
+      ]);
     case "admin_visit_operations":
       return json(body.appointment ? rows.filter((r) => r.id === body.appointment) : rows);
 
@@ -675,8 +802,8 @@ export async function reviewFixtureFetch(request) {
     case "my_listings":
       return json(actor?.role === "seller" || actor?.role === "admin" ? listings : []);
     case "calendar_items":
-      return json(
-        (actor?.role === "admin" || actor?.role === "seller"
+      return json([
+        ...(actor?.role === "admin" || actor?.role === "seller"
           ? rows
           : actor?.role === "buyer"
             ? [rows[0], rows[2]]
@@ -700,7 +827,33 @@ export async function reviewFixtureFetch(request) {
           payment: null,
           preferences: null,
         })),
-      );
+        ...(actor?.role === "admin"
+          ? demoAdditionalAppointments
+          : actor?.role === "seller"
+            ? demoAdditionalAppointments.filter((a) => a.property_id === pid)
+            : []
+        ).map((a) => ({
+          id: a.id,
+          version: a.id,
+          kind: a.kind,
+          reference: a.reference,
+          title: a.title,
+          status: a.status,
+          start: a.start,
+          finish: a.finish,
+          property: a.property_id
+            ? {
+                reference: listings[0].ref_code,
+                title: listings[0].title,
+                locality: listings[0].locality,
+              }
+            : null,
+          buyerConfirmed: null,
+          sellerConfirmed: a.status === "completed" ? "confirmed" : null,
+          payment: a.payment,
+          preferences: null,
+        })),
+      ]);
     case "guided_visit_slots":
       return json(
         ["11:00", "13:00", "16:00"].map((t) => ({
@@ -749,9 +902,18 @@ export async function reviewFixtureFetch(request) {
     case "seeker_enquiry_history":
     case "my_enquiries":
     case "managed_visit_itinerary":
-    case "owner_service_records":
-    case "owner_service_catalogue":
       return json([]);
+    case "owner_service_records": {
+      const records =
+        actor?.role === "admin"
+          ? [...demoServiceRecords, legacyService]
+          : actor?.role === "seller"
+            ? [legacyService]
+            : [];
+      return json(body.appointment ? records.filter((r) => r.id === body.appointment) : records);
+    }
+    case "owner_service_catalogue":
+      return json(actor?.role === "admin" || actor?.role === "seller" ? demoCatalogue : []);
     case "owner_workspace_agenda":
       return json(
         actor?.role === "seller"

@@ -86,8 +86,8 @@ it("renders each property visit with concealed contact numbers and direct phone 
   expect(screen.queryByRole("button", { name: "No-show" })).not.toBeInTheDocument();
   expect(screen.queryByRole("link", { name: "View property" })).not.toBeInTheDocument();
   expect(
-    screen.getByRole("link", { name: "Open public property listing: Synthetic test home" }),
-  ).toHaveAttribute("href", "/properties/test-home");
+    screen.queryByRole("link", { name: /Open public property listing/ }),
+  ).not.toBeInTheDocument();
   expect(screen.getByRole("link", { name: "Visit details: SV-QA-1" })).toHaveAttribute(
     "href",
     "/admin/visits/visit-1",

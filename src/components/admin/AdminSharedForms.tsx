@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import { Link } from "@tanstack/react-router";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -131,12 +132,13 @@ export function AdminSharedForms() {
       setError(true);
     }
   }, []);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
     void load();
     const refresh = () => void load();
     window.addEventListener("nimra-shared-forms-refresh", refresh);
     return () => window.removeEventListener("nimra-shared-forms-refresh", refresh);
-  }, [load]);
+  }, [load, refreshTick]);
   async function bindResponse(row: Entry) {
     if (!reference.trim() || busy) return;
     setBusy(row.id);

@@ -8,7 +8,8 @@ import { normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
 export type IntakePath = "/property-help" | "/list-property" | "/request-service";
 
 export function CopyIntakeLink({ path }: { path: IntakePath }) {
-  const url = new URL(path, productionOrigin).href;
+  const url = new URL(path === "/request-service" ? path + "?via=whatsapp" : path, productionOrigin)
+    .href;
   const [status, setStatus] = useState<"copied" | "select">();
   const fallback = useRef<HTMLInputElement>(null);
   return (

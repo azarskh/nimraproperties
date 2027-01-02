@@ -6,6 +6,7 @@ import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -97,10 +98,12 @@ function Overview() {
   const [services, setServices] = useState<ServiceLine[]>();
   const [appointments, setAppointments] = useState<Visit[]>();
   const [errors, setErrors] = useState<string[]>([]);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
     let active = true;
+    setErrors([]);
     const fail = (name: string) => {
-      if (active) setErrors((old) => [...old, name]);
+      if (active) setErrors((old) => (old.includes(name) ? old : [...old, name]));
     };
     void supabase
       .from("seller_applications")
@@ -175,7 +178,7 @@ function Overview() {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
   const reqs = requirements?.filter((r) => r.status !== "closed");
   const lines = services?.filter((r) => !["closed", "cancelled"].includes(r.status));
   const shoots = appointments?.filter(

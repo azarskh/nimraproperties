@@ -98,11 +98,10 @@ export function ConciergeDealWorkspace({
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4">
-      <h2 className="font-semibold text-primary">Deals and brokerage</h2>
+      <h2 className="font-semibold text-primary">Deal & payments</h2>
       <p className="text-sm text-muted-foreground">
-        Start a deal only when the Seeker chooses to proceed. Record the agreed terms, acceptance
-        and final outcome. New deals use written agreement and documented token stage; earlier
-        agreements keep their original terms.
+        This is for a confirmed buying or rental decision, not a visit booking. First agree to the
+        deal, then verify brokerage and finally record the outcome.
       </p>
       {notice && (
         <p
@@ -115,7 +114,7 @@ export function ConciergeDealWorkspace({
       {!items && !notice && <p role="status">Loading deals…</p>}
       {items?.length === 0 && <p className="text-sm text-muted-foreground">No deal started yet.</p>}
       {items?.map((deal) => (
-        <article className="space-y-2 rounded-lg border p-3" key={deal.id}>
+        <article className="space-y-4 rounded-xl border p-4" key={deal.id}>
           <h3 className="font-semibold">
             {deal.reference} · {deal.property_reference}
           </h3>
@@ -152,93 +151,131 @@ export function ConciergeDealWorkspace({
                   : "Next: record the deal outcome."}
             </p>
           )}
-          {deal.status === "awaiting_agreement" && (
-            <details>
-              <summary className="cursor-pointer text-primary underline">
-                Record documented acceptance
+          <section className="space-y-2 rounded-lg border p-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h4 className="font-semibold text-primary">1. Deal agreement</h4>
+              <span className="text-xs font-medium text-muted-foreground">
+                {deal.parties.length === 2 ? "Complete" : deal.parties.length + " of 2 recorded"}
+              </span>
+            </div>
+            {["seeker", "owner"].map((party) => (
+              <p key={party} className="text-sm">
+                <strong className="capitalize">{party}:</strong>{" "}
+                {deal.parties.includes(party) ? "Agreement recorded" : "Awaiting agreement"}
+              </p>
+            ))}
+            {deal.status === "awaiting_agreement" && (
+              <details>
+                <summary className="cursor-pointer text-primary underline">
+                  Record written acceptance
+                </summary>
+                <form
+                  className="mt-2 space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const values = new FormData(event.currentTarget);
+                    void run(
+                      () =>
+                        supabase.rpc("record_concierge_deal_agreement", {
+                          deal: deal.id,
+                          party: String(values.get("party")),
+                          evidence: String(values.get("evidence")),
+                          accepted_at: new Date(
+                            String(values.get("accepted")) + "+05:30",
+                          ).toISOString(),
+                        }),
+                      "Acceptance recorded.",
+                    );
+                  }}
+                >
+                  <label className="block space-y-1 text-sm">
+                    <span>Party</span>
+                    <select name="party" className="w-full rounded-md border bg-background px-3">
+                      {["seeker", "owner"]
+                        .filter((party) => !deal.parties.includes(party))
+                        .map((party) => (
+                          <option value={party} key={party}>
+                            {party === "seeker" ? "Seeker" : "Owner"}
+                          </option>
+                        ))}
+                    </select>
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>Acceptance date and time (IST)</span>
+                    <Input name="accepted" type="datetime-local" required />
+                  </label>
+                  <label className="block space-y-1 text-sm">
+                    <span>Signed document or acknowledgement reference</span>
+                    <Input name="evidence" minLength={8} maxLength={400} required />
+                  </label>
+                  <Button disabled={busy}>Record acceptance</Button>
+                </form>
+              </details>
+            )}
+          </section>
+          {deal.brokerage_stage === "token" && (
+            <details
+              className="rounded-lg border p-3"
+              open={
+                deal.status === "agreement_recorded" || deal.status === "cancelled_after_closure"
+              }
+            >
+              <summary className="cursor-pointer font-semibold text-primary">
+                2. Token arrangement, brokerage & refunds
               </summary>
-              <form
-                className="mt-2 space-y-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const values = new FormData(event.currentTarget);
-                  void run(
-                    () =>
-                      supabase.rpc("record_concierge_deal_agreement", {
-                        deal: deal.id,
-                        party: String(values.get("party")),
-                        evidence: String(values.get("evidence")),
-                        accepted_at: new Date(
-                          String(values.get("accepted")) + "+05:30",
-                        ).toISOString(),
-                      }),
-                    "Acceptance recorded.",
-                  );
-                }}
-              >
-                <label className="block space-y-1 text-sm">
-                  <span>Party</span>
-                  <select name="party" className="w-full rounded-md border bg-background px-3">
-                    {["seeker", "owner"]
-                      .filter((party) => !deal.parties.includes(party))
-                      .map((party) => (
-                        <option value={party} key={party}>
-                          {party === "seeker" ? "Seeker" : "Owner"}
-                        </option>
-                      ))}
-                  </select>
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span>Acceptance date and time (IST)</span>
-                  <Input name="accepted" type="datetime-local" required />
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span>Signed document or acknowledgement reference</span>
-                  <Input name="evidence" minLength={8} maxLength={400} required />
-                </label>
-                <Button disabled={busy}>Record acceptance</Button>
-              </form>
+              <div className="mt-3">
+                <DealTokenFinance
+                  deal={deal.id}
+                  status={deal.status}
+                  tokenConfirmed={deal.token_confirmed_at ?? null}
+                  tokenEvidence={deal.token_evidence_reference ?? null}
+                  finance={[deal.owner_finance, deal.seeker_finance].flatMap((f) => (f ? [f] : []))}
+                  busy={busy}
+                  run={run}
+                />
+              </div>
             </details>
           )}
-          {deal.brokerage_stage === "token" && (
-            <DealTokenFinance
-              deal={deal.id}
-              status={deal.status}
-              tokenConfirmed={deal.token_confirmed_at ?? null}
-              tokenEvidence={deal.token_evidence_reference ?? null}
-              finance={[deal.owner_finance, deal.seeker_finance].flatMap((f) => (f ? [f] : []))}
-              busy={busy}
-              run={run}
-            />
-          )}
           {deal.brokerage_stage === "token" && deal.parties.length === 2 && (
-            <div className="space-y-2">
-              {deal.seeker_contact && deal.seeker_finance && (
-                <DealAcknowledgementDraft
-                  contact={deal.seeker_contact}
-                  finance={deal.seeker_finance}
-                  reference={deal.reference}
-                  propertyReference={deal.property_reference}
-                  tokenConfirmed={deal.token_confirmed_at ?? null}
-                  status={deal.status}
-                />
-              )}{" "}
-              {deal.owner_contact && deal.owner_finance && (
-                <DealAcknowledgementDraft
-                  contact={deal.owner_contact}
-                  finance={deal.owner_finance}
-                  reference={deal.reference}
-                  propertyReference={deal.property_reference}
-                  tokenConfirmed={deal.token_confirmed_at ?? null}
-                  status={deal.status}
-                />
-              )}
-            </div>
+            <details className="rounded-lg border p-3">
+              <summary className="cursor-pointer font-semibold text-primary">
+                Share agreement or payment updates
+              </summary>
+              <p className="my-2 text-sm text-muted-foreground">
+                These messages concern this deal and its brokerage. Send visit confirmations from
+                the individual visit request instead.
+              </p>
+              <div className="space-y-2">
+                {deal.seeker_contact && deal.seeker_finance && (
+                  <DealAcknowledgementDraft
+                    contact={deal.seeker_contact}
+                    finance={deal.seeker_finance}
+                    reference={deal.reference}
+                    propertyReference={deal.property_reference}
+                    tokenConfirmed={deal.token_confirmed_at ?? null}
+                    status={deal.status}
+                  />
+                )}{" "}
+                {deal.owner_contact && deal.owner_finance && (
+                  <DealAcknowledgementDraft
+                    contact={deal.owner_contact}
+                    finance={deal.owner_finance}
+                    reference={deal.reference}
+                    propertyReference={deal.property_reference}
+                    tokenConfirmed={deal.token_confirmed_at ?? null}
+                    status={deal.status}
+                  />
+                )}
+              </div>
+            </details>
           )}
           {["awaiting_agreement", "agreement_recorded"].includes(deal.status) && (
-            <details>
-              <summary className="cursor-pointer text-primary underline">
-                Record deal outcome
+            <details
+              className="rounded-lg border p-3"
+              open={deal.status === "agreement_recorded" && fullyVerified(deal)}
+            >
+              <summary className="cursor-pointer font-semibold text-primary">
+                3. Record deal outcome
               </summary>
               <form
                 className="mt-2 space-y-2"
@@ -295,7 +332,7 @@ export function ConciergeDealWorkspace({
       ))}
       {!closed && properties.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-primary underline">Start deal</summary>
+          <summary className="cursor-pointer font-semibold text-primary">Start a new deal</summary>
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {

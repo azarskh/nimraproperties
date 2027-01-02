@@ -50,7 +50,7 @@ function todayIst() {
 function isoDay(date: Date) {
   return format(date, "yyyy-MM-dd");
 }
-function itemLink(item: CalendarItem) {
+function itemLink(item: CalendarItem, serviceParents: Record<string, string>) {
   if (item.kind === "visit")
     return (
       <Link
@@ -59,6 +59,16 @@ function itemLink(item: CalendarItem) {
         className="font-medium underline-offset-2 hover:underline"
       >
         {item.title || "Site visit"}
+      </Link>
+    );
+  if (item.kind === "assistance" && serviceParents[item.id])
+    return (
+      <Link
+        to="/admin/service-requests/$requestId"
+        params={{ requestId: serviceParents[item.id]! }}
+        className="font-medium underline-offset-2 hover:underline"
+      >
+        {item.title || "Service appointment"}
       </Link>
     );
   if (item.kind === "assistance")
@@ -84,12 +94,20 @@ function itemLink(item: CalendarItem) {
   return <span className="font-medium">Admin unavailable</span>;
 }
 
-export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
+export function AppointmentCalendar({
+  kind,
+  serviceParents = {},
+  refreshTick = 0,
+}: {
+  kind: "visit" | "shoot" | "assistance";
+  serviceParents?: Record<string, string>;
+  refreshTick?: number;
+}) {
   const [items, setItems] = useState<CalendarItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
   const [view, setView] = useState<"day" | "week" | "month">("week");
-  const [activity, setActivity] = useState("all");
+  const [activity, setActivity] = useState(kind === "assistance" ? "assistance" : "all");
   const [activityStatus, setActivityStatus] = useState("all");
   const [anchor, setAnchor] = useState(todayIst);
   useEffect(() => {
@@ -121,7 +139,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
   const first =
     view === "month"
       ? startOfWeek(startOfMonth(anchor), { weekStartsOn: 1 })
@@ -212,6 +230,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
           <option value="all">All activity</option>
           <option value="visit">Visits and tours</option>
           <option value="shoot">Photoshoots</option>
+          <option value="assistance">Services</option>
           <option value="blocked">Admin unavailable</option>
         </select>
         <select
@@ -283,7 +302,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
                                 ? "Blocked"
                                 : "Photoshoot"}
                           </div>
-                          <div className="mt-1 break-words">{itemLink(item)}</div>
+                          <div className="mt-1 break-words">{itemLink(item, serviceParents)}</div>
                           {retained ? (
                             <span>Original slot retained</span>
                           ) : (
@@ -342,7 +361,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
                               {istTime(time)}
                             </time>
                             <div className="space-y-1 break-words">
-                              {itemLink(item)}
+                              {itemLink(item, serviceParents)}
                               {retained ? (
                                 <p className="text-xs">Original slot retained</p>
                               ) : (
@@ -453,7 +472,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
                                     ? "Assistance"
                                     : "Photoshoot"}
                             </div>
-                            <div className="truncate">{itemLink(item)}</div>
+                            <div className="truncate">{itemLink(item, serviceParents)}</div>
                             {retained && <span>Original slot retained</span>}
                           </div>
                         );
@@ -478,7 +497,7 @@ export function AppointmentCalendar({ kind }: { kind: "visit" | "shoot" }) {
                   key={item.id}
                   className="flex flex-wrap items-center justify-between gap-2 border-t pt-2 text-sm"
                 >
-                  {itemLink(item)}
+                  {itemLink(item, serviceParents)}
                   <StatusBadge status={item.status} />
                 </li>
               ))}

@@ -71,7 +71,7 @@ export function DealAcknowledgementDraft({
   return (
     <details className="rounded-md border p-3">
       <summary className="cursor-pointer font-medium text-primary">
-        Prepare {finance.party} confirmation message
+        Prepare {finance.party === "owner" ? "Owner" : "Seeker"} deal update
       </summary>
       <div className="mt-2 space-y-2 text-sm">
         <p>
