@@ -18,6 +18,7 @@ import { PublicFaq } from "@/components/public/PublicFaq";
 import { TransparentPricing } from "@/components/public/TransparentPricing";
 import { SearchBar } from "@/components/public/SearchBar";
 import { HomeArchitecture } from "@/components/public/HomeArchitecture";
+import { InstallApp } from "@/components/public/InstallApp";
 import { HomepageServices } from "@/components/public/HomepageServices";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -270,6 +271,7 @@ function Index() {
         )}
       </section>
       <HomepageServices />
+      <InstallApp />
       <PublicFaq />
       <section className="home-section-reveal mx-auto mt-10 max-w-7xl px-4 md:mt-14">
         <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border bg-gold-soft/55 px-5 py-6 md:px-8">
