@@ -1,3 +1,7 @@
+import {
+  AdminCustomerContact,
+  type AdminOwnerContact,
+} from "@/components/admin/AdminCustomerContact";
 import { useRecordPreference } from "@/lib/admin-record-filters";
 import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
@@ -26,7 +30,9 @@ function AdminPropertiesRoute() {
 
 function AdminProperties() {
   const dates = useAdminRecordFilters("properties");
-  const [properties, setProperties] = useState<Tables<"properties">[]>([]);
+  const [properties, setProperties] = useState<
+    (Tables<"properties"> & { owner: AdminOwnerContact | null })[]
+  >([]);
   const [loading, setLoading] = useState(true);
   const [query, setQuery] = useRecordPreference("properties:query", ""),
     [status, setStatus] = useRecordPreference("properties:status", "all");
@@ -43,7 +49,7 @@ function AdminProperties() {
         (!propertyType || p.property_type === propertyType) &&
         (!maxPrice || Number(p.price) <= Number(maxPrice)) &&
         (!availability || p.possession_status === availability) &&
-        `${p.ref_code} ${p.title} ${p.locality} ${p.owner_name ?? ""}`
+        `${p.ref_code} ${p.title} ${p.locality} ${p.owner?.full_name ?? p.owner_name ?? ""} ${p.owner?.phone ?? ""}`
           .toLowerCase()
           .includes(query.toLowerCase()),
     )
@@ -52,7 +58,7 @@ function AdminProperties() {
     void (async () => {
       const { data, error } = await supabase
         .from("properties")
-        .select("*")
+        .select("*,owner:seller_contacts!properties_seller_contact_id_fkey(full_name,phone,email)")
         .order("created_at", { ascending: false });
       if (error) toast.error("Could not load properties.");
       setProperties(data ?? []);
@@ -235,8 +241,8 @@ function AdminProperties() {
           <div className="overflow-x-auto">
             <RecordTable
               labels={[
-                "Reference",
                 "Property",
+                "Owner contact",
                 "Location",
                 "Purpose",
                 "Price",
@@ -251,10 +257,10 @@ function AdminProperties() {
               >
                 <tr role="row">
                   <th role="columnheader" className="px-4 py-3 font-medium">
-                    Reference
+                    Property
                   </th>
                   <th role="columnheader" className="px-4 py-3 font-medium">
-                    Property
+                    Owner contact
                   </th>
                   <th role="columnheader" className="px-4 py-3 font-medium">
                     Location
@@ -283,19 +289,26 @@ function AdminProperties() {
                     key={property.id}
                     className="transition-colors hover:bg-secondary/30"
                   >
-                    <td role="cell" className="whitespace-nowrap px-4 py-4">
-                      <div className="min-w-0">
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0 break-words">
                         <Link
                           to="/admin/properties/$propertyId"
                           params={{ propertyId: property.id }}
                           className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {property.ref_code || property.id.slice(0, 8).toUpperCase()}
+                          {property.title}
                         </Link>
+                        <span className="block text-xs text-muted-foreground">
+                          {property.ref_code || property.id.slice(0, 8).toUpperCase()}
+                        </span>
                       </div>
                     </td>
                     <td role="cell" className="px-4 py-4 font-medium">
-                      <div className="min-w-0">{property.title}</div>
+                      <AdminCustomerContact
+                        name={property.owner?.full_name || property.owner_name}
+                        phone={property.owner?.phone}
+                        email={property.owner?.email}
+                      />
                     </td>
                     <td role="cell" className="px-4 py-4 text-muted-foreground">
                       <div className="min-w-0">
@@ -312,7 +325,7 @@ function AdminProperties() {
                     </td>
                     <td role="cell" className="px-4 py-4 text-muted-foreground">
                       <div className="min-w-0">
-                        {property.source_type === "manual_entry" ? "Nimra managed" : "Seller"}
+                        {property.source_type === "manual_entry" ? "Nimra managed" : "Owner"}
                       </div>
                     </td>
                     <td role="cell" className="px-4 py-4">

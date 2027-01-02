@@ -21,9 +21,6 @@ export function RequirementCard({ item }: { item: Requirement }) {
     <article className="relative isolate space-y-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/60">
       <div className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground">
-            {item.reference} · {item.source}
-          </p>
           <h3 className="font-semibold text-primary break-words">
             <Link
               to="/admin/requirements/$requirementId"
@@ -33,6 +30,9 @@ export function RequirementCard({ item }: { item: Requirement }) {
               {item.full_name}
             </Link>
           </h3>
+          <p className="text-xs font-medium text-muted-foreground">
+            {item.reference} · {item.source}
+          </p>
         </div>
         <span className="rounded-full bg-secondary px-2.5 py-1 text-xs font-medium text-primary">
           {conciergeStatuses[item.status] ?? item.status}
@@ -71,9 +71,6 @@ export function EnquiryCard({
     <article className="relative isolate space-y-3 rounded-xl border bg-card p-4 transition-colors hover:border-primary/60">
       <div className="flex flex-wrap justify-between gap-2">
         <div>
-          <p className="text-xs text-muted-foreground">
-            {item.ref_code} · {item.kind} · {item.buyer_id ? "Registered Seeker" : "Guest"}
-          </p>
           <h3 className="font-semibold text-primary break-words">
             <Link
               to="/admin/enquiries/$leadId"
@@ -83,6 +80,9 @@ export function EnquiryCard({
               {item.name}
             </Link>
           </h3>
+          <p className="text-xs text-muted-foreground">
+            {item.ref_code} · {item.kind} · {item.buyer_id ? "Registered Seeker" : "Guest"}
+          </p>
         </div>
         <StatusBadge status={item.status} />
       </div>
