@@ -12,8 +12,8 @@ export function AdminCustomerContact({
   showName = true,
 }: {
   name?: string | null;
-  phone?: string | null;
-  email?: string | null;
+  phone?: string | null | undefined;
+  email?: string | null | undefined;
   showName?: boolean;
 }) {
   const number = customerWhatsAppRecipient(phone);
