@@ -4,7 +4,7 @@ import { Route } from "@/routes/listing-review.$reviewId";
 
 const reviewId = "11111111-1111-4111-8111-111111111111";
 const token = "a".repeat(64);
-const api = vi.hoisted(() => ({ rpc: vi.fn() }));
+const api = vi.hoisted(() => ({ rpc: vi.fn(), auth: { getSession: vi.fn() } }));
 vi.mock("@tanstack/react-router", () => ({
   createFileRoute: () => (configuration: { component: unknown }) => ({
     ...configuration,
@@ -46,6 +46,10 @@ const listing = {
 function setup(role: string) {
   window.history.replaceState(null, "", "#" + token);
   api.rpc.mockReset();
+  api.auth.getSession.mockResolvedValue({
+    data: { session: role === "guest" ? null : { user: { id: "fake" } } },
+    error: null,
+  });
   api.rpc.mockImplementation((name: string) => {
     if (name === "customer_kind") return Promise.resolve({ data: role, error: null });
     if (name === "open_concierge_listing_review")
@@ -75,6 +79,7 @@ it("submits only changed property data and permission in one Owner review call",
     }),
   );
   expect(screen.queryByText("Private pricing notes")).toBeNull();
+  expect(api.rpc).not.toHaveBeenCalledWith("customer_kind");
 });
 
 it("keeps Admin preview read-only even when the private token is present", async () => {

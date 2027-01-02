@@ -79,7 +79,11 @@ function ListingReview() {
     setSecret(token);
     void Promise.all([
       supabase.rpc("open_concierge_listing_review", { review: reviewId, token }),
-      supabase.rpc("customer_kind"),
+      supabase.auth.getSession().then(async ({ data, error }) => {
+        if (error) return { data: null, error };
+        if (!data.session) return { data: "guest", error: null };
+        return supabase.rpc("customer_kind");
+      }),
     ]).then(
       ([result, role]) => {
         if (!relevant) return;
