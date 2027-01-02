@@ -40,6 +40,12 @@ export function ServiceRequestForm({
     initial && initial !== "promotion" ? [initial] : [],
   );
   const [phone, setPhone] = useState("");
+  const [ownerAccount, setOwnerAccount] = useState(false);
+  const [ownerProfile, setOwnerProfile] = useState<{
+    full_name: string;
+    email: string;
+    phone: string;
+  } | null>(null);
   const [source, setSource] = useState<"phone" | "whatsapp" | "website">("phone");
   const [contactVia, setContactVia] = useState<"phone" | "whatsapp" | "website">(
     preferredContact ?? (staff ? "phone" : "website"),
@@ -65,12 +71,23 @@ export function ServiceRequestForm({
         const kind = await supabase.rpc("customer_kind");
         if (kind.error) throw kind.error;
         if (kind.data !== "seller" || !active) return;
+        setOwnerAccount(true);
+        const profile = await supabase
+          .from("seller_profiles")
+          .select("full_name,email,phone")
+          .eq("user_id", session.user.id)
+          .maybeSingle();
+        if (active && !profile.error && profile.data) {
+          setOwnerProfile(profile.data);
+          setPhone((prior) => prior || profile.data!.phone);
+        }
         const { data, error } = await supabase.rpc("my_listings");
         if (error) throw error;
         const owned = listingSchema.array().parse(data);
         if (active) {
           const eligible = owned.filter(
-            (item) => item.status === "published" && !item.slug.startsWith("demo-"),
+            (item) =>
+              ["published", "draft"].includes(item.status) && !item.slug.startsWith("demo-"),
           );
           setListings(eligible);
           if (initialProperty && eligible.some((item) => item.id === initialProperty)) {
@@ -90,6 +107,27 @@ export function ServiceRequestForm({
     event.preventDefault();
     if (busy || visualPreview || !selected.length || !termsAccepted) return;
     const form = new FormData(event.currentTarget);
+    const privateLocation =
+      ownerAccount && !listing
+        ? [
+            String(form.get("private_property_type") ?? "").trim(),
+            String(form.get("private_property_name") ?? "").trim(),
+            String(form.get("private_locality") ?? "").trim(),
+          ]
+            .filter(Boolean)
+            .join(" · ")
+        : String(form.get("location") ?? "").trim();
+    if (
+      !listing &&
+      (privateLocation.length < 2 ||
+        privateLocation.length > 150 ||
+        (ownerAccount && !String(form.get("private_locality") ?? "").trim()))
+    ) {
+      setError(
+        "Enter the property type and locality; keep the combined details within 150 characters.",
+      );
+      return;
+    }
     request.current ??= { key: crypto.randomUUID(), token: newConciergeSecret() };
     setBusy(true);
     setError("");
@@ -110,7 +148,7 @@ export function ServiceRequestForm({
           email: String(form.get("email") ?? ""),
           location: listing
             ? [listing.title, listing.locality].filter(Boolean).join(", ").slice(0, 150)
-            : String(form.get("location") ?? ""),
+            : privateLocation,
           property_id: listing?.id ?? null,
           preferred_date: String(form.get("date") ?? ""),
           consent: form.has("consent"),
@@ -203,18 +241,19 @@ export function ServiceRequestForm({
           </label>
         ))}
       <div className="grid gap-3 sm:grid-cols-2">
-        {listings.length > 0 && (
+        {ownerAccount && listings.length > 0 && (
           <label className="space-y-1 text-sm">
-            <span>Choose a property</span>
+            <span>Which property needs the service?</span>
             <select
               className="h-10 w-full rounded-md border bg-background px-3"
               value={listingId}
               onChange={(event) => setListingId(event.target.value)}
             >
-              <option value="">Enter property details</option>
+              <option value="">Another property (not listed)</option>
               {listings.map((item) => (
                 <option key={item.id} value={item.id}>
                   {[item.title, item.locality].filter(Boolean).join(" · ")}
+                  {item.status === "draft" ? " (not yet published)" : ""}
                 </option>
               ))}
             </select>
@@ -225,24 +264,85 @@ export function ServiceRequestForm({
             Your listings could not load. You can enter the property details below.
           </p>
         )}
-        <label hidden={Boolean(listing)} className="space-y-1 text-sm">
-          <span>Property and locality</span>
-          <Input
-            name="location"
-            minLength={2}
-            maxLength={150}
-            placeholder="For example, apartment in Dhanori"
-            disabled={Boolean(listing)}
-            required={!listing}
-          />
-        </label>
+        {ownerAccount && !listing ? (
+          <fieldset className="rounded-lg border p-3 sm:col-span-2 space-y-3">
+            <legend className="font-medium text-primary px-1">Private property details</legend>
+            <p className="text-sm text-muted-foreground">
+              These details are only for this service request. They won't create a listing or
+              listing application.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className="space-y-1 text-sm">
+                <span>Property type</span>
+                <select
+                  className="h-10 w-full rounded-md border bg-background px-3"
+                  name="private_property_type"
+                  required
+                  defaultValue=""
+                >
+                  <option value="" disabled>
+                    Select type
+                  </option>
+                  {[
+                    "Apartment",
+                    "Independent house",
+                    "Villa",
+                    "Office",
+                    "Shop",
+                    "Plot",
+                    "Other",
+                  ].map((type) => (
+                    <option key={type}>{type}</option>
+                  ))}
+                </select>
+              </label>
+              <label className="space-y-1 text-sm">
+                <span>Locality / area</span>
+                <Input
+                  name="private_locality"
+                  required
+                  minLength={2}
+                  maxLength={55}
+                  placeholder="e.g. Dhanori"
+                />
+              </label>
+              <label className="space-y-1 text-sm sm:col-span-2">
+                <span>Building, society or property name (optional)</span>
+                <Input
+                  name="private_property_name"
+                  maxLength={65}
+                  placeholder="e.g. ABC Society, 2 BHK"
+                />
+              </label>
+            </div>
+          </fieldset>
+        ) : !listing && !ownerAccount ? (
+          <label hidden={Boolean(listing)} className="space-y-1 text-sm">
+            <span>Property and locality</span>
+            <Input
+              name="location"
+              minLength={2}
+              maxLength={150}
+              placeholder="For example, apartment in Dhanori"
+              disabled={Boolean(listing)}
+              required={!listing}
+            />
+          </label>
+        ) : null}
         <label className="space-y-1 text-sm">
           <span>Preferred date (optional)</span>
           <Input name="date" type="date" />
         </label>
         <label className="space-y-1 text-sm">
           <span>Contact name</span>
-          <Input name="name" minLength={2} maxLength={100} required />
+          <Input
+            name="name"
+            key={ownerProfile?.full_name}
+            defaultValue={ownerProfile?.full_name ?? ""}
+            minLength={2}
+            maxLength={100}
+            required
+          />
         </label>
         <label className="space-y-1 text-sm">
           <span>Mobile number</span>
@@ -265,7 +365,13 @@ export function ServiceRequestForm({
         )}
         <label className="space-y-1 text-sm">
           <span>Email (optional)</span>
-          <Input name="email" type="email" maxLength={254} />
+          <Input
+            name="email"
+            key={ownerProfile?.email}
+            defaultValue={ownerProfile?.email ?? ""}
+            type="email"
+            maxLength={254}
+          />
         </label>
         <label className="space-y-1 text-sm">
           <span>Preferred contact</span>

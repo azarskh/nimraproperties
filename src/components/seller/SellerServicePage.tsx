@@ -18,16 +18,19 @@ export function SellerServicePage({
   appointment?: string | undefined;
   service?: string | undefined;
 }) {
-  const [properties, setProperties] = useState<{ id: string; title: string }[]>([]);
+  const [properties, setProperties] = useState<{ id: string; title: string; status: string }[]>([]);
   useEffect(() => {
     let active = true;
     void supabase.rpc("my_listings").then(({ data }) => {
       if (active)
         setProperties(
-          ((data ?? []) as unknown as { id: string; title: string }[]).map(({ id, title }) => ({
-            id,
-            title,
-          })),
+          ((data ?? []) as unknown as { id: string; title: string; status: string }[]).map(
+            ({ id, title, status }) => ({
+              id,
+              title,
+              status,
+            }),
+          ),
         );
     });
     return () => {

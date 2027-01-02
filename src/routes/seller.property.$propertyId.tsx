@@ -279,7 +279,7 @@ function SellerProperty() {
                   <p className="mt-2 text-sm text-muted-foreground">
                     Request help with photography, listing preparation or maintenance.
                   </p>
-                  {record.property.status === "published" ? (
+                  {["published", "draft"].includes(record.property.status) ? (
                     <Link
                       to="/request-service"
                       search={{ property: record.property.id }}

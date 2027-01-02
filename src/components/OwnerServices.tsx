@@ -51,6 +51,8 @@ const records = z.array(
     quoted_fee_paise: z.number().nullable(),
     response_notes: z.string().nullable(),
     created_at: z.string(),
+    concierge_request_id: z.string().nullable().optional(),
+    property_id: z.string().nullable().optional(),
   }),
 );
 const currency = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -72,7 +74,7 @@ export function OwnerServices({
   appointment?: string;
   initialService?: string | undefined;
   admin?: boolean;
-  properties?: { id: string; title: string }[];
+  properties?: { id: string; title: string; status?: string }[];
 }) {
   const [services, setServices] = useState<z.infer<typeof catalogue> | null>(null);
   const [requests, setRequests] = useState<z.infer<typeof records>>([]);
@@ -181,10 +183,19 @@ export function OwnerServices({
                     <h3 className="font-semibold text-primary">{service.title}</h3>
                     <p className="text-sm text-muted-foreground">{service.description}</p>
                     <p className="mt-auto pt-2 text-sm font-medium">{price(service.fee_paise)}</p>
-                    {service.code === "photography" ? (
-                      <Button variant="outline" asChild>
-                        <Link to="/seller/photoshoots">Request photoshoot</Link>
-                      </Button>
+                    {service.code !== "promotion" ? (
+                      <div className="flex flex-wrap gap-2">
+                        <Button variant="outline" asChild>
+                          <Link to="/request-service" search={{ service: service.code }}>
+                            Request a quote
+                          </Link>
+                        </Button>
+                        {service.code === "photography" && (
+                          <Button variant="ghost" asChild>
+                            <Link to="/seller/photoshoots">Photoshoot bookings</Link>
+                          </Button>
+                        )}
+                      </div>
                     ) : (
                       <Dialog
                         open={requestService === service.code}
@@ -193,7 +204,14 @@ export function OwnerServices({
                         }}
                       >
                         <DialogTrigger asChild>
-                          <Button variant="outline">Request service</Button>
+                          <Button
+                            variant="outline"
+                            disabled={
+                              !properties.some((property) => property.status === "published")
+                            }
+                          >
+                            Request listing promotion
+                          </Button>
                         </DialogTrigger>
                         <DialogContent className="max-h-[90dvh] overflow-y-auto">
                           <DialogHeader>
@@ -220,19 +238,25 @@ export function OwnerServices({
                             }}
                           >
                             <label className="space-y-1 text-sm">
-                              <span>Property (optional)</span>
+                              <span>Published listing</span>
                               <select
                                 name="property"
+                                required
                                 className="block h-10 w-full rounded-md border bg-background px-3 pr-8"
                               >
-                                <option value="">No listing yet</option>
-                                {properties.map((property) => (
-                                  <option key={property.id} value={property.id}>
-                                    {property.title}
-                                  </option>
-                                ))}
+                                <option value="">Select a published listing</option>
+                                {properties
+                                  .filter((property) => property.status === "published")
+                                  .map((property) => (
+                                    <option key={property.id} value={property.id}>
+                                      {property.title}
+                                    </option>
+                                  ))}
                               </select>
                             </label>
+                            <p className="text-xs text-muted-foreground">
+                              Promotion applies only to published listings.
+                            </p>
                             <label className="space-y-1 text-sm">
                               <span>What help do you need?</span>
                               <Textarea name="notes" required minLength={5} maxLength={2000} />
@@ -399,6 +423,16 @@ export function OwnerServices({
               "Property service"}
           </h3>
           <StatusBadge status={request.status} />
+          {!admin && request.concierge_request_id && (
+            <Button size="sm" variant="outline" asChild>
+              <Link
+                to="/service-status/$requestId"
+                params={{ requestId: request.concierge_request_id }}
+              >
+                View quotation & request status
+              </Link>
+            </Button>
+          )}
           <p className="whitespace-pre-wrap break-words">{request.request_notes}</p>
           {request.response_notes && (
             <p className="whitespace-pre-wrap break-words">{request.response_notes}</p>

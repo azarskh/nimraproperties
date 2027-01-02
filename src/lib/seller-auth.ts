@@ -1,3 +1,4 @@
+import { beginCustomerAuthentication, rememberCustomerActivity } from "./customer-inactivity";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { visualPreview, visualPreviewNotice } from "./visual-preview";
@@ -73,53 +74,60 @@ export async function sellerAccess(
   kind: "seller" | "buyer" = "seller",
 ) {
   if (visualPreview) throw new FormError(visualPreviewNotice);
-  if (mode === "signin") {
-    const parsed = emailField.safeParse(email);
-    if (!parsed.success) throw new FormError("Enter a valid email address.");
-    const { data, error } = await supabase.auth.signInWithPassword({
-      email: parsed.data,
-      password,
+  const finishAuthentication = beginCustomerAuthentication();
+  try {
+    if (mode === "signin") {
+      const parsed = emailField.safeParse(email);
+      if (!parsed.success) throw new FormError("Enter a valid email address.");
+      const { data, error } = await supabase.auth.signInWithPassword({
+        email: parsed.data,
+        password,
+      });
+      if (error) throw error;
+      const access = await supabase.rpc("customer_kind");
+      if (access.error) {
+        await supabase.auth.signOut({ scope: "local" });
+        throw new FormError("The account service couldn’t verify your access. Please try again.");
+      }
+      if (access.data !== kind && access.data !== "locked") {
+        await supabase.auth.signOut({ scope: "local" });
+        throw new FormError("Use the sign-in page for your account type.");
+      }
+      rememberCustomerActivity(data.user.id, kind);
+      return data.user.id;
+    }
+    const parsed = sellerFields.safeParse({ email, password, full_name, phone });
+    if (!parsed.success)
+      throw new FormError(parsed.error.issues[0]?.message ?? "Check your registration details.");
+    // Avoid sending confirmation emails if project settings change.
+    const settings = await fetch(import.meta.env["VITE_SUPABASE_URL"] + "/auth/v1/settings", {
+      headers: { apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] },
+      cache: "no-store",
+    });
+    if (!settings.ok || (await settings.json()).mailer_autoconfirm !== true)
+      throw new FormError(
+        "Registration is temporarily unavailable. Please try again later or contact Nimra Properties.",
+      );
+    const account = parsed.data;
+    const { data, error } = await supabase.auth.signUp({
+      email: account.email,
+      password: account.password,
+      options: {
+        data: {
+          full_name: account.full_name,
+          phone: account.phone,
+          ...(kind === "buyer" ? { account_kind: "buyer" } : {}),
+        },
+      },
     });
     if (error) throw error;
-    const access = await supabase.rpc("customer_kind");
-    if (access.error) {
-      await supabase.auth.signOut({ scope: "local" });
-      throw new FormError("The account service couldn’t verify your access. Please try again.");
-    }
-    if (access.data !== kind && access.data !== "locked") {
-      await supabase.auth.signOut({ scope: "local" });
-      throw new FormError("Use the sign-in page for your account type.");
-    }
+    if (!data.session || !data.user)
+      throw new FormError(
+        "We couldn't start your session. Try signing in or contact Nimra Properties.",
+      );
+    rememberCustomerActivity(data.user.id, kind);
     return data.user.id;
+  } finally {
+    finishAuthentication();
   }
-  const parsed = sellerFields.safeParse({ email, password, full_name, phone });
-  if (!parsed.success)
-    throw new FormError(parsed.error.issues[0]?.message ?? "Check your registration details.");
-  // Avoid sending confirmation emails if project settings change.
-  const settings = await fetch(import.meta.env["VITE_SUPABASE_URL"] + "/auth/v1/settings", {
-    headers: { apikey: import.meta.env["VITE_SUPABASE_PUBLISHABLE_KEY"] },
-    cache: "no-store",
-  });
-  if (!settings.ok || (await settings.json()).mailer_autoconfirm !== true)
-    throw new FormError(
-      "Registration is temporarily unavailable. Please try again later or contact Nimra Properties.",
-    );
-  const account = parsed.data;
-  const { data, error } = await supabase.auth.signUp({
-    email: account.email,
-    password: account.password,
-    options: {
-      data: {
-        full_name: account.full_name,
-        phone: account.phone,
-        ...(kind === "buyer" ? { account_kind: "buyer" } : {}),
-      },
-    },
-  });
-  if (error) throw error;
-  if (!data.session || !data.user)
-    throw new FormError(
-      "We couldn't start your session. Try signing in or contact Nimra Properties.",
-    );
-  return data.user.id;
 }

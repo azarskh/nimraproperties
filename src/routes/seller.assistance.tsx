@@ -16,7 +16,7 @@ function OwnerService() {
       service={service}
       kind="assistance"
       title="Property Services"
-      description="Ask the Nimra team for help preparing or updating your listing."
+      description="Request a service for a listed or private unlisted property."
     />
   );
 }

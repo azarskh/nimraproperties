@@ -1,10 +1,28 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
-import { expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { ServiceRequestForm } from "./ServiceRequestForm";
 
-const { rpc } = vi.hoisted(() => ({ rpc: vi.fn() }));
+const { rpc, getSession } = vi.hoisted(() => ({ rpc: vi.fn(), getSession: vi.fn() }));
 vi.mock("@/integrations/supabase/client", () => ({
-  supabase: { rpc, auth: { getSession: vi.fn().mockResolvedValue({ data: { session: null } }) } },
+  supabase: {
+    rpc,
+    auth: { getSession },
+    from: () => ({
+      select: () => ({
+        eq: () => ({
+          maybeSingle: () =>
+            Promise.resolve({
+              data: {
+                full_name: "Fixture Owner",
+                phone: "9000987654",
+                email: "owner@example.invalid",
+              },
+              error: null,
+            }),
+        }),
+      }),
+    }),
+  },
 }));
 vi.mock("@/lib/public-services", () => ({
   usePublicServices: () => [
@@ -13,6 +31,11 @@ vi.mock("@/lib/public-services", () => ({
   ],
 }));
 vi.mock("@/lib/visual-preview", () => ({ visualPreview: false, visualPreviewNotice: "" }));
+
+beforeEach(() => {
+  rpc.mockReset();
+  getSession.mockResolvedValue({ data: { session: null } });
+});
 
 it("submits both services from the WhatsApp-linked public form with website source and WhatsApp preference", async () => {
   rpc.mockResolvedValue({
@@ -73,4 +96,102 @@ it("defaults contact preference to WhatsApp for staff recording a WhatsApp-origi
   });
   expect(screen.getByLabelText("Preferred contact")).toHaveValue("whatsapp");
   expect(screen.getByRole("button", { name: "Save request and open record" })).toBeInTheDocument();
+});
+
+const pendingId = "12345678-1234-4234-8234-123456789abc";
+const publishedId = "12345678-1234-4234-8234-123456789abd";
+function ownerFixture() {
+  getSession.mockResolvedValue({ data: { session: { user: { id: "owner" } } } });
+  rpc.mockImplementation((name) =>
+    Promise.resolve({
+      error: null,
+      data:
+        name === "customer_kind"
+          ? "seller"
+          : name === "my_listings"
+            ? [
+                {
+                  id: pendingId,
+                  slug: "real-draft",
+                  title: "Pending apartment",
+                  locality: "Dhanori",
+                  status: "draft",
+                },
+                {
+                  id: publishedId,
+                  slug: "real-published",
+                  title: "Published property",
+                  locality: "Kalas",
+                  status: "published",
+                },
+                {
+                  id: "12345678-1234-4234-8234-123456789abe",
+                  slug: "demo-example",
+                  title: "Demo property",
+                  locality: "Pune",
+                  status: "published",
+                },
+              ]
+            : { id: "01234567-89ab-4cde-81ab-0123456789ab", reference: "CS-2027-0002" },
+    }),
+  );
+}
+function consentAndWork() {
+  fireEvent.change(screen.getByLabelText(/Cleaning.*What work/), {
+    target: { value: "Clean both rooms" },
+  });
+  fireEvent.click(screen.getByRole("checkbox", { name: /Nimra may follow up/ }));
+  fireEvent.click(screen.getByRole("checkbox", { name: /I have read and agree/ }));
+  fireEvent.click(screen.getByRole("button", { name: "Request services" }));
+}
+it("Owner can choose pending owned listing and submit in canonical quote workflow", async () => {
+  ownerFixture();
+  const saved = vi.fn();
+  render(<ServiceRequestForm initial="cleaning" initialProperty={pendingId} onSaved={saved} />);
+  const select = await screen.findByLabelText("Which property needs the service?");
+  expect(select).toHaveValue(pendingId);
+  expect(screen.getByRole("option", { name: /not yet published/ })).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Demo property/ })).toBeNull();
+  expect(screen.getByLabelText("Contact name")).toHaveValue("Fixture Owner");
+  consentAndWork();
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(rpc).toHaveBeenCalledWith(
+    "submit_concierge_services_with_terms",
+    expect.objectContaining({
+      form: expect.objectContaining({
+        property_id: pendingId,
+        location: "Pending apartment, Dhanori",
+      }),
+      accepted_terms: true,
+    }),
+  );
+});
+it("Owner can explicitly enter private unlisted property without creating a listing", async () => {
+  ownerFixture();
+  const saved = vi.fn();
+  render(<ServiceRequestForm initial="cleaning" onSaved={saved} />);
+  await screen.findByLabelText("Which property needs the service?");
+  expect(screen.getByText(/won't create a listing or listing application/)).toBeTruthy();
+  fireEvent.change(screen.getByLabelText("Property type"), { target: { value: "Apartment" } });
+  fireEvent.change(screen.getByLabelText("Locality / area"), { target: { value: "Lohegaon" } });
+  fireEvent.change(screen.getByLabelText("Building, society or property name (optional)"), {
+    target: { value: "Private home" },
+  });
+  consentAndWork();
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(rpc).toHaveBeenCalledWith(
+    "submit_concierge_services_with_terms",
+    expect.objectContaining({
+      form: expect.objectContaining({
+        property_id: null,
+        location: "Apartment · Private home · Lohegaon",
+      }),
+      accepted_terms: true,
+    }),
+  );
+  expect(rpc.mock.calls.map((c) => c[0])).toEqual([
+    "customer_kind",
+    "my_listings",
+    "submit_concierge_services_with_terms",
+  ]);
 });

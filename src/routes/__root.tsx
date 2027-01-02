@@ -1,3 +1,4 @@
+import { CustomerSessionProvider } from "@/components/auth/CustomerSessionProvider";
 import { PwaInstallProvider, isAdminAppPath } from "@/components/public/PwaInstallProvider";
 import { Analytics } from "@vercel/analytics/react";
 import { publicPage } from "../lib/public-page";
@@ -149,11 +150,13 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <CustomerSessionProvider>
       <PwaInstallProvider>
       <SavedProvider>
         <Outlet />
       </SavedProvider>
       </PwaInstallProvider>
+      </CustomerSessionProvider>
       <Analytics beforeSend={publicPage} />
       <Toaster richColors position="top-center" />
     </QueryClientProvider>
