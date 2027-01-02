@@ -61,6 +61,7 @@ export function serviceQuoteMessage({
       ".",
     prices,
     "Total for these items: " + total,
+    "Review our Terms & Conditions: https://nimraproperties.vercel.app/terms. After accepting the quoted scope and terms, the advance payment must be verified before your service date and time can be confirmed.",
     message.trim(),
     verified && privateLink
       ? "Review the quotation and confirm each item using your private tracking link: " +

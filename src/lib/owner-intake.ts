@@ -3,5 +3,6 @@ export const ownerIntakeSteps = [
   "Property details",
   "Price & availability",
   "Photos & video",
+  "Documentation & ownership",
   "Contact & review",
 ] as const;

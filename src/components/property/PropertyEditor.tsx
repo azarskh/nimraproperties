@@ -1,18 +1,25 @@
+import { OwnerIntakeProgress } from "./OwnerIntakeProgress";
+import { ownerIntakeSteps } from "@/lib/owner-intake";
+import { ListingTypeChoice, type ListingChoice } from "./ListingTypeChoice";
+import { LocalityInput } from "./LocalityInput";
+import {
+  OwnerDocumentation,
+  PrivateLocationFields,
+} from "@/components/property/OwnerDocumentation";
 import { VisitDistanceVerifier } from "@/components/admin/VisitDistanceVerifier";
 import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
 import { MapPicker } from "@/components/map/MapPicker";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { BHK_OPTIONS, CATEGORIES, PURPOSES } from "@/lib/constants";
-import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
-import { parsePhotoMetadata, propertyTypesFor, type PhotoCategory } from "@/lib/property-listing";
+import { PURPOSES } from "@/lib/constants";
+import { parsePhotoMetadata, type PhotoCategory } from "@/lib/property-listing";
 import { PhotoPreviewGrid } from "./PhotoPreviewGrid";
 import { AmenitySelector } from "./AmenitySelector";
 
@@ -31,12 +38,33 @@ export function PropertyEditor({
   saved: () => void;
   adminTools?: boolean;
 }) {
+  const [step, setStep] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  function validate(index: number) {
+    const fields = formRef.current?.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >(
+      `[data-edit-step="${index}"] input, [data-edit-step="${index}"] select, [data-edit-step="${index}"] textarea`,
+    );
+    const invalid = Array.from(fields ?? []).find((field) => !field.checkValidity());
+    if (!invalid) return true;
+    setStep(index);
+    requestAnimationFrame(() => invalid.reportValidity());
+    return false;
+  }
+
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(
     p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null,
   );
   const [terms, setTerms] = useState(() => readTerms(p));
   const [purpose, setPurpose] = useState<string>(p.purpose);
-  const [category, setCategory] = useState(p.category);
+  const [choice, setChoice] = useState<ListingChoice>({
+    category: p.category as ListingChoice["category"],
+    property_type: p.property_type,
+    bhk: p.bhk ?? "",
+  });
+  const { category } = choice;
+  const [city, setCity] = useState(p.city);
   const [amenities, setAmenities] = useState(p.amenities);
   const [busy, setBusy] = useState(false);
   const [videoBusy, setVideoBusy] = useState(false);
@@ -82,6 +110,11 @@ export function PropertyEditor({
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (step < 5) {
+      if (validate(step)) setStep(step + 1);
+      return;
+    }
+    for (let index = 0; index < 5; index++) if (!validate(index)) return;
     if (locked) return;
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "").trim();
@@ -121,12 +154,13 @@ export function PropertyEditor({
           title: value("title"),
           description: value("description") || null,
           category,
-          property_type: value("type"),
-          bhk: value("layout") || null,
+          property_type: choice.property_type,
+          bhk: choice.bhk || null,
           purpose: value("purpose") as Listing["purpose"],
           price: Number(value("price")),
           negotiated_price: number("negotiated"),
           city: value("city"),
+          project_name: value("project_name") || null,
           locality: value("locality"),
           address: value("address") || null,
           latitude: pin?.lat ?? null,
@@ -171,176 +205,231 @@ export function PropertyEditor({
       if (committed) saved();
     }
   }
-  const same = category === p.category;
-  const types = propertyTypesFor(category);
   const select = "block w-full h-10 rounded-md border bg-card px-2";
   return (
     <section className="mt-6 space-y-5 rounded-xl border bg-card p-5">
-      <form id="property-editor-form" onSubmit={submit}>
+      <form id="property-editor-form" noValidate ref={formRef} onSubmit={submit}>
         <h2 className="text-xl font-semibold">Edit property</h2>
         <p className="my-3 text-sm text-muted-foreground">
           {p.status === "published"
             ? "Saved changes will appear immediately on the public website."
             : "Saving keeps the current listing status."}
         </p>
-        <fieldset disabled={locked} className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
-          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
-            Property basics
-          </h3>
-          <label>
-            Property title
-            <Input name="title" required defaultValue={p.title} />
-          </label>
-          <label>
-            Category
-            <select
-              className={select}
-              value={category}
-              onChange={(e) => setCategory(e.target.value as Listing["category"])}
-            >
-              {CATEGORIES.map((c) => (
-                <option key={c.value} value={c.value}>
-                  {c.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label>
-            Property type
-            <select
-              className={select}
-              key={category}
-              name="type"
-              defaultValue={same ? p.property_type : types[0]}
-            >
-              {[...new Set([...types, ...(same ? [p.property_type] : [])])].map((t) => (
-                <option key={t}>{t}</option>
-              ))}
-            </select>
-          </label>
-          <label key={"layout" + category}>
-            {propertyDetailFieldCopy(category).label}
-            {category === "residential" ? (
-              <select className={select} name="layout" defaultValue={same ? (p.bhk ?? "") : ""}>
-                <option value="">Choose layout</option>
-                {[...new Set([...BHK_OPTIONS, ...(same && p.bhk ? [p.bhk] : [])])].map((t) => (
-                  <option key={t}>{t}</option>
+        <OwnerIntakeProgress step={step} onBack={setStep} />
+        <h3 className="my-3 text-section-title">{ownerIntakeSteps[step]}</h3>
+        <div hidden={step !== 0}>
+          <fieldset
+            data-edit-step="0"
+            disabled={locked}
+            className="grid min-w-0 gap-4 text-sm sm:grid-cols-2"
+          >
+            {" "}
+            <label>
+              Property title
+              <Input name="title" required defaultValue={p.title} />
+            </label>
+            <ListingTypeChoice value={choice} onChange={setChoice} />
+            <label>
+              Purpose
+              <select
+                className={select}
+                name="purpose"
+                value={purpose}
+                onChange={(e) => setPurpose(e.target.value)}
+              >
+                {PURPOSES.map((t) => (
+                  <option key={t.value} value={t.value}>
+                    {t.label}
+                  </option>
                 ))}
               </select>
-            ) : (
-              <Input name="layout" defaultValue={same ? (p.bhk ?? "") : ""} />
-            )}
-          </label>
-          <label>
-            Purpose
-            <select
-              className={select}
-              name="purpose"
-              value={purpose}
-              onChange={(e) => setPurpose(e.target.value)}
-            >
-              {PURPOSES.map((t) => (
-                <option key={t.value} value={t.value}>
-                  {t.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
-            Pricing and size
-          </h3>
-          {(
-            [
-              ["price", "Expected price (₹)", p.price],
-              [
-                "negotiated",
-                "Negotiated price (₹) · excluded from public listing",
-                p.negotiated_price,
-              ],
-              ["carpet", "Carpet area (sq ft)", p.carpet_area],
-            ] as const
-          )
-            .filter(([name]) => name !== "carpet" || category !== "plot")
-            .map(([name, label, initial]) => (
-              <label key={name}>
-                {label}
+            </label>
+            <section className="col-span-full space-y-2">
+              <h3 className="text-sm font-semibold">Property map location</h3>
+              <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
+              <MapPicker value={pin} onChange={setPin} />
+              {terms.values["latitude"] && terms.values["longitude"] && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  onClick={() => {
+                    setPin({
+                      lat: Number(terms.values["latitude"]),
+                      lng: Number(terms.values["longitude"]),
+                    });
+                  }}
+                >
+                  Use Owner’s submitted pin
+                </Button>
+              )}
+            </section>
+            <label>
+              City
+              <Input
+                name="city"
+                required
+                value={city}
+                onChange={(event) => setCity(event.target.value)}
+              />
+            </label>
+            <label>
+              Locality
+              <LocalityInput name="locality" city={city} required defaultValue={p.locality} />
+            </label>
+            <label>
+              Society or building name (optional)
+              <Input name="project_name" defaultValue={p.project_name ?? ""} maxLength={120} />
+            </label>
+            <label>
+              Private address
+              <Input name="address" defaultValue={p.address ?? ""} />
+            </label>
+            <PrivateLocationFields showMap={false} value={terms} onChange={setTerms} />
+          </fieldset>
+        </div>
+        <div hidden={step !== 1}>
+          <fieldset
+            data-edit-step="1"
+            disabled={locked}
+            className="grid min-w-0 gap-4 text-sm sm:grid-cols-2"
+          >
+            {category !== "plot" && (
+              <label>
+                Carpet area (sq ft)
                 <Input
+                  name="carpet"
                   type="number"
                   min="0"
                   step="any"
-                  required={name === "price"}
-                  name={name}
-                  defaultValue={initial ?? ""}
+                  defaultValue={p.carpet_area ?? ""}
                 />
               </label>
-            ))}
-          {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
-          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
-            Property location
-          </h3>
-          <section className="col-span-full space-y-2">
-            <h3 className="text-sm font-semibold">Property map location</h3>
-            <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
-            <MapPicker value={pin} onChange={setPin} />
-          </section>
-
-          <label>
-            City
-            <Input name="city" required defaultValue={p.city} />
-          </label>
-          <label>
-            Locality
-            <Input name="locality" required defaultValue={p.locality} />
-          </label>
-          <label>
-            Private address
-            <Input name="address" defaultValue={p.address ?? ""} />
-          </label>
-          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
-            Specifications and availability
-          </h3>
-          <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
-          <label className="sm:col-span-2">
-            Description
-            <Textarea name="description" rows={5} defaultValue={p.description ?? ""} />
-          </label>
-          <div className="space-y-3 sm:col-span-2">
-            <h3 className="font-semibold">Amenities</h3>
-            <AmenitySelector value={amenities} onChange={setAmenities} />
-            <h3 className="border-b pb-2 text-base font-semibold text-primary">Property media</h3>
-            <label className="block">
-              Add photos (up to 8 total, 10 MB each)
-              <Input
-                type="file"
-                multiple
-                accept="image/*"
-                onChange={(e) => {
-                  add(Array.from(e.target.files ?? []));
-                  e.target.value = "";
-                }}
-              />
-            </label>
-            <PhotoPreviewGrid
-              photos={photos.map((x, i) => ({
-                ...x,
-                name: x.file?.name ?? "Photo " + (i + 1),
-                src: x.file
-                  ? (previews[x.id] ?? "")
-                  : (urls.find((u) => u.path === x.id)?.url ?? ""),
-              }))}
-              onReplace={(id, file) => add([file], id)}
-              onCover={(id) => move(id, 0)}
-              onMove={(id, d) => move(id, photos.findIndex((x) => x.id === id) + d)}
-              onRemove={(id) => setPhotos(photos.filter((x) => x.id !== id))}
-              onCategoryChange={(id, category) =>
-                setPhotos(photos.map((x) => (x.id === id ? { ...x, category } : x)))
-              }
+            )}
+            {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
+            <ListingTerms
+              part="specifications"
+              category={category}
+              purpose={purpose}
+              value={terms}
+              onChange={setTerms}
             />
+            <AmenitySelector value={amenities} onChange={setAmenities} />
+          </fieldset>
+        </div>
+        <div hidden={step !== 2}>
+          <fieldset
+            data-edit-step="2"
+            disabled={locked}
+            className="grid min-w-0 gap-4 text-sm sm:grid-cols-2"
+          >
+            {" "}
+            {(
+              [
+                ["price", "Expected price (₹)", p.price],
+                [
+                  "negotiated",
+                  "Negotiated price (₹) · excluded from public listing",
+                  p.negotiated_price,
+                ],
+                ["carpet", "Carpet area (sq ft)", p.carpet_area],
+              ] as const
+            )
+              .filter(([name]) => name !== "carpet")
+              .map(([name, label, initial]) => (
+                <label key={name}>
+                  {label}
+                  <Input
+                    type="number"
+                    min="0"
+                    step="any"
+                    required={name === "price"}
+                    name={name}
+                    defaultValue={initial ?? ""}
+                  />
+                </label>
+              ))}
+            <ListingTerms
+              part="pricing"
+              category={category}
+              purpose={purpose}
+              value={terms}
+              onChange={setTerms}
+            />
+          </fieldset>
+        </div>
+        <div hidden={step !== 3}>
+          <fieldset
+            data-edit-step="3"
+            disabled={locked}
+            className="grid min-w-0 gap-4 text-sm sm:grid-cols-2"
+          >
+            {" "}
+            <label className="sm:col-span-2">
+              Description
+              <Textarea name="description" rows={5} defaultValue={p.description ?? ""} />
+            </label>
+            <div className="space-y-3 sm:col-span-2">
+              <h3 className="border-b pb-2 text-base font-semibold text-primary">Property media</h3>
+              <label className="block">
+                Add photos (up to 8 total, 10 MB each)
+                <Input
+                  type="file"
+                  multiple
+                  accept="image/*"
+                  onChange={(e) => {
+                    add(Array.from(e.target.files ?? []));
+                    e.target.value = "";
+                  }}
+                />
+              </label>
+              <PhotoPreviewGrid
+                photos={photos.map((x, i) => ({
+                  ...x,
+                  name: x.file?.name ?? "Photo " + (i + 1),
+                  src: x.file
+                    ? (previews[x.id] ?? "")
+                    : (urls.find((u) => u.path === x.id)?.url ?? ""),
+                }))}
+                onReplace={(id, file) => add([file], id)}
+                onCover={(id) => move(id, 0)}
+                onMove={(id, d) => move(id, photos.findIndex((x) => x.id === id) + d)}
+                onRemove={(id) => setPhotos(photos.filter((x) => x.id !== id))}
+                onCategoryChange={(id, category) =>
+                  setPhotos(photos.map((x) => (x.id === id ? { ...x, category } : x)))
+                }
+              />
+            </div>
+          </fieldset>
+        </div>
+        <div hidden={step !== 4}>
+          <fieldset
+            data-edit-step="4"
+            disabled={locked}
+            className="grid min-w-0 gap-4 text-sm sm:grid-cols-2"
+          >
+            {" "}
+            <OwnerDocumentation
+              category={category}
+              purpose={purpose}
+              value={terms}
+              onChange={setTerms}
+            />
+          </fieldset>
+        </div>
+        {step === 5 && (
+          <div className="space-y-2 rounded-lg border bg-secondary/20 p-4 text-sm">
+            <p className="font-semibold text-primary">Review property changes</p>
+            <p>
+              {choice.bhk || choice.property_type} · {city} · {photos.length} photo
+              {photos.length === 1 ? "" : "s"}
+            </p>
+            <p>Select a completed step above to check or revise your entries.</p>
           </div>
-        </fieldset>
+        )}
       </form>
       {adminTools && (
-        <div className="space-y-4">
+        <div className="space-y-4" hidden={step !== 3}>
           <WalkthroughPanel property={p.id} admin onBusyChange={setVideoBusy} />
           <p className="text-xs text-muted-foreground">
             Video changes are saved separately when you choose Save video or confirm visibility.
@@ -354,8 +443,13 @@ export function PropertyEditor({
         </div>
       )}
       <div className="flex flex-wrap gap-2 border-t pt-4">
+        {step > 0 && (
+          <Button type="button" variant="outline" onClick={() => setStep((current) => current - 1)}>
+            Back
+          </Button>
+        )}
         <Button type="submit" form="property-editor-form" disabled={locked}>
-          {busy ? "Saving." : "Save changes"}
+          {busy ? "Saving…" : step === 5 ? "Save changes" : "Continue"}
         </Button>
         <Button type="button" variant="outline" disabled={locked} onClick={close}>
           Cancel

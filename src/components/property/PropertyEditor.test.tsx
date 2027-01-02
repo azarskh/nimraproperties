@@ -76,6 +76,7 @@ it("edits price and cover without sending ownership fields or deleting retained 
     );
   };
   await click("Make cover");
+  for (let step = 0; step < 5; step++) await click("Continue");
   await click("Save changes");
   await act(async () => root.unmount());
   host.remove();

@@ -3,6 +3,7 @@ import {
   getOwnerReviewPhotos,
   categorizeOwnerReviewPhoto,
   uploadOwnerReviewPhoto,
+  uploadAuthenticatedOwnerReviewPhoto,
   removeOwnerReviewPhoto,
   getOwnerReviewVideos,
   getAuthenticatedOwnerReviewVideos,
@@ -12,11 +13,19 @@ import type { PhotoCategory } from "@/lib/property-listing";
 import { supabase } from "@/integrations/supabase/client";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
+import { verifyOwnerReviewWalkthrough } from "@/lib/walkthrough.functions";
+import { walkthroughMaxBytes } from "@/lib/walkthrough-validation";
 import { Input } from "@/components/ui/input";
 
 type Photo = { path: string; category: PhotoCategory; url: string };
 type Video = { status: "pending" | "approved"; duration_ms: number; url: string };
 type Pending = { id: string; file: File; category: PhotoCategory };
+
+async function ownerHeaders() {
+  const { data, error } = await supabase.auth.getSession();
+  if (error || !data.session) throw Error("Sign in to edit private media.");
+  return { Authorization: `Bearer ${data.session.access_token}` };
+}
 
 export function OwnerReviewMedia({
   review,
@@ -36,11 +45,45 @@ export function OwnerReviewMedia({
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [videos, setVideos] = useState<Video[] | null>(null);
   const [videoError, setVideoError] = useState(false);
+  const [videoFile, setVideoFile] = useState<File | null>(null);
+  const [canUploadVideo, setCanUploadVideo] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
+  useEffect(() => {
+    let active = true;
+    if (!editable) {
+      setCanUploadVideo(false);
+      return;
+    }
+    const check = async () => {
+      const headers = await ownerHeaders();
+      if (!headers.Authorization) return false;
+      const call = supabase.rpc.bind(supabase) as unknown as (
+        name: string,
+        args: Record<string, unknown>,
+      ) => PromiseLike<{ data: unknown; error: unknown }>;
+      const allowed = await call("can_attach_concierge_review_walkthrough", {
+        review,
+        expected_revision: revision,
+      });
+      return !allowed.error && allowed.data === true;
+    };
+    void check().then(
+      (value) => {
+        if (active) setCanUploadVideo(value);
+      },
+      () => {
+        if (active) setCanUploadVideo(false);
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [review, revision, editable]);
+
   const loadPhotos = useCallback(async () => {
     if (token) return getOwnerReviewPhotos({ data: { review, token } });
     const result = await supabase.rpc("authenticated_concierge_review_photo_paths", { review });
@@ -130,18 +173,19 @@ export function OwnerReviewMedia({
         (busy ||
           photos === null ||
           pending.length > 0 ||
+          videoFile !== null ||
           photos.some((photo) => !photo.url) ||
           videoError ||
           videos === null ||
           videos.some((video) => !video.url)),
     );
-  }, [busy, editable, photos, pending.length, onBusy, videoError, videos]);
+  }, [busy, editable, photos, pending.length, videoFile, onBusy, videoError, videos]);
   function lock(value: boolean) {
     setBusy(value);
     if (value) onBusy(true);
   }
   async function upload() {
-    if (busy || !photos || !pending.length || !token) return;
+    if (busy || !photos || !pending.length || !editable) return;
     lock(true);
     setError("");
     setNotice("");
@@ -151,11 +195,13 @@ export function OwnerReviewMedia({
       for (const item of pending) {
         const data = new FormData();
         data.set("review", review);
-        data.set("token", token);
+        if (token) data.set("token", token);
         data.set("photo", item.file);
         data.set("category", item.category);
         data.set("expected_revision", String(expectedRevision));
-        const result = await uploadOwnerReviewPhoto({ data });
+        const result = token
+          ? await uploadOwnerReviewPhoto({ data })
+          : await uploadAuthenticatedOwnerReviewPhoto({ data, headers: await ownerHeaders() });
         expectedRevision = result.revision;
         onRevision(expectedRevision);
         added++;
@@ -176,7 +222,7 @@ export function OwnerReviewMedia({
     }
   }
   async function removePhoto(photo: Photo) {
-    if (!token || busy || !editable) return;
+    if (busy || !editable) return;
     if (
       !window.confirm(
         "Remove this photo from your private draft? You can add a replacement before sending your review.",
@@ -187,14 +233,79 @@ export function OwnerReviewMedia({
     setError("");
     setNotice("");
     try {
-      const result = await removeOwnerReviewPhoto({
-        data: { review, token, object_path: photo.path, expected_revision: revision },
-      });
-      onRevision(result.revision);
+      const request = { review, object_path: photo.path, expected_revision: revision };
+      if (token) {
+        const result = await removeOwnerReviewPhoto({ data: { ...request, token } });
+        onRevision(result.revision);
+      } else {
+        const result = await supabase.rpc("remove_concierge_review_photo_versioned", {
+          ...request,
+          token: null,
+        });
+        if (result.error || typeof result.data !== "number") throw Error("Cannot remove");
+        onRevision(result.data);
+      }
       await refresh();
       setNotice("Photo removed from your draft. You can now add a replacement.");
     } catch {
       setError("Could not remove the photo. Refresh this same private link before approving.");
+    } finally {
+      lock(false);
+    }
+  }
+  async function saveVideo() {
+    if (!videoFile || !canUploadVideo || busy) return;
+    const file = videoFile;
+    if (
+      !file.name.toLowerCase().endsWith(".mp4") ||
+      !file.size ||
+      file.size > walkthroughMaxBytes
+    ) {
+      setError("Choose an MP4 file up to 50 MB.");
+      return;
+    }
+    lock(true);
+    setError("");
+    setNotice("");
+    let uploaded = "";
+    try {
+      const {
+        data: { session },
+        error: authError,
+      } = await supabase.auth.getSession();
+      if (authError || !session)
+        throw Error("Sign in to your linked Owner account before uploading.");
+      const call = supabase.rpc.bind(supabase) as unknown as (
+        name: string,
+        args: Record<string, unknown>,
+      ) => PromiseLike<{ data: unknown; error: unknown }>;
+      const allowed = await call("can_attach_concierge_review_walkthrough", {
+        review,
+        expected_revision: revision,
+      });
+      if (allowed.error || allowed.data !== true)
+        throw Error("Refresh the current private review before uploading.");
+      const path = session.user.id + "/" + crypto.randomUUID() + ".mp4";
+      const result = await supabase.storage
+        .from("property-walkthroughs")
+        .upload(path, file, { contentType: "video/mp4", upsert: false });
+      if (result.error) throw Error("Could not upload the MP4. Try again on a stable connection.");
+      uploaded = path;
+      const saved = await verifyOwnerReviewWalkthrough({
+        data: { review, path, expected_revision: revision },
+        headers: { Authorization: "Bearer " + session.access_token },
+      });
+      onRevision(saved.revision);
+      setVideoFile(null);
+      setVideos(await loadVideos());
+      setNotice("Walkthrough saved to your draft for Nimra approval.");
+    } catch (cause) {
+      if (uploaded) await supabase.storage.from("property-walkthroughs").remove([uploaded]);
+      setError(
+        cause instanceof Error
+          ? cause.message
+          : "Video could not be saved. Refresh the review and retry.",
+      );
     } finally {
       lock(false);
     }
@@ -252,23 +363,33 @@ export function OwnerReviewMedia({
               )}
               <div className="space-y-1 p-2">
                 {index === 0 && <p className="text-xs font-medium">Cover photo</p>}
-                {editable && token ? (
+                {editable ? (
                   categorySelect(
                     photo.category,
                     async (category) => {
                       lock(true);
                       setError("");
                       try {
-                        const result = await categorizeOwnerReviewPhoto({
-                          data: {
-                            review,
-                            token,
-                            object_path: photo.path,
-                            photo_category: category,
-                            expected_revision: revision,
-                          },
-                        });
-                        onRevision(result.revision);
+                        const request = {
+                          review,
+                          object_path: photo.path,
+                          photo_category: category,
+                          expected_revision: revision,
+                        };
+                        if (token) {
+                          const result = await categorizeOwnerReviewPhoto({
+                            data: { ...request, token },
+                          });
+                          onRevision(result.revision);
+                        } else {
+                          const result = await supabase.rpc(
+                            "categorize_concierge_review_photo_versioned",
+                            { ...request, token: null },
+                          );
+                          if (result.error || typeof result.data !== "number")
+                            throw Error("Cannot categorize");
+                          onRevision(result.data);
+                        }
                         await refresh();
                         setNotice("Photo category saved.");
                       } catch {
@@ -285,7 +406,7 @@ export function OwnerReviewMedia({
                 ) : (
                   <p className="text-xs">{photo.category}</p>
                 )}
-                {editable && token && (
+                {editable && (
                   <Button
                     type="button"
                     variant="outline"
@@ -302,7 +423,7 @@ export function OwnerReviewMedia({
           ))}
         </ul>
       )}
-      {editable && token && photos && (
+      {editable && photos && (
         <div className="space-y-3">
           <p className="text-sm font-medium">{photos.length} of 8 photos saved</p>
           <label className="block space-y-1 text-sm">
@@ -389,10 +510,6 @@ export function OwnerReviewMedia({
               Save or remove selected photos before submitting your review.
             </p>
           )}
-          <p className="text-xs text-muted-foreground">
-            For a video walkthrough, sign into your Owner account and open this listing. You can
-            submit an MP4 up to 50 MB for Nimra to review.
-          </p>
         </div>
       )}
       <div className="space-y-3 border-t pt-4">
@@ -401,6 +518,63 @@ export function OwnerReviewMedia({
           Review any videos Nimra has added to your draft. Pending videos require Nimra approval
           before publication.
         </p>
+        {editable && canUploadVideo && (
+          <div className="space-y-2 rounded-lg border bg-secondary/30 p-3">
+            <label className="block space-y-1 text-sm">
+              Add or replace walkthrough (MP4, up to 50 MB, two minutes)
+              <Input
+                type="file"
+                accept="video/mp4,.mp4"
+                disabled={busy}
+                onChange={(event) => {
+                  const file = event.target.files?.[0];
+                  event.target.value = "";
+                  if (
+                    file &&
+                    file.size <= walkthroughMaxBytes &&
+                    file.name.toLowerCase().endsWith(".mp4")
+                  ) {
+                    setVideoFile(file);
+                    setError("");
+                  } else {
+                    setError("Choose an MP4 file up to 50 MB.");
+                  }
+                }}
+              />
+            </label>
+            {videoFile && (
+              <div className="flex flex-wrap items-center gap-2">
+                <p className="text-sm break-all">{videoFile.name}</p>
+                <Button type="button" disabled={busy} onClick={() => void saveVideo()}>
+                  {busy ? "Saving video." : "Save video to draft"}
+                </Button>
+                <Button
+                  type="button"
+                  disabled={busy}
+                  variant="outline"
+                  onClick={() => setVideoFile(null)}
+                >
+                  Remove selection
+                </Button>
+              </div>
+            )}
+          </div>
+        )}
+        {editable && !canUploadVideo && (
+          <p className="text-sm text-muted-foreground">
+            To add your own MP4 walkthrough securely,{" "}
+            <a
+              href="/owner/login"
+              target="_blank"
+              rel="noreferrer"
+              className="text-primary underline"
+            >
+              sign in to your linked Owner account
+            </a>
+            , then return to and refresh this same private review. If your account is not linked,
+            ask Nimra to activate it first.
+          </p>
+        )}
         {videoError ? (
           <div role="alert" className="space-y-2 text-sm text-destructive">
             Could not load private walkthroughs.

@@ -1,3 +1,4 @@
+import { OwnerNavigation } from "@/components/seller/OwnerNavigation";
 import type { ReactNode } from "react";
 import { OwnerDock } from "@/components/ui/customer-dock";
 import { useEffect, useState } from "react";
@@ -65,6 +66,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
             Nimra Properties{" "}
             <span className="block text-xs font-normal text-muted-foreground">Owner account</span>
           </Link>
+          <OwnerNavigation />
           <div className="flex min-w-0 items-center gap-1">
             <CustomerNotifications />
             <DropdownMenu>
@@ -78,19 +80,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
                 <DropdownMenuLabel className="truncate">{profile.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to="/seller/dashboard">My Dashboard</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/seller/my-properties">My Properties</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/seller/visits">My Site Visits</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
                   <Link to="/seller/photoshoots">My Photoshoots</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/seller/assistance">Property Services</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/seller/availability">My Availability</Link>

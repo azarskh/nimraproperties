@@ -1,3 +1,10 @@
+import {
+  discoveryAmenities,
+  discoveryTypes,
+  puneLocalities,
+  waterSupplyChoices,
+  gatedSecurityChoices,
+} from "@/lib/property-discovery";
 import { productionOrigin } from "@/lib/production-url";
 import { useSaved } from "@/components/public/saved-context";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -35,14 +42,7 @@ import {
 } from "@/components/ui/select";
 import { Sheet, SheetContent, SheetTitle } from "@/components/ui/sheet";
 import { listPublicProperties } from "@/lib/public.functions";
-import {
-  AMENITY_CATEGORIES,
-  BHK_OPTIONS,
-  CATEGORIES,
-  FURNISHING_OPTIONS,
-  PROPERTY_TYPES,
-  PROPERTY_TYPES_BY_CATEGORY,
-} from "@/lib/constants";
+import { FURNISHING_OPTIONS, PARKING_OPTIONS } from "@/lib/constants";
 import { formatPrice } from "@/lib/format";
 import { cn } from "@/lib/utils";
 
@@ -56,6 +56,7 @@ const searchSchema = z.object({
   type: z.array(z.string()).optional().catch(undefined),
   bhk: z.array(z.string()).optional().catch(undefined),
   furnishing: z.string().max(40).optional().catch(undefined),
+  parking: z.enum(["Bike", "Car", "Both", "None"]).optional().catch(undefined),
   availableBy: z.string().date().optional().catch(undefined),
   amenities: z.array(z.string().max(60)).max(50).optional().catch(undefined),
   vastuAligned: z.boolean().optional().catch(undefined),
@@ -79,7 +80,7 @@ export const Route = createFileRoute("/properties/")({
       {
         name: "description",
         content:
-          "Explore verified properties for buying, renting and investment across Pune. Filter by location, type, BHK, budget and area.",
+          "Explore verified properties for buying, renting and investment across Pune. Filter by locality, property type, price and furnishing.",
       },
       { property: "og:title", content: "Properties in Pune | Nimra Properties" },
       {
@@ -93,7 +94,6 @@ export const Route = createFileRoute("/properties/")({
   component: PropertiesPage,
 });
 
-const BHKS = BHK_OPTIONS.filter((option) => option !== "Not applicable");
 const PAGE_SIZE = 12;
 
 function toggle<T>(arr: T[] | undefined, v: T): T[] | undefined {
@@ -115,11 +115,8 @@ function Filters({
 }) {
   const furnishingId = useId();
   const num = (v: string) => (v === "" ? undefined : Math.max(0, Number(v)));
-  const availableTypes = draft.cat?.length
-    ? draft.cat.flatMap((category) => [...PROPERTY_TYPES_BY_CATEGORY[category]])
-    : PROPERTY_TYPES;
-  const showConfiguration = !draft.cat?.length || draft.cat.includes("residential");
-  const showFurnishing = !draft.cat?.length || draft.cat.some((category) => category !== "plot");
+  const locationSuggestions = useId();
+  const availableTypes = [...new Set([...discoveryTypes, ...(draft.type ?? [])])];
   const selectedCount =
     [
       draft.q,
@@ -131,26 +128,13 @@ function Filters({
       draft.vastuAligned || undefined,
       draft.petsAllowed || undefined,
       draft.furnishing,
+      draft.parking,
       draft.availableBy,
     ].filter((value) => value != null && value !== "").length +
     (draft.cat?.length ?? 0) +
     (draft.type?.length ?? 0) +
     (draft.bhk?.length ?? 0) +
     (draft.amenities?.length ?? 0);
-  function chooseCategory(category: (typeof CATEGORIES)[number]["value"]) {
-    const next = toggle(draft.cat, category);
-    const allowed = next?.length
-      ? next.flatMap((value) => [...PROPERTY_TYPES_BY_CATEGORY[value]])
-      : PROPERTY_TYPES;
-    const allowedTypes = new Set<string>(allowed);
-    setDraft({
-      ...draft,
-      cat: next,
-      type: draft.type?.filter((value) => allowedTypes.has(value)),
-      bhk: next?.length && !next.includes("residential") ? undefined : draft.bhk,
-      furnishing: next?.length === 1 && next[0] === "plot" ? undefined : draft.furnishing,
-    });
-  }
   return (
     <div className="space-y-5 text-sm">
       <div className="flex items-center justify-between">
@@ -171,11 +155,17 @@ function Filters({
           <Input
             className="pl-9"
             aria-label="Search locality or society"
+            list={locationSuggestions}
             placeholder="Locality or society"
             value={draft.q ?? ""}
             maxLength={100}
             onChange={(e) => setDraft({ ...draft, q: e.target.value || undefined })}
           />
+          <datalist id={locationSuggestions}>
+            {puneLocalities.map((locality) => (
+              <option key={locality} value={locality} />
+            ))}
+          </datalist>
         </div>
       </section>
       <section>
@@ -197,18 +187,6 @@ function Filters({
           ))}
         </div>
       </section>
-      <section>
-        <h3 className="mb-2 font-medium">Property Category</h3>
-        {CATEGORIES.map((c) => (
-          <label key={c.value} className="flex items-center gap-2 py-1">
-            <Checkbox
-              checked={draft.cat?.includes(c.value) ?? false}
-              onCheckedChange={() => chooseCategory(c.value)}
-            />
-            {c.label}
-          </label>
-        ))}
-      </section>
       <details open={!!draft.type?.length || undefined} className="group rounded-lg border p-3">
         <summary className="cursor-pointer font-medium">
           Property Type{" "}
@@ -226,22 +204,6 @@ function Filters({
           ))}
         </div>
       </details>
-      {showConfiguration && (
-        <details open={!!draft.bhk?.length || undefined} className="rounded-lg border p-3">
-          <summary className="cursor-pointer font-medium">Home configuration</summary>
-          <div className="mt-2">
-            {BHKS.map((b) => (
-              <label key={b} className="flex items-center gap-2 py-1">
-                <Checkbox
-                  checked={draft.bhk?.includes(b) ?? false}
-                  onCheckedChange={() => setDraft({ ...draft, bhk: toggle(draft.bhk, b) })}
-                />
-                {b}
-              </label>
-            ))}
-          </div>
-        </details>
-      )}
       <details
         open={draft.min != null || draft.max != null || undefined}
         className="rounded-lg border p-3"
@@ -273,121 +235,103 @@ function Filters({
           )}
         </div>
       </details>
-      <details
-        open={draft.amin != null || draft.amax != null || undefined}
-        className="rounded-lg border p-3"
-      >
-        <summary className="cursor-pointer font-medium">Area (sq.ft.)</summary>
-        <div className="mt-2">
-          <div className="flex items-center gap-2">
-            <Input
-              type="number"
-              min={0}
-              placeholder="Min"
-              value={draft.amin ?? ""}
-              onChange={(e) => setDraft({ ...draft, amin: num(e.target.value) })}
-            />
-            <span className="text-muted-foreground">to</span>
-            <Input
-              type="number"
-              min={0}
-              placeholder="Max"
-              value={draft.amax ?? ""}
-              onChange={(e) => setDraft({ ...draft, amax: num(e.target.value) })}
-            />
-          </div>
-        </div>
-      </details>
+      <div className="space-y-1">
+        <label htmlFor={furnishingId} className="font-medium">
+          Furnishing
+        </label>
+        <Select
+          value={draft.furnishing ?? "any"}
+          onValueChange={(value) =>
+            setDraft({ ...draft, furnishing: value === "any" ? undefined : value })
+          }
+        >
+          <SelectTrigger id={furnishingId}>
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="any">Any furnishing</SelectItem>
+            {FURNISHING_OPTIONS.map((item) => (
+              <SelectItem value={item} key={item}>
+                {item}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </div>
       <details
         className="rounded-lg border p-3"
-        open={!!(draft.furnishing || draft.availableBy) || undefined}
+        open={!!(draft.amenities?.length || draft.parking) || undefined}
       >
-        <summary className="cursor-pointer font-medium">Furnishing and availability</summary>
-        <div className="mt-3 space-y-3">
-          {showFurnishing && (
-            <div className="space-y-1">
-              <label htmlFor={furnishingId}>Furnishing</label>
-              <Select
-                value={draft.furnishing ?? "any"}
-                onValueChange={(value) =>
-                  setDraft({ ...draft, furnishing: value === "any" ? undefined : value })
-                }
-              >
-                <SelectTrigger id={furnishingId}>
-                  <SelectValue />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="any">Any furnishing</SelectItem>
-                  {FURNISHING_OPTIONS.map((item) => (
-                    <SelectItem value={item} key={item}>
-                      {item}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-          )}
-          <label className="block space-y-1">
-            <span>Available by</span>
-            <Input
-              type="date"
-              value={draft.availableBy ?? ""}
+        <summary className="cursor-pointer font-medium">Amenities and facilities</summary>
+        <div className="mt-3 grid gap-2">
+          <label className="grid gap-1">
+            <span>Parking</span>
+            <select
+              className="min-h-10 rounded-md border bg-background px-3"
+              value={draft.parking ?? ""}
               onChange={(event) =>
-                setDraft({ ...draft, availableBy: event.target.value || undefined })
+                setDraft({
+                  ...draft,
+                  parking: PARKING_OPTIONS.find((option) => option === event.target.value),
+                })
               }
-            />
-          </label>
-          <p className="text-xs text-muted-foreground">
-            Date filters include listings with a stated availability date.
-          </p>
-        </div>
-      </details>
-      <details className="rounded-lg border p-3" open={!!draft.amenities?.length || undefined}>
-        <summary className="cursor-pointer font-medium">Amenities</summary>
-        <div className="mt-3 space-y-2">
-          {AMENITY_CATEGORIES.map(({ label, items }) => (
-            <details key={label}>
-              <summary className="min-h-8 cursor-pointer py-1">{label}</summary>
-              {items.map((item) => (
-                <label key={item} className="flex min-h-8 items-center gap-2">
-                  <Checkbox
-                    checked={draft.amenities?.includes(item) ?? false}
-                    onCheckedChange={() =>
-                      setDraft({ ...draft, amenities: toggle(draft.amenities, item) })
-                    }
-                  />
-                  {item}
-                </label>
+            >
+              <option value="">Any</option>
+              {PARKING_OPTIONS.map((option) => (
+                <option key={option} value={option}>
+                  {option}
+                </option>
               ))}
-            </details>
-          ))}
-        </div>
-      </details>
-      <details className="rounded-lg border p-3">
-        <summary className="cursor-pointer font-medium">
-          Property features and rental conditions
-        </summary>
-        <div className="mt-3 space-y-3 text-sm">
-          <label className="flex items-center gap-2">
-            <Checkbox
-              checked={Boolean(draft.vastuAligned)}
-              onCheckedChange={(checked) =>
-                setDraft({ ...draft, vastuAligned: checked === true || undefined })
-              }
-            />
-            Vastu aligned (owner declared)
+            </select>
           </label>
-          {draft.purpose !== "sell" && (
-            <label className="flex items-center gap-2">
+          {[
+            { label: "Water supply", choices: waterSupplyChoices },
+            { label: "Gated security", choices: gatedSecurityChoices },
+          ].map(({ label, choices }) => (
+            <label key={label} className="grid gap-1">
+              <span>{label}</span>
+              <select
+                className="min-h-10 rounded-md border bg-background px-3"
+                value={choices.find((choice) => draft.amenities?.includes(choice.tag))?.tag ?? ""}
+                onChange={(event) => {
+                  const tags = choices.map((choice) => choice.tag as string);
+                  const next = (draft.amenities ?? []).filter((item) => !tags.includes(item));
+                  setDraft({
+                    ...draft,
+                    amenities: event.target.value ? [...next, event.target.value] : next,
+                  });
+                }}
+              >
+                <option value="">Any</option>
+                {choices.map((choice) => (
+                  <option key={choice.tag} value={choice.tag}>
+                    {choice.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ))}
+          {[
+            ...new Set([
+              ...discoveryAmenities,
+              ...(draft.amenities ?? []).filter(
+                (tag) =>
+                  ![...waterSupplyChoices, ...gatedSecurityChoices].some(
+                    (item) => item.tag === tag,
+                  ),
+              ),
+            ]),
+          ].map((item) => (
+            <label key={item} className="flex min-h-8 items-center gap-2">
               <Checkbox
-                checked={Boolean(draft.petsAllowed)}
-                onCheckedChange={(checked) =>
-                  setDraft({ ...draft, petsAllowed: checked === true || undefined })
+                checked={draft.amenities?.includes(item) ?? false}
+                onCheckedChange={() =>
+                  setDraft({ ...draft, amenities: toggle(draft.amenities, item) })
                 }
               />
-              Pets allowed
+              {item}
             </label>
-          )}
+          ))}
         </div>
       </details>
       <Button className="w-full" onClick={onApply}>
@@ -418,6 +362,7 @@ function PropertiesPage() {
     s.type?.length ||
     s.bhk?.length ||
     s.furnishing ||
+    s.parking ||
     s.availableBy ||
     s.amenities?.length ||
     s.vastuAligned ||
@@ -438,6 +383,7 @@ function PropertiesPage() {
         types: s.type,
         bhk: s.bhk,
         furnishing: s.furnishing,
+        parking: s.parking,
         availableBy: s.availableBy,
         amenities: s.amenities,
         vastuAligned: s.vastuAligned,
@@ -491,6 +437,7 @@ function PropertiesPage() {
     applied.push({ label: "Price range", remove: { min: undefined, max: undefined } });
   if (s.amin != null || s.amax != null)
     applied.push({ label: "Area range", remove: { amin: undefined, amax: undefined } });
+  if (s.parking) applied.push({ label: "Parking: " + s.parking, remove: { parking: undefined } });
   if (s.furnishing) applied.push({ label: s.furnishing, remove: { furnishing: undefined } });
   if (s.availableBy)
     applied.push({ label: "Available by " + s.availableBy, remove: { availableBy: undefined } });

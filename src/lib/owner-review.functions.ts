@@ -1,3 +1,5 @@
+import type { SupabaseClient } from "@supabase/supabase-js";
+import type { Database } from "@/integrations/supabase/types";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PROPERTY_PHOTO_CATEGORIES } from "@/lib/constants";
@@ -9,65 +11,82 @@ const capability = z.object({
   token: z.string().regex(/^[0-9a-f]{64}$/),
 });
 
+function photoForm(input: unknown) {
+  if (!(input instanceof FormData)) throw new Error("Select a photo.");
+  return input;
+}
+
+async function saveReviewPhoto(
+  data: FormData,
+  review: string,
+  token: string | null,
+  actor: SupabaseClient<Database>,
+) {
+  if (visualPreview) throw new Error("Uploads are unavailable in the preview.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  const category = z.enum(PROPERTY_PHOTO_CATEGORIES).parse(data.get("category") ?? "Other");
+  const expected_revision = z.coerce.number().int().positive().parse(data.get("expected_revision"));
+  const file = data.get("photo");
+  if (!(file instanceof File) || file.size < 16 || file.size > 4 * 1024 * 1024)
+    throw new Error("Choose a JPEG, PNG or WebP up to 4 MB.");
+
+  const prefix = new Uint8Array(await file.slice(0, 12).arrayBuffer());
+  const signature = Array.from(prefix, (byte) => byte.toString(16).padStart(2, "0")).join("");
+  const format = signature.startsWith("ffd8ff")
+    ? ["jpg", "image/jpeg"]
+    : signature.startsWith("89504e470d0a1a0a")
+      ? ["png", "image/png"]
+      : signature.startsWith("52494646") && signature.endsWith("57454250")
+        ? ["webp", "image/webp"]
+        : null;
+  if (!format || file.type !== format[1]) throw new Error("Use a JPEG, PNG or WebP image.");
+
+  const allowed = await actor.rpc("can_attach_concierge_review_photo", { review, token });
+  if (allowed.error || !allowed.data) throw new Error("This review no longer accepts photos.");
+  const path = `concierge-review/${review}/${crypto.randomUUID()}.${format[0]}`;
+  const bucket = supabaseAdmin.storage.from("property-photos");
+  const uploaded = await bucket.upload(path, file, { contentType: format[1], upsert: false });
+  if (uploaded.error) throw new Error("Could not upload the photo. Please try again.");
+
+  const attached = await actor.rpc("attach_concierge_review_photo_versioned", {
+    review,
+    token,
+    object_path: path,
+    photo_category: category,
+    expected_revision,
+  });
+  const receipt = z
+    .object({ count: z.number(), revision: z.number().int().positive() })
+    .safeParse(attached.data);
+  if (attached.error || !receipt.success) {
+    // Preserve a linked object if the RPC completed but its response was lost.
+    const used = await supabaseAdmin.rpc("listing_photo_used", { object_path: path });
+    if (!used.error && used.data === false) await bucket.remove([path]);
+    throw new Error(
+      "Could not attach the photo. Refresh the same review link if the draft changed.",
+    );
+  }
+  return receipt.data;
+}
+
 export const uploadOwnerReviewPhoto = createServerFn({ method: "POST" })
-  .validator((form: unknown) => {
-    if (!(form instanceof FormData)) throw new Error("Select a photo.");
-    return form;
-  })
+  .validator(photoForm)
   .handler(async ({ data }) => {
     if (visualPreview) throw new Error("Uploads are unavailable in the preview.");
     const { review, token } = capability.parse({
       review: data.get("review"),
       token: data.get("token"),
     });
-    const category = z.enum(PROPERTY_PHOTO_CATEGORIES).parse(data.get("category") ?? "Other");
-    const expected_revision = z.coerce
-      .number()
-      .int()
-      .positive()
-      .parse(data.get("expected_revision"));
-    const file = data.get("photo");
-    if (!(file instanceof File) || file.size < 16 || file.size > 4 * 1024 * 1024)
-      throw new Error("Choose a JPEG, PNG or WebP up to 4 MB.");
-
-    const prefix = new Uint8Array(await file.slice(0, 12).arrayBuffer());
-    const signature = Array.from(prefix, (byte) => byte.toString(16).padStart(2, "0")).join("");
-    const format = signature.startsWith("ffd8ff")
-      ? ["jpg", "image/jpeg"]
-      : signature.startsWith("89504e470d0a1a0a")
-        ? ["png", "image/png"]
-        : signature.startsWith("52494646") && signature.endsWith("57454250")
-          ? ["webp", "image/webp"]
-          : null;
-    if (!format || file.type !== format[1]) throw new Error("Use a JPEG, PNG or WebP image.");
-
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const allowed = await supabaseAdmin.rpc("can_attach_concierge_review_photo", { review, token });
-    if (allowed.error || !allowed.data) throw new Error("This review no longer accepts photos.");
-    const path = `concierge-review/${review}/${crypto.randomUUID()}.${format[0]}`;
-    const bucket = supabaseAdmin.storage.from("property-photos");
-    const uploaded = await bucket.upload(path, file, { contentType: format[1], upsert: false });
-    if (uploaded.error) throw new Error("Could not upload the photo. Please try again.");
+    return saveReviewPhoto(data, review, token, supabaseAdmin);
+  });
 
-    const attached = await supabaseAdmin.rpc("attach_concierge_review_photo_versioned", {
-      review,
-      token,
-      object_path: path,
-      photo_category: category,
-      expected_revision,
-    });
-    const receipt = z
-      .object({ count: z.number(), revision: z.number().int().positive() })
-      .safeParse(attached.data);
-    if (attached.error || !receipt.success) {
-      // Preserve a linked object if the RPC completed but its response was lost.
-      const used = await supabaseAdmin.rpc("listing_photo_used", { object_path: path });
-      if (!used.error && used.data === false) await bucket.remove([path]);
-      throw new Error(
-        "Could not attach the photo. Refresh the same review link if the draft changed.",
-      );
-    }
-    return receipt.data;
+export const uploadAuthenticatedOwnerReviewPhoto = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator(photoForm)
+  .handler(async ({ data, context }) => {
+    const review = z.string().uuid().parse(data.get("review"));
+    return saveReviewPhoto(data, review, null, context.supabase);
   });
 
 const mediaRows = z.array(

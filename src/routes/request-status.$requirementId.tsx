@@ -165,9 +165,6 @@ function RequirementStatus() {
                   secret={secret}
                   onChanged={() => reload((current) => current + 1)}
                 />
-                {visit.status === "requested" && (
-                  <p>Nimra is arranging access and timing for your free visit.</p>
-                )}
                 {visit.status === "completed" && (
                   <VisitFeedback appointment={visit.id} secret={secret} />
                 )}

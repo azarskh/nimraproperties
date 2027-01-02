@@ -1,3 +1,4 @@
+import { discoveryAmenities } from "@/lib/property-discovery";
 import {
   AMENITY_CATEGORIES,
   PROPERTY_PHOTO_CATEGORIES,
@@ -21,10 +22,16 @@ export function propertyTypesFor(category: string): readonly string[] {
 }
 
 export function amenitiesByCategory(selected: readonly string[]) {
-  return AMENITY_CATEGORIES.map((group) => ({
-    ...group,
-    selected: group.items.filter((item) => selected.includes(item)),
-  })).filter((group) => group.selected.length > 0);
+  const groups = AMENITY_CATEGORIES.map((group) => ({
+    label: group.label as string,
+    selected: group.items.filter((item) => selected.includes(item)) as string[],
+  }));
+  const known = new Set(groups.flatMap(({ selected: items }) => items));
+  const additional = [...discoveryAmenities, "No Gated Security"].filter(
+    (item) => selected.includes(item) && !known.has(item),
+  );
+  if (additional.length) groups.push({ label: "Amenities and facilities", selected: additional });
+  return groups.filter((group) => group.selected.length > 0);
 }
 
 export function parsePhotoMetadata(value: unknown, paths: readonly string[]): PhotoMetadata[] {

@@ -159,3 +159,102 @@ it("upserts the same concierge ID and leaves local formula columns intact", () =
     ["RQ-2", "'=unsafe()"],
   ]);
 });
+
+it("exports each guided visit by stable appointment ID with independent admin and seeker outcomes", () => {
+  const data = {
+    user_roles: [],
+    seller_profiles: [],
+    seller_contacts: [],
+    seller_applications: [],
+    buyer_profiles: [],
+    properties: [],
+    enquiries: [],
+    photo_shoots: [],
+    site_visits: [],
+    appointments: [
+      { id: "v1", kind: "visit", status: "completed", guided_group_id: "g1" },
+      { id: "v2", kind: "visit", status: "completed", guided_group_id: "g1" },
+      { id: "group-anchor", kind: "blocked", status: "scheduled" },
+    ],
+    appointment_events: [],
+    property_status_requests: [],
+    activity_logs: [],
+    guided_visit_details: [
+      {
+        appointment_id: "v1",
+        assessment: "interested",
+        actual_response: "not_interested",
+        follow_up_date: "2035-01-03",
+        notes: "Call tomorrow",
+        response_comment: "Different budget",
+      },
+      { appointment_id: "v2", assessment: "follow_up_required", actual_response: "interested" },
+    ],
+  };
+  const [, buyer] = workbooks(data as Parameters<typeof workbooks>[0]);
+  expect(buyer.Visits).toHaveLength(3);
+  expect(buyer.Visits[1]?.[0]).toBe("v1");
+  expect(buyer.Visits[1]).toContain("not_interested");
+  expect(buyer.Visits[1]).toContain("interested");
+  expect(buyer.Visits[1]).toContain("Call tomorrow");
+  expect(buyer.Visits[2]?.[0]).toBe("v2");
+  expect(buyer.Visits[2]).toContain("follow_up_required");
+  expect(buyer.Visits[2]).not.toContain("Call tomorrow");
+});
+
+it("keeps post-closure cancellation and refunds visible without double counting copied token receipts", () => {
+  const base = {
+    user_roles: [],
+    seller_profiles: [],
+    seller_contacts: [],
+    seller_applications: [],
+    buyer_profiles: [],
+    site_visits: [],
+    photo_shoots: [],
+    properties: [],
+    enquiries: [],
+    appointments: [],
+    appointment_events: [],
+    property_status_requests: [],
+    activity_logs: [],
+    concierge_deals: [
+      {
+        id: "deal-1",
+        status: "closed",
+        brokerage_stage: "token",
+        post_closure_cancelled_at: "2027-01-02",
+      },
+    ],
+    brokerage_settlements: [{ id: "settlement-1", concierge_deal_id: "deal-1" }],
+    brokerage_receipts: [
+      { settlement_id: "settlement-1", payer: "seeker", amount_paise: 10000000 },
+      { settlement_id: "settlement-1", payer: "owner", amount_paise: 10000000 },
+    ],
+    concierge_token_brokerage_receipts: [
+      { deal_id: "deal-1", payer: "seeker", amount_paise: 10000000 },
+    ],
+    concierge_token_refund_reviews: [
+      {
+        deal_id: "deal-1",
+        party: "seeker",
+        approved_refund_paise: 8500000,
+        refunded_at: "2027-01-02",
+      },
+      { deal_id: "deal-1", party: "owner", approved_refund_paise: 8500000, refunded_at: null },
+    ],
+  };
+  const [, b] = workbooks(base as Parameters<typeof workbooks>[0]);
+  const [head, row] = b["Concierge Deals"]!;
+  const item = Object.fromEntries(head!.map((h, i) => [String(h), row![i]]));
+  expect(item).toMatchObject({
+    status: "closed",
+    post_closure_cancelled_at: "2027-01-02",
+    owner_gross_received_paise: 10000000,
+    seeker_gross_received_paise: 10000000,
+    owner_refund_paid_paise: 0,
+    seeker_refund_paid_paise: 8500000,
+    owner_net_received_paise: 10000000,
+    seeker_net_received_paise: 1500000,
+  });
+  expect(b["Brokerage Settlements"]![1]).toContain("2027-01-02");
+});

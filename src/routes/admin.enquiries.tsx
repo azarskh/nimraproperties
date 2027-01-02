@@ -1,14 +1,14 @@
 import { useRecordPreference } from "@/lib/admin-record-filters";
-import { RecordTable } from "@/components/ui/record-table";
+import { EnquiryCard } from "@/components/admin/QueueCards";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
-import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
+import { createFileRoute, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { StatusBadge } from "@/components/ui/status-badge";
+
 import { Input } from "@/components/ui/input";
 export const Route = createFileRoute("/admin/enquiries")({ component: EnquiriesRoute });
 function EnquiriesRoute() {
@@ -125,66 +125,10 @@ function Enquiries() {
       )}
       {loading && <p className="mt-4 text-sm text-muted-foreground">Loading enquiries…</p>}
       <p className="my-3 text-sm text-muted-foreground">{visible.length} records</p>
-      <div className="overflow-x-auto rounded-xl border bg-card">
-        <RecordTable labels={["Reference", "Seeker", "Property", "Type", "Received", "Status"]}>
-          <thead role="rowgroup" className="bg-secondary">
-            <tr role="row">
-              {["Reference", "Buyer", "Property", "Type", "Received", "Status"].map((h) => (
-                <th role="columnheader" key={h} className="p-3">
-                  {h}
-                </th>
-              ))}
-            </tr>
-          </thead>
-          <tbody role="rowgroup">
-            {page.items.map((r) => (
-              <tr role="row" key={r.id} className="border-t">
-                <td role="cell" className="p-3">
-                  <div className="min-w-0">
-                    <Link
-                      className="font-medium text-primary underline"
-                      to="/admin/enquiries/$leadId"
-                      params={{ leadId: r.id }}
-                    >
-                      {r.ref_code}
-                    </Link>
-                  </div>
-                </td>
-                <td role="cell" className="p-3">
-                  <div className="min-w-0">
-                    {r.name}
-                    <small className="block">{r.buyer_id ? "Registered" : "Guest"}</small>
-                  </div>
-                </td>
-                <td role="cell" className="p-3">
-                  <div className="min-w-0">
-                    {r.property_ref || "General"}
-                    {properties[r.property_ref ?? ""] && (
-                      <small className="block text-muted-foreground">
-                        {properties[r.property_ref ?? ""]}
-                      </small>
-                    )}
-                  </div>
-                </td>
-                <td role="cell" className="p-3 capitalize">
-                  <div className="min-w-0">{r.kind}</div>
-                </td>
-                <td role="cell" className="p-3">
-                  <div className="min-w-0">
-                    {new Date(r.created_at).toLocaleDateString("en-IN", {
-                      timeZone: "Asia/Kolkata",
-                    })}
-                  </div>
-                </td>
-                <td role="cell" className="p-3">
-                  <div className="min-w-0">
-                    <StatusBadge status={r.status} />
-                  </div>
-                </td>
-              </tr>
-            ))}
-          </tbody>
-        </RecordTable>
+      <div className="grid gap-3 lg:grid-cols-2">
+        {page.items.map((r) => (
+          <EnquiryCard key={r.id} item={r} property={properties[r.property_ref ?? ""]} />
+        ))}
         {!visible.length && !loading && <p className="p-6">No matching leads.</p>}
       </div>
       <RecordPagination page={page.page} pages={page.pages} select={page.select} />

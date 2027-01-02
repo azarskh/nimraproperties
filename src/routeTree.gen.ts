@@ -17,6 +17,7 @@ import { Route as PropertyHelpRouteImport } from './routes/property-help'
 import { Route as RequestServiceRouteImport } from './routes/request-service'
 import { Route as SavedRouteImport } from './routes/saved'
 import { Route as ServicesRouteImport } from './routes/services'
+import { Route as TermsRouteImport } from './routes/terms'
 import { Route as AdminApplicationsRouteImport } from './routes/admin.applications'
 import { Route as AdminAvailabilityRouteImport } from './routes/admin.availability'
 import { Route as AdminBuyersRouteImport } from './routes/admin.buyers'
@@ -109,6 +110,11 @@ const SavedRoute = SavedRouteImport.update({
 const ServicesRoute = ServicesRouteImport.update({
   id: '/services',
   path: '/services',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TermsRoute = TermsRouteImport.update({
+  id: '/terms',
+  path: '/terms',
   getParentRoute: () => rootRouteImport,
 } as any)
 const AdminApplicationsRoute = AdminApplicationsRouteImport.update({
@@ -394,6 +400,7 @@ export interface FileRoutesByFullPath {
   '/request-service': typeof RequestServiceRoute
   '/saved': typeof SavedRoute
   '/services': typeof ServicesRoute
+  '/terms': typeof TermsRoute
   '/admin/applications': typeof AdminApplicationsRouteWithChildren
   '/admin/availability': typeof AdminAvailabilityRoute
   '/admin/buyers': typeof AdminBuyersRouteWithChildren
@@ -457,6 +464,7 @@ export interface FileRoutesByTo {
   '/request-service': typeof RequestServiceRoute
   '/saved': typeof SavedRoute
   '/services': typeof ServicesRoute
+  '/terms': typeof TermsRoute
   '/admin/availability': typeof AdminAvailabilityRoute
   '/admin/buyers': typeof AdminBuyersRouteWithChildren
   '/admin/dashboard': typeof AdminDashboardRoute
@@ -518,6 +526,7 @@ export interface FileRoutesById {
   '/request-service': typeof RequestServiceRoute
   '/saved': typeof SavedRoute
   '/services': typeof ServicesRoute
+  '/terms': typeof TermsRoute
   '/admin/applications': typeof AdminApplicationsRouteWithChildren
   '/admin/availability': typeof AdminAvailabilityRoute
   '/admin/buyers': typeof AdminBuyersRouteWithChildren
@@ -583,6 +592,7 @@ export interface FileRouteTypes {
     | '/request-service'
     | '/saved'
     | '/services'
+    | '/terms'
     | '/admin/applications'
     | '/admin/availability'
     | '/admin/buyers'
@@ -646,6 +656,7 @@ export interface FileRouteTypes {
     | '/request-service'
     | '/saved'
     | '/services'
+    | '/terms'
     | '/admin/availability'
     | '/admin/buyers'
     | '/admin/dashboard'
@@ -706,6 +717,7 @@ export interface FileRouteTypes {
     | '/request-service'
     | '/saved'
     | '/services'
+    | '/terms'
     | '/admin/applications'
     | '/admin/availability'
     | '/admin/buyers'
@@ -770,6 +782,7 @@ export interface RootRouteChildren {
   RequestServiceRoute: typeof RequestServiceRoute
   SavedRoute: typeof SavedRoute
   ServicesRoute: typeof ServicesRoute
+  TermsRoute: typeof TermsRoute
   AdminApplicationsRoute: typeof AdminApplicationsRouteWithChildren
   AdminAvailabilityRoute: typeof AdminAvailabilityRoute
   AdminBuyersRoute: typeof AdminBuyersRouteWithChildren
@@ -867,6 +880,13 @@ declare module '@tanstack/react-router' {
       path: '/services'
       fullPath: '/services'
       preLoaderRoute: typeof ServicesRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/terms': {
+      id: '/terms'
+      path: '/terms'
+      fullPath: '/terms'
+      preLoaderRoute: typeof TermsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/admin/applications': {
@@ -1367,6 +1387,7 @@ const rootRouteChildren: RootRouteChildren = {
   RequestServiceRoute: RequestServiceRoute,
   SavedRoute: SavedRoute,
   ServicesRoute: ServicesRoute,
+  TermsRoute: TermsRoute,
   AdminApplicationsRoute: AdminApplicationsRouteWithChildren,
   AdminAvailabilityRoute: AdminAvailabilityRoute,
   AdminBuyersRoute: AdminBuyersRouteWithChildren,

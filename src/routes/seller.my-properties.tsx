@@ -1,3 +1,4 @@
+import { ownerPortfolioActivity, type OwnerPortfolioActivity } from "@/lib/owner-portfolio";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Building2 } from "lucide-react";
@@ -42,6 +43,7 @@ type Card = {
 };
 
 function MyProperties() {
+  const [activity, setActivity] = useState<OwnerPortfolioActivity>();
   const [cards, setCards] = useState<Card[]>([]);
   const [photos, setPhotos] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
@@ -54,13 +56,14 @@ function MyProperties() {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user || !active) return;
-      const [applications, listings] = await Promise.all([
+      const [applications, listings, stats] = await Promise.all([
         supabase
           .from("seller_applications")
           .select("*")
           .eq("owner_user_id", user.id)
           .order("created_at", { ascending: false }),
         supabase.rpc("my_listings"),
+        supabase.rpc("owner_portfolio_activity"),
       ]);
       if (!active) return;
       setLoading(false);
@@ -105,6 +108,7 @@ function MyProperties() {
             interests: 0,
           })),
       ];
+      setActivity(ownerPortfolioActivity.safeParse(stats.data).data);
       setCards(rows);
       const paths = [...new Set(rows.flatMap((row) => (row.photo ? [row.photo] : [])))];
       if (paths.length) {
@@ -126,12 +130,14 @@ function MyProperties() {
   const visible = cards.filter(
     (card) =>
       filter === "all" ||
-      (filter === "published"
-        ? card.status === "published"
-        : filter === "review"
-          ? ["pending_review", "under_verification", "changes_requested"].includes(card.status) ||
-            card.revision === "pending_review"
-          : ["archived", "sold", "rented", "rejected"].includes(card.status)),
+      (filter === "drafts"
+        ? card.status === "draft"
+        : filter === "published"
+          ? card.status === "published"
+          : filter === "review"
+            ? ["pending_review", "under_verification", "changes_requested"].includes(card.status) ||
+              card.revision === "pending_review"
+            : ["archived", "sold", "rented", "rejected"].includes(card.status)),
   );
   return (
     <SellerAccountShell>
@@ -139,7 +145,7 @@ function MyProperties() {
         <div>
           <h1 className="text-3xl font-semibold text-primary">My Properties</h1>
           <p className="mt-2 text-muted-foreground">
-            Your applications and listings, without duplicate cards.
+            View your drafts, submissions and published listings.
           </p>
         </div>
         <Link
@@ -151,7 +157,7 @@ function MyProperties() {
         </Link>
       </div>
       <div className="mt-6 flex flex-wrap gap-2" aria-label="Property filters">
-        {["all", "published", "review", "history"].map((value) => (
+        {["all", "drafts", "published", "review", "history"].map((value) => (
           <button
             key={value}
             className={`rounded-md border px-3 py-2 text-sm capitalize ${filter === value ? "bg-primary text-primary-foreground" : "bg-card"}`}
@@ -212,9 +218,10 @@ function MyProperties() {
                     Update: <StatusBadge status={card.revision} />
                   </p>
                 )}
-                {card.status === "published" && (
+                {activity?.[card.id] && (
                   <p className="text-sm text-muted-foreground">
-                    {card.interests} interested buyers
+                    {activity[card.id]?.views} views · {card.interests} interested ·{" "}
+                    {activity[card.id]?.completed_visits} completed visits
                   </p>
                 )}
                 <Link

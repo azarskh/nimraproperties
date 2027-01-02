@@ -1,3 +1,5 @@
+import { TermsConsent } from "@/components/TermsConsent";
+import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { z } from "zod";
@@ -22,11 +24,13 @@ export function ServiceRequestForm({
   initial,
   staff,
   preferredContact,
+  initialProperty,
   onSaved,
 }: {
   initial?: string;
   staff?: boolean;
   preferredContact?: "whatsapp";
+  initialProperty?: string;
   onSaved: (id: string, token: string) => void;
 }) {
   const catalogue = usePublicServices().filter(
@@ -41,6 +45,7 @@ export function ServiceRequestForm({
     preferredContact ?? (staff ? "phone" : "website"),
   );
   const [busy, setBusy] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [error, setError] = useState("");
   const request = useRef<{ key: string; token: string } | null>(null);
   const [listings, setListings] = useState<OwnedListing[]>([]);
@@ -63,10 +68,15 @@ export function ServiceRequestForm({
         const { data, error } = await supabase.rpc("my_listings");
         if (error) throw error;
         const owned = listingSchema.array().parse(data);
-        if (active)
-          setListings(
-            owned.filter((item) => item.status === "published" && !item.slug.startsWith("demo-")),
+        if (active) {
+          const eligible = owned.filter(
+            (item) => item.status === "published" && !item.slug.startsWith("demo-"),
           );
+          setListings(eligible);
+          if (initialProperty && eligible.some((item) => item.id === initialProperty)) {
+            setListingId((prior) => prior || initialProperty);
+          }
+        }
       } catch {
         if (active) setListingsUnavailable(true);
       }
@@ -74,17 +84,24 @@ export function ServiceRequestForm({
     return () => {
       active = false;
     };
-  }, [staff]);
+  }, [staff, initialProperty]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || visualPreview || !selected.length) return;
+    if (busy || visualPreview || !selected.length || !termsAccepted) return;
     const form = new FormData(event.currentTarget);
     request.current ??= { key: crypto.randomUUID(), token: newConciergeSecret() };
     setBusy(true);
     setError("");
     try {
-      const { data, error: failed } = await supabase.rpc("submit_concierge_services", {
+      const rpc = supabase.rpc.bind(supabase) as unknown as (
+        name: string,
+        args: Record<string, unknown>,
+      ) => PromiseLike<{ data: unknown; error: unknown }>;
+      const { data, error: failed } = await rpc("submit_concierge_services_with_terms", {
+        terms_version: NIMRA_TERMS_VERSION,
+        accepted_terms: termsAccepted,
+        assisted: Boolean(staff),
         request_key: request.current.key,
         access_secret: request.current.token,
         form: {
@@ -276,6 +293,13 @@ export function ServiceRequestForm({
         Nimra will send a separate scope and price for each service. You can review it before
         deciding.
       </p>
+      <TermsConsent
+        checked={termsAccepted}
+        onCheckedChange={setTermsAccepted}
+        action="request services"
+        assisted={Boolean(staff)}
+        disabled={busy}
+      />
       {visualPreview && (
         <p role="status" className="text-sm">
           {visualPreviewNotice}
@@ -286,7 +310,7 @@ export function ServiceRequestForm({
           {error}
         </p>
       )}
-      <Button disabled={busy || visualPreview || selected.length === 0}>
+      <Button disabled={busy || visualPreview || selected.length === 0 || !termsAccepted}>
         {busy ? "Saving…" : staff ? "Save request and open record" : "Request services"}
       </Button>
     </form>

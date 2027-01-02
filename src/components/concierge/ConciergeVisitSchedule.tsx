@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 const schema = z.object({
   version: z.string(),
   status: z.string(),
+  grouped: z.boolean().optional(),
   ready: z.boolean(),
   confirmed: z.boolean(),
   can_respond: z.boolean(),
@@ -64,15 +65,23 @@ export function ConciergeVisitSchedule({
     setBusy(true);
     setIssue("");
     try {
-      const { error } = await supabase.rpc("respond_concierge_appointment", {
-        appointment,
-        version: record.version,
-        operation,
-        token: token ?? null,
-        access_secret: secret ?? null,
-        explanation,
-        keep_original,
-      });
+      const { error } =
+        record.grouped && operation === "cancel"
+          ? await supabase.rpc("customer_cancel_guided_visit", {
+              appointment,
+              token: token ?? null,
+              access_secret: secret ?? null,
+              reason: explanation,
+            })
+          : await supabase.rpc("respond_concierge_appointment", {
+              appointment,
+              version: record.version,
+              operation,
+              token: token ?? null,
+              access_secret: secret ?? null,
+              explanation,
+              keep_original,
+            });
       if (error)
         setIssue("Could not save the response. Refresh and check the current appointment.");
       else {
@@ -86,6 +95,54 @@ export function ConciergeVisitSchedule({
     }
   }
   if (!record) return issue ? <p role="alert">{issue}</p> : null;
+  if (record.grouped)
+    return (
+      <div className="space-y-3 text-sm">
+        {record.itinerary.map((item, index) => (
+          <p key={index}>
+            <strong>{item.title}</strong>
+            {item.time ? " · " + dateTime(item.time) : ""}
+          </p>
+        ))}
+        {record.status === "requested" && <p>A Nimra representative will get in touch soon.</p>}
+        {record.status === "scheduled" && (
+          <p>Confirmed. Nimra will coordinate your guided visit.</p>
+        )}
+        {["requested", "scheduled"].includes(record.status) && (
+          <p>Need a different time? Contact Nimra to reschedule.</p>
+        )}
+        {["requested", "scheduled"].includes(record.status) &&
+          record.starts_at &&
+          Date.parse(record.starts_at) > Date.now() && (
+            <details>
+              <summary className="cursor-pointer text-primary underline">Cancel this visit</summary>
+              <form
+                className="mt-2 space-y-2"
+                onSubmit={(event) => {
+                  event.preventDefault();
+                  void respond(
+                    "cancel",
+                    String(new FormData(event.currentTarget).get("reason") ?? ""),
+                  );
+                }}
+              >
+                <label className="block">
+                  Cancellation reason
+                  <Textarea name="reason" minLength={3} maxLength={1000} required />
+                </label>
+                <Button disabled={busy} variant="outline">
+                  Cancel visit
+                </Button>
+              </form>
+            </details>
+          )}
+        {issue && (
+          <p role="alert" className="text-destructive">
+            {issue}
+          </p>
+        )}
+      </div>
+    );
   const proposed = ["proposed", "awaiting_confirmation"].includes(record.status) && record.ready;
   const scheduled = record.status === "scheduled";
   const closed = ["completed", "cancelled", "no_show"].includes(record.status);

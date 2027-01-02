@@ -1,7 +1,8 @@
+import { discoveryTypesByCategory } from "@/lib/property-discovery";
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { supabase } from "@/integrations/supabase/client";
-import { BHK_OPTIONS, FURNISHING_OPTIONS, PROPERTY_TYPES_BY_CATEGORY } from "@/lib/constants";
+import { BHK_OPTIONS, FURNISHING_OPTIONS } from "@/lib/constants";
 import { newConciergeSecret, rememberRequirement, requirementReceipt } from "@/lib/concierge";
 import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
 import type { Json } from "@/integrations/supabase/types";
@@ -30,7 +31,7 @@ function strings(value: FormDataEntryValue | null) {
 function readCriteria(form: FormData): Criteria {
   const purpose = String(form.get("purpose") ?? "");
   const selected = form.getAll("categories").map(String);
-  const types = form.getAll("types").map(String);
+  const types = [...new Set(form.getAll("types").map(String))];
   const categoriesForTypes = categories.filter(([category]) =>
     types.some((type) => propertyTypesFor(category).includes(type)),
   );
@@ -55,7 +56,7 @@ function readCriteria(form: FormData): Criteria {
 }
 
 function propertyTypesFor(category: (typeof categories)[number][0]): readonly string[] {
-  return PROPERTY_TYPES_BY_CATEGORY[category];
+  return discoveryTypesByCategory[category];
 }
 
 export type Criteria = {
@@ -325,11 +326,12 @@ export function RequirementForm({
                 <legend className="text-sm font-medium">Property types</legend>
                 <div className="mt-1 flex flex-wrap gap-x-4">
                   {[
-                    ...new Set(
-                      categories
+                    ...new Set([
+                      ...categories
                         .filter(([id]) => !selected.length || selected.includes(id))
                         .flatMap(([id]) => propertyTypesFor(id)),
-                    ),
+                      ...(criteria?.types ?? []),
+                    ]),
                   ].map((type) => (
                     <label key={type} className="inline-flex min-h-9 items-center gap-2 text-sm">
                       <input

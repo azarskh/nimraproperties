@@ -1,3 +1,4 @@
+import { useBlankFormTracking } from "@/lib/shared-form-tracking";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { RequirementForm } from "@/components/concierge/RequirementForm";
@@ -10,6 +11,7 @@ export const Route = createFileRoute("/property-help")({
 });
 
 function PropertyHelp() {
+  const bindSharedSubmission = useBlankFormTracking("blank_seeker");
   const navigate = useNavigate();
   const { properties } = Route.useSearch();
   return (
@@ -28,7 +30,8 @@ function PropertyHelp() {
         <div className="mt-6 rounded-xl border bg-card p-4 sm:p-6">
           <RequirementForm
             selectedCount={validateVisitIds(properties).length}
-            onSubmitted={(receipt, secret) => {
+            onSubmitted={async (receipt, secret) => {
+              await bindSharedSubmission(receipt.id, secret);
               void navigate({
                 to: "/request-status/$requirementId",
                 params: { requirementId: receipt.id },

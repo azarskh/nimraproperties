@@ -272,6 +272,9 @@ function SellerDetail() {
             alternate={seller.alternate_phone}
             address={seller.address}
             active={seller.is_active}
+            drafts={properties
+              .filter((property) => property.status === "draft")
+              .map(({ id, title }) => ({ id, title }))}
             reload={load}
           />
         </div>

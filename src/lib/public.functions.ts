@@ -1,3 +1,4 @@
+import { amenityAliases, isDiscoveryType } from "./property-discovery";
 import { visualPreview } from "./visual-preview";
 import { previewProperties, filterPreviewProperties } from "./preview-properties";
 import { createServerFn } from "@tanstack/react-start";
@@ -108,6 +109,7 @@ const filterSchema = z.object({
   types: z.array(z.string().max(40)).max(30).optional(),
   bhk: z.array(z.string().max(20)).max(10).optional(),
   furnishing: z.string().max(40).optional(),
+  parking: z.enum(["Bike", "Car", "Both", "None"]).optional(),
   availableBy: z.string().date().optional(),
   amenities: z.array(z.string().max(60)).max(50).optional(),
   minPrice: z.number().min(0).optional(),
@@ -159,11 +161,26 @@ export const listPublicProperties = createServerFn({ method: "POST" })
     }
     if (f.purpose) q = q.eq("purpose", f.purpose);
     if (f.categories?.length) q = q.in("category", f.categories);
-    if (f.types?.length) q = q.in("property_type", f.types);
+    if (f.types?.length) {
+      const modern = f.types.filter(isDiscoveryType);
+      const legacy = f.types.filter((type) => !isDiscoveryType(type));
+      if (!modern.length) q = q.in("property_type", legacy);
+      else if (!legacy.length) q = q.in("discovery_type", modern);
+      else {
+        const literal = (values: string[]) =>
+          values.map((value) => JSON.stringify(value)).join(",");
+        q = q.or(`discovery_type.in.(${literal(modern)}),property_type.in.(${literal(legacy)})`);
+      }
+    }
     if (f.bhk?.length) q = q.in("bhk", f.bhk);
+    if (f.parking) q = q.eq("parking", f.parking);
     if (f.furnishing) q = q.eq("furnishing", f.furnishing);
     if (f.availableBy) q = q.lte("listing_terms->specifications->>available_from", f.availableBy);
-    if (f.amenities?.length) q = q.contains("amenities", f.amenities);
+    for (const amenity of f.amenities ?? []) {
+      const aliases = Object.hasOwn(amenityAliases, amenity) ? amenityAliases[amenity] : undefined;
+      if (aliases) q = q.overlaps("amenities", [...aliases]);
+      else q = q.contains("amenities", [amenity]);
+    }
     if (f.vastuAligned) q = q.eq("listing_terms->>vastu", "Owner declares Vastu aligned");
     if (f.petsAllowed) q = q.eq("listing_terms->rental_use->>pet_policy", "Allowed");
     if (f.minPrice != null) q = q.gte("price", f.minPrice);

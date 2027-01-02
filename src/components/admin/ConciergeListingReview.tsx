@@ -29,6 +29,7 @@ export function ConciergeListingReview({
   onPublish,
   onRefresh,
   canPublish,
+  termsReady,
   publishing,
 }: {
   property: string;
@@ -36,6 +37,7 @@ export function ConciergeListingReview({
   onPublish: () => void;
   onRefresh: () => Promise<void>;
   canPublish: boolean;
+  termsReady?: boolean | null;
   publishing: boolean;
 }) {
   const [review, setReview] = useState<z.infer<typeof status>>();
@@ -76,7 +78,7 @@ export function ConciergeListingReview({
     link && recipient
       ? whatsappDraft(
           recipient,
-          `Please review your draft listing and confirm permission to publish it: ${link}`,
+          `Please review your saved property details, read the Terms & Conditions and confirm permission to publish: ${link}`,
         )
       : null;
   const expired = review ? Date.parse(review.expires_at) <= Date.now() : false;
@@ -416,7 +418,9 @@ export function ConciergeListingReview({
           {approved
             ? canPublish
               ? "Owner approved the current draft. Confirm the details and photos, then publish when ready."
-              : "Owner approved the draft, but an asking price is still required. Editing the draft requires a fresh review."
+              : termsReady === false || termsReady === null
+                ? "Owner approved the draft, but current Terms & Conditions acceptance is still required. Ask the Owner to review and accept them using the private link."
+                : "Owner approved the draft, but an asking price is still required. Editing the draft requires a fresh review."
             : review?.status === "changes_requested"
               ? "Review requested corrections, edit and save the draft, then update the existing review draft. The Owner can reopen their same link."
               : "Wait for approval of this exact saved draft before publishing. Check for an Owner response when they reply."}

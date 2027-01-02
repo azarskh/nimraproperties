@@ -1,3 +1,11 @@
+import { ServiceCancellationReview } from "@/components/concierge/ServiceCancellationReview";
+import { AdminTermsAudit } from "@/components/admin/AdminTermsAudit";
+import {
+  ServiceQuotationDocument,
+  ServiceDocumentActions,
+  ServiceOutcomeDocuments,
+} from "@/components/concierge/ServiceQuotationDocument";
+import { serviceDate, serviceProgress } from "@/lib/service-document";
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { ServiceQuoteShare } from "@/components/admin/ServiceQuoteShare";
 import { QuoteWhatsAppAction } from "@/components/admin/QuoteWhatsAppAction";
@@ -62,7 +70,8 @@ function RequestWorkspace({ request }: { request: string }) {
         setRecord(parsed.success ? parsed.data : null);
         const contacts = serviceQueueEntry.array().safeParse(queue.data);
         setCustomer(
-          contacts.success ? contacts.data.find((item) => item.id === request) : undefined,
+          (parsed.success && parsed.data.admin_contact) ||
+            (contacts.success ? contacts.data.find((item) => item.id === request) : undefined),
         );
       },
       () => {
@@ -320,6 +329,12 @@ function RequestWorkspace({ request }: { request: string }) {
               </p>
             </section>
           )}
+          <AdminTermsAudit
+            key={"request-" + revision}
+            recordKind="service_request"
+            recordId={request}
+          />
+          <ServiceQuotationDocument record={record} />
           <ServiceQuoteShare
             record={record}
             {...(customer ? { customer } : {})}
@@ -335,8 +350,18 @@ function RequestWorkspace({ request }: { request: string }) {
             <h2 className="font-semibold text-primary">Requested services</h2>
             {record.lines.map((line) => (
               <article key={line.id} className="space-y-3 rounded-xl border bg-card p-4">
-                <h2 className="font-semibold text-primary">{line.title}</h2>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h2 className="font-semibold text-primary">{line.title}</h2>
+                  <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-primary">
+                    {serviceProgress(line)}
+                  </span>
+                </div>
                 <p className="text-sm">{line.request_notes}</p>
+                <InspectionPanel
+                  line={line}
+                  disabled={busy}
+                  onSaved={(action, message) => void mutation(action, message)}
+                />
                 {line.quote && (
                   <div className="space-y-1 text-sm">
                     <p className="font-semibold">
@@ -366,22 +391,158 @@ function RequestWorkspace({ request }: { request: string }) {
                         }
                       />
                     )}
+                    <p className="text-xs text-muted-foreground">
+                      Issued: {serviceDate(line.quote.created_at)}
+                    </p>
+                    <ServiceDocumentActions record={record} lines={[line]} kind="quotation" />
+                    {customer?.email && customer.verified_at && line.quote.status === "offered" && (
+                      <Button variant="outline" asChild>
+                        <a
+                          href={serviceEmailDraft(
+                            customer.email,
+                            "Nimra Properties quotation " + serviceQuoteReference(record, line),
+                            serviceQuoteMessage({
+                              record,
+                              lines: offeredServiceQuotes(record).filter((x) => x.id === line.id),
+                              customerName: customer.full_name,
+                              verified: true,
+                              ...(link ? { privateLink: link } : {}),
+                            }),
+                          )}
+                        >
+                          Open quotation email draft
+                        </a>
+                      </Button>
+                    )}
+
                     {line.quote.response && <p>Response: {line.quote.response}</p>}
                   </div>
                 )}
                 {line.quote?.status === "accepted" ? (
                   <>
                     <p className="text-sm font-medium">Accepted scope and price</p>
-                    {line.quote.amount > 0 && (
-                      <ConciergeServicePayment quote={line.quote.id} admin />
+                    <AdminTermsAudit
+                      key={line.quote.id + "-" + revision}
+                      recordKind="service_quote"
+                      recordId={line.quote.id}
+                    />
+                    {line.scheduled_at && (
+                      <p className="text-sm">Scheduled: {serviceDate(line.scheduled_at)}</p>
                     )}
-                    <details>
-                      <summary className="cursor-pointer font-medium text-primary">
-                        Service appointment and closeout
-                      </summary>
-                      <Appointments role="admin" kind="assistance" focusId={line.id} />
-                    </details>
+                    {line.appointment_status === "scheduled" &&
+                      serviceProgress(line) !== "In progress" && (
+                        <Button
+                          type="button"
+                          disabled={
+                            busy || !line.scheduled_at || Date.parse(line.scheduled_at) > Date.now()
+                          }
+                          onClick={() =>
+                            void mutation(
+                              () => serviceRpc("admin_start_concierge_service", { line: line.id }),
+                              "Actual service start recorded.",
+                            )
+                          }
+                        >
+                          Mark work in progress
+                        </Button>
+                      )}
+                    <ServiceOutcomeDocuments record={record} line={line} />
+                    {customer?.verified_at &&
+                      (line.appointment_status === "scheduled" ||
+                        line.quote.payment_state === "verified") && (
+                        <div className="flex flex-wrap gap-2">
+                          {recipient && (
+                            <QuoteWhatsAppAction
+                              recipient={recipient}
+                              verified
+                              privateLink={link}
+                              ensurePrivateLink={ensurePrivateLink}
+                              label="Share actual payment / schedule update"
+                              contentForLink={(privateLink) =>
+                                serviceConfirmationMessage(
+                                  record,
+                                  line,
+                                  customer.full_name,
+                                  privateLink,
+                                )
+                              }
+                            />
+                          )}
+                          {customer.email && (
+                            <Button variant="outline" asChild>
+                              <a
+                                href={serviceEmailDraft(
+                                  customer.email,
+                                  "Nimra Properties service update " +
+                                    serviceQuoteReference(record, line),
+                                  serviceConfirmationMessage(
+                                    record,
+                                    line,
+                                    customer.full_name,
+                                    link || undefined,
+                                  ),
+                                )}
+                              >
+                                Open confirmation email draft
+                              </a>
+                            </Button>
+                          )}
+                        </div>
+                      )}
+                    {line.quote.amount > 0 && (
+                      <ConciergeServicePayment
+                        quote={line.quote.id}
+                        admin
+                        onChanged={() => refresh((current) => current + 1)}
+                      />
+                    )}
+                    <ServiceCancellationReview
+                      line={line}
+                      admin
+                      onChanged={() => refresh((x) => x + 1)}
+                    />
+                    <div className="rounded-md border p-3 space-y-2 text-sm">
+                      <h3 className="font-semibold">Next: Schedule the service</h3>
+                      {line.quote.amount === 0 ||
+                      line.quote.payment_state === "verified" ||
+                      ["scheduled", "completed", "cancelled", "no_show"].includes(
+                        line.appointment_status ?? "",
+                      ) ? (
+                        <>
+                          <p>
+                            {line.quote.amount === 0
+                              ? "No advance payment required."
+                              : line.quote.payment_state === "verified"
+                                ? "Advance payment verified. Confirm the agreed date and time with the customer."
+                                : "Historical appointment; no new payment is implied."}
+                          </p>
+                          <details>
+                            <summary className="cursor-pointer text-primary underline">
+                              Service appointment and closeout
+                            </summary>
+                            <Appointments role="admin" kind="assistance" focusId={line.id} />
+                          </details>
+                        </>
+                      ) : (
+                        <>
+                          <p>
+                            Advance payment must be received and verified before scheduling. The
+                            quotation is accepted, but no appointment is confirmed yet.
+                          </p>
+                          <details>
+                            <summary className="cursor-pointer text-primary underline">
+                              View appointment or close an approved cancellation
+                            </summary>
+                            <Appointments role="admin" kind="assistance" focusId={line.id} />
+                          </details>
+                        </>
+                      )}
+                    </div>
                   </>
+                ) : ["required", "scheduled"].includes(line.inspection_state ?? "") ? (
+                  <p className="rounded-md bg-secondary/60 p-3 text-sm">
+                    Complete the physical inspection before preparing a quote.
+                  </p>
                 ) : (
                   <details open={!line.quote || undefined}>
                     <summary className="cursor-pointer text-primary underline">
@@ -438,4 +599,151 @@ function RequestWorkspace({ request }: { request: string }) {
       )}
     </div>
   );
+}
+
+function serviceRpc(name: string, args: Record<string, unknown>) {
+  const call = supabase.rpc.bind(supabase) as unknown as (
+    name: string,
+    args: Record<string, unknown>,
+  ) => PromiseLike<{ error: unknown }>;
+  return call(name, args);
+}
+function InspectionPanel({
+  line,
+  disabled,
+  onSaved,
+}: {
+  line: z.infer<typeof serviceRecord>["lines"][number];
+  disabled: boolean;
+  onSaved: (action: () => PromiseLike<{ error: unknown }>, message: string) => void;
+}) {
+  const state = line.inspection_state ?? "not_required";
+  const [decision, setDecision] = useState(state);
+  const [issue, setIssue] = useState("");
+  const locked = line.quote?.status === "offered" || line.quote?.status === "accepted";
+  if (locked && state === "not_required") return null;
+  return (
+    <section className="space-y-2 rounded-lg border bg-secondary/30 p-3 text-sm">
+      <header className="flex flex-wrap items-center justify-between gap-2">
+        <h3 className="font-semibold text-primary">Physical inspection before quotation</h3>
+        <span className="text-xs">{state.replaceAll("_", " ")}</span>
+      </header>
+      {line.inspection_instructions && (
+        <p className="whitespace-pre-wrap">{line.inspection_instructions}</p>
+      )}
+      {line.inspection_at && <p>Inspection schedule: {serviceDate(line.inspection_at)}</p>}
+      {locked ? (
+        <p className="text-xs text-muted-foreground">
+          Quotation already saved. Inspection must be recorded before offering it.
+        </p>
+      ) : (
+        <form
+          key={state}
+          className="space-y-2"
+          onSubmit={(event) => {
+            event.preventDefault();
+            const form = new FormData(event.currentTarget);
+            const raw = String(form.get("schedule") ?? "");
+            const schedule = raw ? new Date(raw + "+05:30").toISOString() : null;
+            if (decision === "scheduled" && (!schedule || Date.parse(schedule) <= Date.now())) {
+              setIssue("Choose a future inspection date and time.");
+              return;
+            }
+            setIssue("");
+            onSaved(
+              () =>
+                serviceRpc("admin_set_service_inspection", {
+                  line: line.id,
+                  decision,
+                  instructions: String(form.get("instructions") ?? ""),
+                  scheduled_at: schedule,
+                }),
+              "Inspection status saved.",
+            );
+          }}
+        >
+          <label className="block space-y-1">
+            <span>Inspection status</span>
+            <select
+              value={decision}
+              onChange={(event) => setDecision(event.target.value as typeof decision)}
+              className="min-h-10 w-full rounded-md border bg-card px-3"
+            >
+              <option value="not_required">Inspection not needed</option>
+              <option value="required">Require a physical inspection</option>
+              <option value="scheduled">Inspection scheduled</option>
+              <option
+                value="completed"
+                disabled={!["required", "scheduled", "completed"].includes(state)}
+              >
+                Inspection completed
+              </option>
+            </select>
+          </label>
+          {decision === "scheduled" && (
+            <label className="block space-y-1">
+              Date and time (IST)
+              <Input type="datetime-local" name="schedule" required />
+            </label>
+          )}
+          <label className="block space-y-1">
+            Customer instructions / inspection outcome
+            <Textarea
+              name="instructions"
+              maxLength={1000}
+              minLength={decision === "not_required" ? 0 : 5}
+              required={decision !== "not_required"}
+              defaultValue={line.inspection_instructions ?? ""}
+            />
+          </label>
+          {!!issue && (
+            <p role="alert" className="text-destructive">
+              {issue}
+            </p>
+          )}
+          <Button type="submit" size="sm" variant="outline" disabled={disabled}>
+            Save inspection status
+          </Button>
+        </form>
+      )}
+    </section>
+  );
+}
+
+function serviceEmailDraft(email: string, subject: string, body: string) {
+  return (
+    "mailto:" +
+    encodeURIComponent(email) +
+    "?subject=" +
+    encodeURIComponent(subject) +
+    "&body=" +
+    encodeURIComponent(body)
+  );
+}
+function serviceConfirmationMessage(
+  record: z.infer<typeof serviceRecord>,
+  line: z.infer<typeof serviceRecord>["lines"][number],
+  name: string,
+  privateLink?: string,
+) {
+  const quote = line.quote!;
+  return [
+    "Hello " + name + ", here is your Nimra Properties service update.",
+    serviceQuoteReference(record, line) + " | " + line.title,
+    "Accepted scope: " + quote.scope,
+    "Accepted quotation total: " + serviceQuoteCurrency.format(quote.amount / 100),
+    quote.payment_state === "verified"
+      ? "Advance payment verified."
+      : quote.amount === 0
+        ? "No advance payment required."
+        : "No verified advance payment receipt recorded.",
+    line.appointment_status === "scheduled" && line.scheduled_at
+      ? "Confirmed service appointment: " + serviceDate(line.scheduled_at) + "."
+      : "Service date and time not yet confirmed.",
+    privateLink
+      ? "Review your private service record: " + privateLink
+      : "Please use your previously shared private service link to review your request.",
+    "Please reply to acknowledge this confirmation and your agreed quotation terms, or tell us if anything is incorrect.",
+    "Thank you, Nimra Properties",
+  ].join("\n\n");
 }

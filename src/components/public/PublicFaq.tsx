@@ -18,7 +18,7 @@ const answers = [
     topic: "Guided visits",
     question: "How do I book a guided visit or Property Tour?",
     answer:
-      "Request a visit from a property page or select up to three properties from My Shortlist. Nimra coordinates property access and proposes a time. Agree to the time and wait for Nimra to confirm your booking.",
+      "Request a visit from a property page or select up to three properties from My Shortlist. Choose available 30-minute slots and agree to the terms before submitting. A Nimra representative coordinates property access and confirms your booking.",
   },
   {
     topic: "Guided visits",
@@ -34,9 +34,15 @@ const answers = [
   },
   {
     topic: "Brokerage",
-    question: "How is brokerage calculated at closing?",
+    question: "When is brokerage due?",
     answer:
-      "For a successful rental, the Seeker pays one month’s agreed base rent and the Owner pays no brokerage. For a successful resale, the Owner and Seeker each pay 2% of the final purchase value. Nothing is due for requesting or attending a visit.",
+      "After the transaction terms are agreed in writing, brokerage is paid at the token stage. For rental, the Seeker pays one month's agreed base rent and the Owner pays no brokerage. For sale, the Owner and Seeker each pay 2% of the agreed price. Listing and guided visits remain free.",
+  },
+  {
+    topic: "Brokerage",
+    question: "What if an agreed transaction is cancelled?",
+    answer:
+      "For qualifying cancellations after brokerage payment, the ordinary sale refund is 1.70% of the agreed sale price per party; 0.30% is retained from each party’s 2%. The ordinary rental refund is two-thirds of the brokerage paid. Refunds are reviewed under the agreed terms and applicable law; property token refunds are separate.",
   },
   {
     topic: "Brokerage",
@@ -48,7 +54,13 @@ const answers = [
     topic: "Owner services",
     question: "Can Nimra help with photos or promotion?",
     answer:
-      "Use Owner services to see available options and request help. Nimra will confirm the price and details when it prepares the proposal.",
+      "Request optional property services such as photography, painting or plumbing. Nimra will assess the scope, arrange an inspection if needed and give you a quotation. Payment is due in advance after accepting the quotation. A service schedule is confirmed once payment and availability are verified.",
+  },
+  {
+    topic: "Owner services",
+    question: "Can I cancel an accepted property service?",
+    answer:
+      "Request cancellation at least 24 hours before the confirmed start for a full refund. Later requests are reviewed under the quotation terms and applicable law. If Nimra cancels or fails to deliver, the applicable refund or remedy is available.",
   },
   {
     topic: "Account and privacy",

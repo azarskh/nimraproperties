@@ -25,9 +25,11 @@ const bucket = "visit-payment-evidence";
 export function ConciergeServicePayment({
   quote,
   admin = false,
+  onChanged,
 }: {
   quote: string;
   admin?: boolean;
+  onChanged?: () => void;
 }) {
   const [payment, setPayment] = useState<z.infer<typeof paymentSchema>>();
   const [busy, setBusy] = useState(false);
@@ -179,6 +181,7 @@ export function ConciergeServicePayment({
                 } else {
                   setEvidence(undefined);
                   reload((current) => current + 1);
+                  onChanged?.();
                 }
               } catch {
                 setIssue(
@@ -244,7 +247,10 @@ export function ConciergeServicePayment({
               });
               if (result.error)
                 setIssue("Could not save. Match the amount and reference to the actual receipt.");
-              else reload((current) => current + 1);
+              else {
+                reload((current) => current + 1);
+                onChanged?.();
+              }
             } catch {
               setIssue("The connection was interrupted. Refresh to check the review.");
             } finally {

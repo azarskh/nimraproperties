@@ -48,8 +48,11 @@ export function PublicHeader() {
   const [heroVisible, setHeroVisible] = useState(pathname === "/");
   const [searchOpen, setSearchOpen] = useState(false);
   useEffect(() => {
-    const hero = pathname === "/" && document.getElementById("home-property-search");
-    if (!hero) return;
+    const hero = pathname === "/" && document.getElementById("home-hero");
+    if (!hero || typeof IntersectionObserver === "undefined") {
+      setHeroVisible(pathname === "/");
+      return;
+    }
     const observer = new IntersectionObserver(
       ([entry]) => setHeroVisible(!!entry?.isIntersecting),
       {
@@ -83,8 +86,22 @@ export function PublicHeader() {
   );
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-40 border-b bg-card/95 backdrop-blur">
-      <div className="mx-auto flex h-16 max-w-7xl items-center gap-2 px-3 sm:gap-4 sm:px-4 md:h-[72px] md:px-6">
+    <header
+      className={
+        "sticky top-0 z-40 motion-safe:transition-colors motion-safe:duration-300 " +
+        (pathname === "/" && heroVisible
+          ? "bg-transparent px-3 pt-1 sm:px-6"
+          : "border-b bg-card/95 backdrop-blur")
+      }
+    >
+      <div
+        className={
+          "mx-auto flex h-16 max-w-[88rem] items-center gap-2 px-3 sm:gap-4 sm:px-4 md:h-[72px] md:px-6 " +
+          (pathname === "/" && heroVisible
+            ? "rounded-full border border-white/70 bg-card/65 shadow-sm backdrop-blur-md"
+            : "")
+        }
+      >
         <Link to="/" className="min-w-0 max-[380px]:[&_img+span]:hidden">
           <Logo className="h-10 md:h-12" />
         </Link>

@@ -1,3 +1,11 @@
+import { TermsConsent } from "@/components/TermsConsent";
+import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
+import { ListingTypeChoice } from "@/components/property/ListingTypeChoice";
+import {
+  OwnerDocumentation,
+  PrivateLocationFields,
+} from "@/components/property/OwnerDocumentation";
+import { LocalityInput } from "@/components/property/LocalityInput";
 import { OwnerIntakeProgress } from "@/components/property/OwnerIntakeProgress";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { OwnerListingOptions, type MediaPlan } from "@/components/property/OwnerListingOptions";
@@ -24,9 +32,7 @@ import {
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
 import { supabase } from "@/integrations/supabase/client";
-import { BHK_OPTIONS } from "@/lib/constants";
-import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
-import { propertyTypesFor, parsePhotoMetadata, type PhotoCategory } from "@/lib/property-listing";
+import { parsePhotoMetadata, type PhotoCategory } from "@/lib/property-listing";
 import { AmenitySelector } from "@/components/property/AmenitySelector";
 import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 import type { Tables } from "@/integrations/supabase/types";
@@ -55,6 +61,8 @@ const schema = z.object({
   category: z.enum(["residential", "commercial", "plot"]),
   purpose: z.enum(["sell", "rent", "lease"]),
   property_type: z.string().min(1).max(60),
+  city: z.string().trim().min(2).max(100),
+  project_name: z.string().trim().max(120),
   locality: z.string().trim().min(2, "Add the locality").max(100),
   expected_price: z.preprocess(
     (v) => (v === "" ? undefined : v),
@@ -77,6 +85,8 @@ type FormState = {
   category: "residential" | "commercial" | "plot";
   purpose: "sell" | "rent" | "lease";
   property_type: string;
+  city: string;
+  project_name: string;
   locality: string;
   expected_price: string;
   carpet_area: string;
@@ -91,7 +101,9 @@ const emptyForm: FormState = {
   title: "",
   category: "residential",
   purpose: "sell",
-  property_type: "Apartment",
+  property_type: "",
+  city: "Pune",
+  project_name: "",
   locality: "",
   expected_price: "",
   carpet_area: "",
@@ -107,6 +119,7 @@ const steps = [
   "Pricing and availability",
   "Specifications and amenities",
   "Photos and description",
+  "Documentation & ownership",
   "Review and submit",
 ] as const;
 
@@ -150,6 +163,8 @@ export function SellerPropertyForm({
           category: initialApplication.category as FormState["category"],
           purpose: initialApplication.purpose as FormState["purpose"],
           property_type: initialApplication.property_type,
+          city: initialApplication.city || "Pune",
+          project_name: String(initialDetails["project_name"] ?? ""),
           locality: initialApplication.locality ?? "",
           expected_price: initialApplication.expected_price?.toString() ?? "",
           carpet_area: String(initialDetails["carpet_area"] ?? ""),
@@ -210,7 +225,7 @@ export function SellerPropertyForm({
   const [terms, setTerms] = useState(() => readTerms(initialDetails));
   const [busy, setBusy] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
-  const detailCopy = propertyDetailFieldCopy(form.category);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   useEffect(() => {
     const previews = Object.fromEntries(
       files.map(({ id, file }) => [id, URL.createObjectURL(file)]),
@@ -301,6 +316,8 @@ export function SellerPropertyForm({
   const [mediaPlan, setMediaPlan] = useState<MediaPlan>("own_photos");
   async function confirmSubmission(draft = false) {
     if (busy) return;
+    if (!draft && !termsAccepted)
+      return void toast.error("Accept the current Nimra terms before submitting.");
     const invalid = areaError(terms, form.category, form.carpet_area);
     if (invalid) return void toast.error(invalid);
     const parsed = schema.safeParse(
@@ -348,11 +365,12 @@ export function SellerPropertyForm({
         purpose: p.purpose,
         property_type: p.property_type,
         locality: p.locality,
-        city: "Pune",
+        city: p.city,
         expected_price: p.expected_price ?? null,
         details: {
           ...initialDetails,
           description: p.description ?? "",
+          ...(!revision ? { project_name: p.project_name } : {}),
           address: p.address ?? "",
           carpet_area: p.category === "plot" ? null : (p.carpet_area ?? null),
           ...termsPayload(terms, p.category, p.purpose),
@@ -373,7 +391,9 @@ export function SellerPropertyForm({
         status: "pending_review",
       };
       if (revision) {
-        const { error } = await supabase.rpc("save_revision", {
+        const { error } = await supabase.rpc("save_revision_with_terms", {
+          terms_version: NIMRA_TERMS_VERSION,
+          accepted_terms: termsAccepted,
           ...revision,
           submit_review: !draft,
           proposed: {
@@ -406,21 +426,24 @@ export function SellerPropertyForm({
         return;
       }
       if (initialApplication) {
-        const { data: updatedApplication, error } = await supabase
-          .from("seller_applications")
-          .update(applicationData)
-          .eq("id", initialApplication.id)
-          .eq("owner_user_id", user.id)
-          .eq("status", "changes_requested")
-          .select("id")
-          .maybeSingle();
+        const { data: updatedApplication, error } = await supabase.rpc(
+          "resubmit_seller_application_with_terms",
+          {
+            application: initialApplication.id,
+            _data: applicationData,
+            terms_version: NIMRA_TERMS_VERSION,
+            accepted_terms: termsAccepted,
+          },
+        );
         if (error) throw error;
         if (!updatedApplication)
           throw new Error(
             "This application is no longer open for editing. Refresh your dashboard.",
           );
       } else {
-        const { error } = await supabase.rpc("submit_seller_application", {
+        const { error } = await supabase.rpc("submit_seller_application_with_terms", {
+          terms_version: NIMRA_TERMS_VERSION,
+          accepted_terms: termsAccepted,
           _data: applicationData,
         });
         if (error) throw error;
@@ -446,11 +469,7 @@ export function SellerPropertyForm({
     } catch (error) {
       if (uploaded.length) await supabase.storage.from("property-photos").remove(uploaded);
       const message = error instanceof Error ? error.message : "Could not submit the property.";
-      toast.error(
-        message.includes("seller_listing_limit_reached")
-          ? "You already have two active properties."
-          : message,
-      );
+      toast.error(message);
     } finally {
       setBusy(false);
     }
@@ -518,27 +537,13 @@ export function SellerPropertyForm({
                 placeholder="e.g. 2 BHK apartment in Dhanori"
               />
             </div>
-            <div className="space-y-1.5">
-              <Label htmlFor="seller-category">Category *</Label>
-              <select
-                id="seller-category"
-                className={selectClass}
-                value={form.category}
-                onChange={(event) => {
-                  const category = event.target.value as FormState["category"];
-                  setForm((current) => ({
-                    ...current,
-                    category,
-                    property_type: propertyTypesFor(category)[0] ?? "",
-                    bhk: "",
-                  }));
-                }}
-              >
-                <option value="residential">Residential</option>
-                <option value="commercial">Commercial</option>
-                <option value="plot">Plot / Land</option>
-              </select>
-            </div>
+            <ListingTypeChoice
+              value={form}
+              onChange={(choice) => {
+                changed.current = true;
+                setForm((current) => ({ ...current, ...choice }));
+              }}
+            />
             <div className="space-y-1.5">
               <Label htmlFor="seller-purpose">Listing purpose *</Label>
               <select
@@ -553,21 +558,21 @@ export function SellerPropertyForm({
               </select>
             </div>
             <div className="space-y-1.5">
-              <Label htmlFor="seller-type">Property type *</Label>
-              <select
-                id="seller-type"
-                className={selectClass}
-                value={form.property_type}
-                onChange={set("property_type")}
-              >
-                {propertyTypesFor(form.category).map((type) => (
-                  <option key={type}>{type}</option>
-                ))}
-              </select>
+              <Label htmlFor="seller-city">City *</Label>
+              <Input
+                id="seller-city"
+                value={form.city}
+                onChange={set("city")}
+                required
+                minLength={2}
+                maxLength={100}
+                readOnly={Boolean(revision)}
+              />
             </div>
             <div className="space-y-1.5">
               <Label htmlFor="seller-locality">Locality *</Label>
-              <Input
+              <LocalityInput
+                city={form.city}
                 id="seller-locality"
                 required
                 value={form.locality}
@@ -576,11 +581,23 @@ export function SellerPropertyForm({
               />
             </div>
             <div className="space-y-1.5 md:col-span-2">
+              {!revision && (
+                <div className="mb-3 space-y-1.5">
+                  <Label htmlFor="seller-project">Society or building name (optional)</Label>
+                  <Input
+                    id="seller-project"
+                    value={form.project_name}
+                    onChange={set("project_name")}
+                    maxLength={120}
+                  />
+                </div>
+              )}
               <Label htmlFor="seller-address">Property address (shared with Nimra team)</Label>
               <Input id="seller-address" value={form.address} onChange={set("address")} />
             </div>
           </>
         )}
+        {step === 0 && <PrivateLocationFields value={terms} onChange={setTerms} />}
         {step === 1 && (
           <>
             <div className="space-y-1.5">
@@ -618,31 +635,6 @@ export function SellerPropertyForm({
               </div>
             )}
             {form.category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
-            <div className="space-y-1.5">
-              <Label htmlFor="seller-bhk">{detailCopy.label}</Label>
-              {form.category === "residential" ? (
-                <select
-                  id="seller-bhk"
-                  className={selectClass}
-                  value={form.bhk}
-                  onChange={set("bhk")}
-                >
-                  <option value="">Select configuration</option>
-                  {BHK_OPTIONS.filter(
-                    (option) => option !== "Not applicable" && option !== "5+ BHK",
-                  ).map((option) => (
-                    <option key={option}>{option}</option>
-                  ))}
-                </select>
-              ) : (
-                <Input
-                  id="seller-bhk"
-                  value={form.bhk}
-                  onChange={set("bhk")}
-                  placeholder={detailCopy.placeholder}
-                />
-              )}
-            </div>
             <ListingTerms
               part="specifications"
               category={form.category}
@@ -728,10 +720,20 @@ export function SellerPropertyForm({
           </>
         )}
         {step === 4 && (
+          <OwnerDocumentation
+            category={form.category}
+            purpose={form.purpose}
+            value={terms}
+            onChange={setTerms}
+          />
+        )}
+        {step === 5 && (
           <>
             <div className="space-y-3 rounded-xl border bg-secondary/30 p-4 md:col-span-2">
               <p className="font-semibold">{form.title}</p>
-              <p className="text-sm text-muted-foreground">{form.locality}, Pune</p>
+              <p className="text-sm text-muted-foreground">
+                {form.locality}, {form.city}
+              </p>
               {form.expected_price && (
                 <p>{formatPrice(Number(form.expected_price), form.purpose)}</p>
               )}
@@ -861,7 +863,13 @@ export function SellerPropertyForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-      <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+      <AlertDialog
+        open={confirmOpen}
+        onOpenChange={(open) => {
+          setConfirmOpen(open);
+          if (!open) setTermsAccepted(false);
+        }}
+      >
         <AlertDialogContent>
           <AlertDialogHeader>
             <AlertDialogTitle>
@@ -875,10 +883,16 @@ export function SellerPropertyForm({
               resubmit it again.
             </AlertDialogDescription>
           </AlertDialogHeader>
+          <TermsConsent
+            checked={termsAccepted}
+            onCheckedChange={setTermsAccepted}
+            action="submit your property"
+            disabled={busy}
+          />
           <AlertDialogFooter>
             <AlertDialogCancel disabled={busy}>Go back and review</AlertDialogCancel>
             <AlertDialogAction
-              disabled={busy}
+              disabled={busy || !termsAccepted}
               onClick={(event) => {
                 event.preventDefault();
                 void confirmSubmission();

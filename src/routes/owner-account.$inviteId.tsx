@@ -90,6 +90,31 @@ function OwnerAccount() {
         }
         const claim = await supabase.rpc("claim_owner_account_invite", { invite: inviteId, token });
         if (claim.error) throw claim.error;
+        const listings = await supabase.rpc("my_listings");
+        if (!listings.error && Array.isArray(listings.data)) {
+          const drafts = listings.data.filter(
+            (entry) =>
+              entry &&
+              typeof entry === "object" &&
+              !Array.isArray(entry) &&
+              entry["status"] === "draft" &&
+              typeof entry["id"] === "string",
+          );
+          const draft = drafts.length === 1 ? drafts[0] : null;
+          if (
+            draft &&
+            typeof draft === "object" &&
+            !Array.isArray(draft) &&
+            typeof draft["id"] === "string"
+          ) {
+            await navigate({
+              to: "/seller/property/$propertyId",
+              params: { propertyId: draft["id"] },
+              replace: true,
+            });
+            return;
+          }
+        }
       }
       await navigate({ to: "/seller/dashboard", replace: true });
     } catch {

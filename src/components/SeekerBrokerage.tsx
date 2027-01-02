@@ -14,6 +14,10 @@ const schema = z.array(
     fee: z.number(),
     visit_adjustment: z.number(),
     paid: z.number(),
+    cancelled_after_closure_at: z.string().nullable().optional(),
+    refund_reviewed: z.boolean().optional(),
+    refund_due: z.number().optional(),
+    refund_paid: z.number().optional(),
   }),
 );
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
@@ -44,7 +48,10 @@ export function SeekerBrokerage() {
           value.toLowerCase().includes(search.trim().toLowerCase()),
         ) &&
         (status === "all" ||
-          row.fee > row.visit_adjustment + row.paid === (status === "outstanding")),
+          (status === "cancelled"
+            ? !!row.cancelled_after_closure_at
+            : !row.cancelled_after_closure_at &&
+              row.fee > row.visit_adjustment + row.paid === (status === "outstanding"))),
     )
     .sort((left, right) => filters.compare(left.closed_at, right.closed_at));
   const page = useRecordPage(matching);
@@ -70,6 +77,7 @@ export function SeekerBrokerage() {
           <option value="all">All statuses</option>
           <option value="outstanding">Outstanding</option>
           <option value="settled">Settled</option>
+          <option value="cancelled">Cancelled after closure</option>
         </select>
       </div>
       <AdminRecordFilters
@@ -98,10 +106,23 @@ export function SeekerBrokerage() {
               <dd>{money.format(row.visit_adjustment / 100)}</dd>
               <dt>Brokerage received by Nimra</dt>
               <dd>{money.format(row.paid / 100)}</dd>
-              <dt className="font-semibold">Outstanding</dt>
-              <dd className="font-semibold">
-                {money.format((row.fee - row.visit_adjustment - row.paid) / 100)}
-              </dd>
+              {row.cancelled_after_closure_at ? (
+                <>
+                  <dt className="font-semibold">Cancelled after closure</dt>
+                  <dd>{row.refund_reviewed ? "Refund reviewed" : "Review pending"}</dd>
+                  <dt>Approved refund</dt>
+                  <dd>{money.format((row.refund_due ?? 0) / 100)}</dd>
+                  <dt>Refund actually paid</dt>
+                  <dd>{money.format((row.refund_paid ?? 0) / 100)}</dd>
+                </>
+              ) : (
+                <>
+                  <dt className="font-semibold">Outstanding</dt>
+                  <dd className="font-semibold">
+                    {money.format((row.fee - row.visit_adjustment - row.paid) / 100)}
+                  </dd>
+                </>
+              )}
             </dl>
           </article>
         ))}

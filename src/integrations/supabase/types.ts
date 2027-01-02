@@ -865,6 +865,94 @@ export type Database = {
       [_ in never]: never;
     };
     Functions: {
+      admin_attest_property_terms: {
+        Args: { property: string; terms_version: string; accepted_terms: boolean; source: string };
+        Returns: undefined;
+      };
+      admin_nimra_email_acknowledgements: { Args: { acceptances: string[] }; Returns: Json };
+      admin_record_nimra_email_acknowledgement: {
+        Args: {
+          acceptance: string;
+          received: string;
+          subject: string;
+          evidence: string;
+          explicit_reply: boolean;
+        };
+        Returns: string;
+      };
+      admin_listing_publication_consent: { Args: { property: string }; Returns: boolean };
+      admin_nimra_terms: { Args: { record_kind: string; record_id: string }; Returns: Json };
+      submit_seller_application_with_terms: {
+        Args: { _data: Json; terms_version: string; accepted_terms: boolean };
+        Returns: string;
+      };
+      resubmit_seller_application_with_terms: {
+        Args: { application: string; _data: Json; terms_version: string; accepted_terms: boolean };
+        Returns: string;
+      };
+      save_revision_with_terms: {
+        Args: {
+          pid: string;
+          expected: string | null;
+          listed_at: string;
+          proposed: Json;
+          submit_review: boolean;
+          restart: boolean;
+          terms_version: string;
+          accepted_terms: boolean;
+        };
+        Returns: undefined;
+      };
+      submit_concierge_owner_review_with_terms: {
+        Args: {
+          review: string;
+          token: string | null;
+          patch: Json;
+          notes: string;
+          permission: boolean;
+          expected_revision: number;
+          terms_version: string;
+          accepted_terms: boolean;
+        };
+        Returns: undefined;
+      };
+      request_guided_visit_slots_with_terms: {
+        Args: {
+          selections: Json;
+          request_key: string;
+          remarks: string;
+          terms_version: string;
+          accepted_terms: boolean;
+        };
+        Returns: Json;
+      };
+      submit_concierge_visit_slots_with_terms: {
+        Args: {
+          requirement: string;
+          collection: string | null;
+          token: string | null;
+          access_secret: string | null;
+          selections: Json;
+          request_key: string;
+          contact_confirmed: boolean;
+          terms_version: string;
+          accepted_terms: boolean;
+          assisted: boolean;
+        };
+        Returns: Json;
+      };
+      admin_add_guided_visit_with_terms: {
+        Args: {
+          requirement: string;
+          property: string;
+          visit_date: string;
+          visit_time: string;
+          reason: string;
+          terms_version: string;
+          accepted_terms: boolean;
+        };
+        Returns: Json;
+      };
       save_revision: {
         Args: {
           pid: string;
@@ -920,6 +1008,39 @@ export type Database = {
         Returns: Json;
       };
       my_concierge_requirements: { Args: never; Returns: Json };
+      admin_cancel_closed_concierge_deal: {
+        Args: { deal: string; cancelled: string; reason: string };
+        Returns: undefined;
+      };
+      record_concierge_deal_token: {
+        Args: { deal: string; evidence: string; confirmed: string };
+        Returns: undefined;
+      };
+      record_concierge_token_brokerage: {
+        Args: {
+          deal: string;
+          party: string;
+          paid_paise: number;
+          reference: string;
+          received: string;
+        };
+        Returns: undefined;
+      };
+      review_concierge_token_refund: {
+        Args: {
+          deal: string;
+          party: string;
+          category: string;
+          reason: string;
+          evidence: string;
+          retain_paise: number;
+        };
+        Returns: undefined;
+      };
+      record_concierge_token_refund: {
+        Args: { deal: string; party: string; reference: string; refunded: string };
+        Returns: undefined;
+      };
       concierge_deal_terms: { Args: { deal: string }; Returns: Json };
       accept_concierge_deal_terms: {
         Args: { deal: string; version: string; accepted: boolean };
@@ -979,7 +1100,7 @@ export type Database = {
       attach_concierge_review_photo_versioned: {
         Args: {
           review: string;
-          token: string;
+          token: string | null;
           object_path: string;
           photo_category: string;
           expected_revision: number;
@@ -989,7 +1110,7 @@ export type Database = {
       categorize_concierge_review_photo_versioned: {
         Args: {
           review: string;
-          token: string;
+          token: string | null;
           object_path: string;
           photo_category: string;
           expected_revision: number;
@@ -997,11 +1118,16 @@ export type Database = {
         Returns: number;
       };
       remove_concierge_review_photo_versioned: {
-        Args: { review: string; token: string; object_path: string; expected_revision: number };
+        Args: {
+          review: string;
+          token: string | null;
+          object_path: string;
+          expected_revision: number;
+        };
         Returns: number;
       };
       can_attach_concierge_review_photo: {
-        Args: { review: string; token: string };
+        Args: { review: string; token: string | null };
         Returns: boolean;
       };
       attach_concierge_review_photo: {
@@ -1243,6 +1369,62 @@ export type Database = {
         };
         Returns: undefined;
       };
+      customer_cancel_guided_visit: {
+        Args: {
+          appointment: string;
+          token?: string | null;
+          access_secret?: string | null;
+          reason?: string | null;
+        };
+        Returns: undefined;
+      };
+      guided_visit_slots: {
+        Args: { property: string; visit_date: string; exclude_appointment?: string | null };
+        Returns: Json;
+      };
+      request_guided_visit_slots: {
+        Args: { selections: Json; request_key: string; remarks?: string | null };
+        Returns: Json;
+      };
+      submit_concierge_visit_slots: {
+        Args: {
+          requirement: string;
+          collection: string | null;
+          token: string | null;
+          access_secret: string | null;
+          selections: Json;
+          request_key: string;
+          contact_confirmed: boolean;
+        };
+        Returns: Json;
+      };
+      admin_add_guided_visit: {
+        Args: {
+          requirement: string;
+          property: string;
+          visit_date: string;
+          visit_time: string;
+          reason: string;
+        };
+        Returns: Json;
+      };
+      admin_guided_visit_capacity: { Args: { capacity?: number | null }; Returns: number };
+      admin_visit_operations: { Args: { appointment?: string | null }; Returns: Json };
+      admin_visit_operation_action: {
+        Args: {
+          appointment: string;
+          operation: string;
+          visit_date?: string | null;
+          visit_time?: string | null;
+          reason?: string | null;
+          assessment?: string | null;
+          follow_up_date?: string | null;
+          notes?: string | null;
+          actual_response?: string | null;
+          response_comment?: string | null;
+        };
+        Returns: undefined;
+      };
       request_free_guided_visit: {
         Args: {
           itinerary: string[];
@@ -1478,6 +1660,19 @@ export type Database = {
         }[];
       };
       customer_kind: { Args: never; Returns: string };
+      save_owner_review_details: {
+        Args: { review: string; token: string | null; patch: Json; expected_revision: number };
+        Returns: number;
+      };
+      admin_property_document_state: { Args: { property: string }; Returns: Json };
+      admin_record_document_verification: {
+        Args: { property: string; item: string; answer: string; decision: string };
+        Returns: undefined;
+      };
+      my_current_property_review: { Args: { property: string }; Returns: Json };
+      owner_workspace_agenda: { Args: { property?: string }; Returns: Json };
+      owner_portfolio_activity: { Args: never; Returns: Json };
+      save_owner_availability_bulk: { Args: { targets: Json; schedule: Json }; Returns: undefined };
       save_availability: {
         Args: { pid: string; slots: Json; version: string };
         Returns: undefined;

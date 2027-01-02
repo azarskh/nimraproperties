@@ -1,4 +1,6 @@
 import { useEffect, useState } from "react";
+import { Phone } from "lucide-react";
+import { normalizeWhatsAppRecipient } from "@/lib/concierge";
 import type { ReactNode } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -13,6 +15,7 @@ import { ManagedVisitOutcome } from "./ManagedVisitOutcome";
 import { ManagedVisitDetails } from "./ManagedVisitDetails";
 import { parseManagedStops } from "@/lib/managed-visits";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { ConciergeVisitSchedule } from "@/components/concierge/ConciergeVisitSchedule";
 import {
   Dialog,
   DialogContent,
@@ -62,21 +65,35 @@ function ParticipantDetails({
 }) {
   return (
     <section className="rounded-lg border p-4">
-      <h3 className="font-semibold capitalize text-primary">{role} details</h3>
-      <dl className="mt-2 grid gap-2 sm:grid-cols-2">
-        <div>
-          <dt className="font-medium">Name</dt>
-          <dd>{participant?.name || "Not provided"}</dd>
-        </div>
-        <div>
-          <dt className="font-medium">Phone</dt>
-          <dd>{participant?.phone || "Not provided"}</dd>
-        </div>
-        <div className="min-w-0">
-          <dt className="font-medium">Email</dt>
-          <dd className="break-all">{participant?.email || "Not provided"}</dd>
-        </div>
-      </dl>
+      <h3 className="font-semibold text-primary">
+        {role === "buyer" ? "Seeker" : "Owner"} details
+      </h3>
+      <div className="mt-2 flex flex-wrap items-center justify-between gap-2">
+        <span className="font-medium">{participant?.name || "Not provided"}</span>
+        {normalizeWhatsAppRecipient(participant?.phone ?? "") && (
+          <Button asChild variant="outline" size="sm">
+            <a
+              href={"tel:" + normalizeWhatsAppRecipient(participant?.phone ?? "")}
+              aria-label={role === "buyer" ? "Call seeker" : "Call owner"}
+            >
+              <Phone className="size-4" aria-hidden="true" /> Call
+            </a>
+          </Button>
+        )}
+      </div>
+      <details className="mt-2 text-sm">
+        <summary className="cursor-pointer text-primary">Show private contact details</summary>
+        <dl className="mt-2 grid gap-2 sm:grid-cols-2">
+          <div>
+            <dt className="font-medium">Phone</dt>
+            <dd>{participant?.phone || "Not provided"}</dd>
+          </div>
+          <div className="min-w-0">
+            <dt className="font-medium">Email</dt>
+            <dd className="break-all">{participant?.email || "Not provided"}</dd>
+          </div>
+        </dl>
+      </details>
       {participant?.id &&
         (role === "buyer" ? (
           <Link
@@ -100,6 +117,7 @@ function ParticipantDetails({
 }
 
 type Item = {
+  guided_group_id?: string | null;
   id: string;
   version: string;
   kind: string;
@@ -578,6 +596,35 @@ export function Appointments({
         <p>No appointments or requests {date ? "on this date" : "yet"}.</p>
       ) : (
         visible.map((i) => {
+          if (i.guided_group_id && role !== "admin")
+            return (
+              <article key={i.id} className="space-y-2 rounded-lg border p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <h3 className="font-semibold text-primary">{i.title}</h3>
+                  <StatusBadge status={i.status} />
+                </div>
+                {i.reference && <p className="text-xs text-muted-foreground">{i.reference}</p>}
+                {role === "buyer" ? (
+                  <ConciergeVisitSchedule
+                    appointment={i.id}
+                    onChanged={() => refresh((n) => n + 1)}
+                  />
+                ) : (
+                  <div className="space-y-1 text-sm">
+                    <p>
+                      {i.start ? timing(i.start) + " IST" : "Time to be confirmed"} · Free guided
+                      visit
+                    </p>
+                    {!isClosed(i) && (
+                      <p>
+                        Contact Nimra if your availability changes. Nimra will coordinate with the
+                        Seeker.
+                      </p>
+                    )}
+                  </div>
+                )}
+              </article>
+            );
           const open = !isClosed(i);
           const itinerary = stops.filter((stop) => stop.appointment_id === i.id);
           const managed = itinerary.length > 0;

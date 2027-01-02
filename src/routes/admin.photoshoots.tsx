@@ -1,5 +1,5 @@
 import { useRecordPreference } from "@/lib/admin-record-filters";
-import { RecordTable } from "@/components/ui/record-table";
+import { PhotoshootCard } from "@/components/admin/QueueCards";
 import { useRecordPage } from "@/lib/admin-record-filters";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
@@ -10,7 +10,7 @@ import { AppointmentCalendar } from "@/components/admin/AppointmentCalendar";
 import { inAppointmentPeriod } from "@/lib/appointment-dates";
 import { AppointmentDateFilter } from "@/components/admin/AppointmentDateFilter";
 import { Input } from "@/components/ui/input";
-import { StatusBadge } from "@/components/ui/status-badge";
+
 import { Button } from "@/components/ui/button";
 import {
   Sheet,
@@ -107,7 +107,7 @@ function Photoshoots() {
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
           <h1 className="text-3xl font-semibold tracking-tight text-primary sm:text-4xl">
-            Photoshoots
+            Professional Photoshoots
           </h1>
           <p className="mt-2 text-muted-foreground">
             Review photography appointments and verify offline payments.
@@ -255,58 +255,10 @@ function Photoshoots() {
       {view === "calendar" ? (
         <AppointmentCalendar kind="shoot" />
       ) : (
-        <div className="mt-6 overflow-x-auto rounded-xl border bg-card">
-          <RecordTable labels={["Request", "Timing (IST)", "Status", "Payment"]}>
-            <thead role="rowgroup" className="bg-secondary">
-              <tr role="row">
-                {["Request", "Timing (IST)", "Status", "Payment"].map((h) => (
-                  <th role="columnheader" className="p-3" key={h}>
-                    {h}
-                  </th>
-                ))}
-              </tr>
-            </thead>
-            <tbody role="rowgroup">
-              {page.items.map((r) => (
-                <tr role="row" key={r.id} className="border-t">
-                  <td role="cell" className="p-3">
-                    <div className="min-w-0">
-                      <Link
-                        className="text-primary underline"
-                        to="/admin/photoshoots/$shootId"
-                        params={{ shootId: r.id }}
-                        search={(previous) => previous}
-                      >
-                        {r.reference ? r.reference + " · " : ""}
-                        {r.title || "Photoshoot"}
-                      </Link>
-                    </div>
-                  </td>
-                  <td role="cell" className="p-3">
-                    <div className="min-w-0">
-                      <div className="text-muted-foreground">
-                        Requested{" "}
-                        {new Date(r.created_at).toLocaleString("en-IN", {
-                          timeZone: "Asia/Kolkata",
-                        })}
-                      </div>
-                      {r.start
-                        ? new Date(r.start).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })
-                        : "Awaiting proposal"}
-                    </div>
-                  </td>
-                  <td role="cell" className="p-3">
-                    <div className="min-w-0">
-                      <StatusBadge status={r.service_status ?? r.status} />
-                    </div>
-                  </td>
-                  <td role="cell" className="p-3">
-                    <div className="min-w-0">{r.payment || "Pending"}</div>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </RecordTable>
+        <div className="mt-6 grid gap-3 lg:grid-cols-2">
+          {page.items.map((r) => (
+            <PhotoshootCard key={r.id} item={r} />
+          ))}
           {!visible.length && !loading && <p className="p-6">No requests match these filters.</p>}
         </div>
       )}

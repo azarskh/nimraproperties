@@ -91,11 +91,35 @@ export const serviceRecord = z.object({
   reference: z.string(),
   location: z.string(),
   preferred_date: z.string().nullable(),
+  created_at: z.string().optional(),
+  requester: z.object({ name: z.string(), phone: z.string() }).nullable().optional(),
+  admin_contact: z
+    .object({
+      id: z.string(),
+      reference: z.string(),
+      location: z.string(),
+      source: z.string(),
+      full_name: z.string(),
+      phone: z.string(),
+      verified_at: z.string().nullable(),
+      contact_id: z.string(),
+      contact_via: z.string(),
+      email: z.string().nullable().optional(),
+    })
+    .nullable()
+    .optional(),
   lines: z.array(
     z.object({
       id: z.string(),
       title: z.string(),
       request_notes: z.string(),
+      inspection_state: z.enum(["not_required", "required", "scheduled", "completed"]).optional(),
+      inspection_instructions: z.string().nullable().optional(),
+      inspection_at: z.string().nullable().optional(),
+      inspected_at: z.string().nullable().optional(),
+      appointment_status: z.string().optional(),
+      scheduled_at: z.string().nullable().optional(),
+      work_started_at: z.string().nullable().optional(),
       quote: z
         .object({
           id: z.string(),
@@ -104,6 +128,18 @@ export const serviceRecord = z.object({
           version: z.number(),
           status: z.string(),
           response: z.string().nullable(),
+          created_at: z.string().optional(),
+          responded_at: z.string().nullable().optional(),
+          payment_state: z.string().nullable().optional(),
+          receipt: z
+            .object({
+              id: z.string(),
+              amount: z.number(),
+              reference: z.string(),
+              verified_at: z.string(),
+            })
+            .nullable()
+            .optional(),
         })
         .nullable(),
     }),
@@ -120,4 +156,5 @@ export const serviceQueueEntry = z.object({
   verified_at: z.string().nullable(),
   contact_id: z.string(),
   contact_via: z.string(),
+  email: z.string().nullable().optional(),
 });

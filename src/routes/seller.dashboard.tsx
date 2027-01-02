@@ -1,3 +1,10 @@
+import { OwnerAgenda } from "@/components/seller/OwnerAgenda";
+import {
+  ownerCurrentReview,
+  ownerPortfolioActivity,
+  type OwnerPortfolioActivity,
+} from "@/lib/owner-portfolio";
+import { OwnerNavigation } from "@/components/seller/OwnerNavigation";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { CustomerNotifications } from "@/components/CustomerNotifications";
 import { authMessage } from "@/lib/seller-auth";
@@ -117,6 +124,7 @@ function SellerDashboard() {
   const { edit, editApp, add } = Route.useSearch();
   const handledEdit = useRef<string | null>(null);
   const navigate = useNavigate();
+  const [activity, setActivity] = useState<OwnerPortfolioActivity>();
   const [loading, setLoading] = useState(true);
   const [profile, setProfile] = useState<Tables<"seller_profiles"> | null>(null);
   const [applications, setApplications] = useState<Application[]>([]);
@@ -162,6 +170,7 @@ function SellerDashboard() {
       { data: apps, error: appError },
       { data: ownedProperties, error: propertyError },
       { data: appointmentRows },
+      { data: activityRows },
     ] = await Promise.all([
       supabase.from("seller_profiles").select("*").eq("user_id", user.id).maybeSingle(),
       supabase
@@ -171,9 +180,11 @@ function SellerDashboard() {
         .order("created_at", { ascending: false }),
       supabase.rpc("my_listings"),
       supabase.rpc("calendar_items"),
+      supabase.rpc("owner_portfolio_activity"),
     ]);
     if (profileError || appError || propertyError)
       toast.error("Could not load your Owner account. Please try again.");
+    setActivity(ownerPortfolioActivity.safeParse(activityRows).data);
     setProfile(p);
     setApplications(apps ?? []);
     setProperties((ownedProperties ?? []) as unknown as Property[]);
@@ -240,21 +251,6 @@ function SellerDashboard() {
     if (add && !loading && profile && !locked) setShowAddProperty(true);
   }, [add, loading, profile, locked]);
 
-  const activeCount = useMemo(() => {
-    const inReview = applications.filter((a) =>
-      [
-        "pending_review",
-        "under_verification",
-        "changes_requested",
-        "awaiting_payment",
-        "ready_to_publish",
-      ].includes(a.status),
-    ).length;
-    const activeManaged = properties.filter(
-      (p) => p.status === "draft" || p.status === "published",
-    ).length;
-    return inReview + activeManaged;
-  }, [applications, properties]);
   const propertyByApplication = useMemo(
     () => new Map(properties.filter((p) => p.application_id).map((p) => [p.application_id!, p])),
     [properties],
@@ -266,8 +262,27 @@ function SellerDashboard() {
       const property = properties.find((item) => item.id === edit);
       if (!property || !["published", "draft"].includes(property.status)) return;
       handledEdit.current = key;
-      editLive(property);
-      setEditingApplication(listingInput(property, true));
+      if (property.status === "draft") {
+        void (async () => {
+          const { data, error } = await supabase.rpc("my_current_property_review", {
+            property: property.id,
+          });
+          const review = ownerCurrentReview.safeParse(data);
+          if (error || review.success) {
+            await navigate({
+              to: "/seller/property/$propertyId",
+              params: { propertyId: property.id },
+              replace: true,
+            });
+            return;
+          }
+          editLive(property);
+          setEditingApplication(listingInput(property, true));
+        })();
+      } else {
+        editLive(property);
+        setEditingApplication(listingInput(property, true));
+      }
     } else if (editApp) {
       const application = applications.find(
         (item) => item.id === editApp && item.status === "changes_requested",
@@ -276,7 +291,7 @@ function SellerDashboard() {
       handledEdit.current = key;
       setEditingApplication(application);
     }
-  }, [edit, editApp, loading, profile, properties, applications, listingInput]);
+  }, [edit, editApp, loading, profile, properties, applications, listingInput, navigate]);
 
   async function changePassword(e: React.FormEvent) {
     e.preventDefault();
@@ -482,6 +497,7 @@ function SellerDashboard() {
             </Link>
             <p className="text-xs text-muted-foreground">Owner account</p>
           </div>
+          <OwnerNavigation />
           <div className="flex min-w-0 items-center gap-1">
             <CustomerNotifications />
             <DropdownMenu>
@@ -495,19 +511,7 @@ function SellerDashboard() {
                 <DropdownMenuLabel>{profile.email}</DropdownMenuLabel>
                 <DropdownMenuSeparator />
                 <DropdownMenuItem asChild>
-                  <Link to="/seller/dashboard">My Dashboard</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/seller/my-properties">My Properties</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/seller/visits">My Site Visits</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
                   <Link to="/seller/photoshoots">My Photoshoots</Link>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild>
-                  <Link to="/seller/assistance">Property Services</Link>
                 </DropdownMenuItem>
                 <DropdownMenuItem asChild>
                   <Link to="/seller/availability">My Availability</Link>
@@ -570,17 +574,15 @@ function SellerDashboard() {
                   Track property reviews and manage your account.
                 </p>
               </div>
-              <Button disabled={activeCount >= 2} onClick={() => setShowAddProperty(true)}>
-                <Plus className="mr-2 h-4 w-4" />
-                Add property <span className="ml-1 text-xs">({activeCount}/2)</span>
-              </Button>
+              <div className="flex flex-wrap gap-2">
+                <Button asChild variant="outline">
+                  <Link to="/seller/assistance">Request Service</Link>
+                </Button>
+                <Button onClick={() => setShowAddProperty(true)}>
+                  <Plus className="mr-2 h-4 w-4" /> Add Property
+                </Button>
+              </div>
             </div>
-            {activeCount >= 2 && (
-              <p className="mt-4 rounded-lg border border-gold/30 bg-gold-soft/40 p-3 text-sm">
-                You have reached the limit of two active properties. Rejected or withdrawn
-                properties do not count.
-              </p>
-            )}
             {(propertyCorrections.length > 0 || revisionCorrections.length > 0) && (
               <section
                 aria-labelledby="owner-action-heading"
@@ -610,19 +612,18 @@ function SellerDashboard() {
             )}
             <section className="mt-6 grid gap-4 sm:grid-cols-2 lg:grid-cols-5">
               <div className="rounded-xl border bg-card p-5">
-                <p className="text-sm text-muted-foreground">Active properties</p>
+                <p className="text-sm text-muted-foreground">Total properties</p>
                 <p className="mt-2 text-3xl font-semibold text-primary">
-                  {activeCount}{" "}
-                  <span className="text-base font-normal text-muted-foreground">/ 2</span>
+                  {properties.length +
+                    applications.filter(
+                      (app) => !properties.some((property) => property.application_id === app.id),
+                    ).length}
                 </p>
               </div>
               <div className="rounded-xl border bg-card p-5">
-                <p className="text-sm text-muted-foreground">Awaiting review</p>
+                <p className="text-sm text-muted-foreground">Published properties</p>
                 <p className="mt-2 text-3xl font-semibold text-primary">
-                  {applications.filter((a) =>
-                    ["pending_review", "under_verification", "ready_to_publish"].includes(a.status),
-                  ).length +
-                    properties.filter((p) => p.revision?.status === "pending_review").length}
+                  {properties.filter((property) => property.status === "published").length}
                 </p>
               </div>
               <div className="rounded-xl border bg-card p-5">
@@ -652,21 +653,20 @@ function SellerDashboard() {
                 </p>
               </Link>
               <Link
-                to="/seller/photoshoots"
+                to="/seller/my-properties"
                 className="rounded-xl border bg-card p-5 hover:bg-secondary"
               >
-                <p className="text-sm text-muted-foreground">Photoshoots needing attention</p>
+                <p className="text-sm text-muted-foreground">Property views</p>
                 <p className="mt-2 text-3xl font-semibold text-primary">
-                  {
-                    appointments.filter(
-                      (item) =>
-                        item.kind === "shoot" &&
-                        ["requested", "proposed", "awaiting_confirmation"].includes(item.status),
-                    ).length
-                  }
+                  {activity
+                    ? Object.values(activity).reduce((total, item) => total + item.views, 0)
+                    : "—"}
                 </p>
               </Link>
             </section>
+            <div className="mt-6">
+              <OwnerAgenda />
+            </div>
             <section className="mt-6 rounded-xl border bg-card p-5">
               <h2 className="text-lg font-semibold text-primary">Manage your account</h2>
               <div className="mt-3 flex flex-wrap gap-3 text-sm">

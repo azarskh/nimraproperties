@@ -38,6 +38,8 @@ it("submits both services from the WhatsApp-linked public form with website sour
   });
   fireEvent.change(screen.getByLabelText("Mobile number"), { target: { value: "9000987654" } });
   fireEvent.click(screen.getByRole("checkbox", { name: /Nimra may follow up/ }));
+  expect(screen.getByRole("button", { name: "Request services" })).toBeDisabled();
+  fireEvent.click(screen.getByRole("checkbox", { name: /I have read and agree/ }));
   fireEvent.click(screen.getByRole("button", { name: "Request services" }));
   await waitFor(() =>
     expect(onSaved).toHaveBeenCalledWith(
@@ -46,8 +48,11 @@ it("submits both services from the WhatsApp-linked public form with website sour
     ),
   );
   expect(rpc).toHaveBeenCalledWith(
-    "submit_concierge_services",
+    "submit_concierge_services_with_terms",
     expect.objectContaining({
+      terms_version: "2027-01-02-v2",
+      accepted_terms: true,
+      assisted: false,
       form: expect.objectContaining({
         source: "website",
         contact_via: "whatsapp",

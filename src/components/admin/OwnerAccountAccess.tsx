@@ -11,6 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
+import { collectionReceipt } from "@/lib/concierge";
 import { productionOrigin } from "@/lib/production-url";
 import { prepareOwnerRecovery } from "@/lib/owner-activation.functions";
 import { supabase } from "@/integrations/supabase/client";
@@ -29,6 +30,7 @@ export function OwnerAccountAccess({
   alternate,
   address,
   active,
+  drafts = [],
   reload,
 }: {
   id: string;
@@ -39,8 +41,11 @@ export function OwnerAccountAccess({
   alternate: string | null;
   address: string | null;
   active: boolean;
+  drafts?: { id: string; title: string }[];
   reload: () => Promise<void>;
 }) {
+  const [draftId, setDraftId] = useState("");
+  const [reviewLink, setReviewLink] = useState("");
   const [verified, setVerified] = useState(false);
   const [link, setLink] = useState("");
   const [busy, setBusy] = useState(false);
@@ -62,6 +67,7 @@ export function OwnerAccountAccess({
   }, [id, active]);
   function resetLink() {
     setLink("");
+    setReviewLink("");
     setVerified(false);
   }
   async function prepare() {
@@ -109,6 +115,47 @@ export function OwnerAccountAccess({
       setBusy(false);
     }
   }
+  async function loadReviewLink() {
+    if (!draftId || !verified || busy) return;
+    setBusy(true);
+    setReviewLink("");
+    setNotice(undefined);
+    try {
+      const status = await supabase.rpc("admin_concierge_listing_status", { property: draftId });
+      const review = z
+        .object({
+          id: z.string().uuid(),
+          recoverable: z.literal(true),
+          stale: z.literal(false),
+          revoked: z.literal(false),
+          recipient_changed: z.literal(false),
+          expires_at: z.string(),
+        })
+        .safeParse(status.data);
+      if (status.error || !review.success || Date.parse(review.data.expires_at) <= Date.now())
+        throw Error();
+      const result = await supabase.rpc("admin_get_concierge_listing_review_link", {
+        property: draftId,
+        expected_review: review.data.id,
+        prepare_legacy: false,
+      });
+      const parsed = collectionReceipt.safeParse(result.data);
+      if (result.error || !parsed.success || parsed.data.id !== review.data.id) throw Error();
+      setReviewLink(`${productionOrigin}/listing-review/${parsed.data.id}#${parsed.data.token}`);
+      setNotice({
+        error: false,
+        text: "Existing review link added. Its previous links remain valid.",
+      });
+    } catch {
+      setNotice({
+        error: true,
+        text: "No current copyable link for that draft. Open its property record to review the link status.",
+      });
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function changeActive() {
     if (busy) return;
     if (
@@ -326,6 +373,52 @@ export function OwnerAccountAccess({
               </Button>
             )}
           </div>
+          {drafts.length > 0 && (user || link) && (
+            <div className="space-y-2 rounded-lg border p-3">
+              <h3 className="text-sm font-semibold">Prepare account and property review message</h3>
+              <label className="block space-y-1 text-sm">
+                <span>Draft with a current private review link</span>
+                <select
+                  className="block w-full rounded-md border bg-background px-3"
+                  value={draftId}
+                  onChange={(event) => {
+                    setDraftId(event.target.value);
+                    setReviewLink("");
+                  }}
+                >
+                  <option value="">Choose a draft</option>
+                  {drafts.map((draft) => (
+                    <option key={draft.id} value={draft.id}>
+                      {draft.title}
+                    </option>
+                  ))}
+                </select>
+              </label>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={!draftId || !verified || busy}
+                onClick={() => void loadReviewLink()}
+              >
+                Add existing review link
+              </Button>
+              {reviewLink && verified && (
+                <AdminContactActions
+                  phone={phone}
+                  path="/list-property"
+                  showNumber={false}
+                  message={[
+                    "Hello, this is Nimra Properties.",
+                    user
+                      ? `1. Sign in to manage your properties, activity, enquiries, visits and services: ${productionOrigin}/owner/login`
+                      : `1. Recommended: Set your password once to manage your properties, activity, enquiries, visits and services: ${link}`,
+                    `2. Review your property details and photos, make corrections and submit for Nimra’s approval. You can review without signing in: ${reviewLink}`,
+                  ].join("\n\n")}
+                />
+              )}
+            </div>
+          )}
           {link && (
             <div className="space-y-2">
               <label className="block space-y-1 text-sm">

@@ -1,3 +1,13 @@
+import { TermsConsent } from "@/components/TermsConsent";
+import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
+import { useBlankFormTracking } from "@/lib/shared-form-tracking";
+import { ListingTypeChoice } from "@/components/property/ListingTypeChoice";
+import {
+  OwnerDocumentation,
+  PrivateLocationFields,
+} from "@/components/property/OwnerDocumentation";
+import { privateIntakeKeys } from "@/lib/private-listing-intake";
+import { LocalityInput } from "@/components/property/LocalityInput";
 import { ownerIntakeSteps } from "@/lib/owner-intake";
 import { OwnerIntakeProgress } from "@/components/property/OwnerIntakeProgress";
 import { productionOrigin } from "@/lib/production-url";
@@ -21,9 +31,8 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
 import { supabase } from "@/integrations/supabase/client";
-import { BHK_OPTIONS, CONTACT, telHref, waHref } from "@/lib/constants";
-import { propertyDetailFieldCopy } from "@/lib/property-detail-field";
-import { propertyTypesFor, type PhotoCategory } from "@/lib/property-listing";
+import { CONTACT, telHref, waHref } from "@/lib/constants";
+import { type PhotoCategory } from "@/lib/property-listing";
 import { AmenitySelector } from "@/components/property/AmenitySelector";
 import { PhotoPreviewGrid } from "@/components/property/PhotoPreviewGrid";
 
@@ -49,6 +58,8 @@ const schema = z.object({
   category: z.enum(["residential", "commercial", "plot"]),
   purpose: z.enum(["sell", "rent", "lease"]),
   property_type: z.string().min(1).max(60),
+  city: z.string().trim().min(2).max(100),
+  project_name: z.string().trim().max(120),
   locality: z.string().trim().min(2, "Add the locality").max(100),
   expected_price: z.preprocess(
     (v) => (v === "" ? undefined : v),
@@ -68,6 +79,8 @@ type FormState = {
   category: "residential" | "commercial" | "plot";
   purpose: "sell" | "rent" | "lease";
   property_type: string;
+  city: string;
+  project_name: string;
   locality: string;
   expected_price: string;
   carpet_area: string;
@@ -82,12 +95,15 @@ type FormState = {
 const DRAFT_KEY = "nimra:public-owner-listing:v1";
 
 function ListProperty() {
+  const bindSharedSubmission = useBlankFormTracking("blank_owner");
   const navigate = useNavigate();
   const [f, setF] = useState<FormState>({
     title: "",
     category: "residential",
     purpose: "sell",
-    property_type: "Apartment",
+    property_type: "",
+    city: "Pune",
+    project_name: "",
     locality: "",
     expected_price: "",
     carpet_area: "",
@@ -127,13 +143,14 @@ function ListProperty() {
         .catch("residential")
         .parse(fields?.["category"]);
       const purpose = z.enum(["sell", "rent", "lease"]).catch("sell").parse(fields?.["purpose"]);
-      const types = propertyTypesFor(category);
       setF((current) => ({
         ...current,
         title: fields?.["title"] ?? "",
         category,
         purpose,
-        property_type: types.find((type) => type === fields?.["property_type"]) ?? types[0] ?? "",
+        property_type: fields?.["property_type"] ?? "",
+        city: fields?.["city"] || "Pune",
+        project_name: fields?.["project_name"] ?? "",
         locality: fields?.["locality"] ?? "",
         expected_price: fields?.["expected_price"] ?? "",
         carpet_area: fields?.["carpet_area"] ?? "",
@@ -160,7 +177,7 @@ function ListProperty() {
   const [password, setPassword] = useState("");
   const [terms, setTerms] = useState(() => readTerms());
   const [busy, setBusy] = useState(false);
-  const detailField = propertyDetailFieldCopy(f.category);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const set =
     (k: keyof FormState) =>
     (e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) =>
@@ -202,6 +219,8 @@ function ListProperty() {
       category,
       purpose,
       property_type,
+      city,
+      project_name,
       locality,
       expected_price,
       carpet_area,
@@ -217,6 +236,8 @@ function ListProperty() {
             category,
             purpose,
             property_type,
+            city,
+            project_name,
             locality,
             expected_price,
             carpet_area,
@@ -224,7 +245,14 @@ function ListProperty() {
             description,
           },
           amenities,
-          values: terms.values,
+          values: Object.fromEntries(
+            Object.entries(terms.values).filter(
+              ([key]) =>
+                !key.startsWith("doc_") &&
+                !privateIntakeKeys.some((privateKey) => privateKey === key) &&
+                !["minimum", "notes"].includes(key),
+            ),
+          ),
           mediaPlan,
         }),
       );
@@ -237,6 +265,8 @@ function ListProperty() {
   }
 
   async function submitProperty(userId: string, email?: string) {
+    if (!termsAccepted)
+      return void toast.error("Accept the current Nimra terms before submitting.");
     const parsed = schema.safeParse(f);
     if (!parsed.success) {
       toast.error(parsed.error.issues[0]?.message ?? "Please check the form.");
@@ -260,6 +290,7 @@ function ListProperty() {
       const p = parsed.data;
       const details = {
         description: p.description ?? "",
+        project_name: p.project_name,
         address: p.address ?? "",
         carpet_area: p.category === "plot" ? null : (p.carpet_area ?? null),
         ...termsPayload(terms, p.category, p.purpose),
@@ -274,22 +305,27 @@ function ListProperty() {
         submitted_from: "seller_portal",
         media_plan: mediaPlan,
       };
-      const { error } = await supabase.rpc("submit_seller_application", {
-        _data: {
-          title: p.title,
-          category: p.category,
-          purpose: p.purpose,
-          property_type: p.property_type,
-          locality: p.locality,
-          city: "Pune",
-          expected_price: p.expected_price ?? null,
-          details,
-          photo_paths: uploaded,
-          owner_name: p.owner_name,
-          owner_phone: p.owner_phone,
-          owner_email: email || accountEmail || p.owner_email || null,
+      const { data: applicationId, error } = await supabase.rpc(
+        "submit_seller_application_with_terms",
+        {
+          terms_version: NIMRA_TERMS_VERSION,
+          accepted_terms: termsAccepted,
+          _data: {
+            title: p.title,
+            category: p.category,
+            purpose: p.purpose,
+            property_type: p.property_type,
+            locality: p.locality,
+            city: p.city,
+            expected_price: p.expected_price ?? null,
+            details,
+            photo_paths: uploaded,
+            owner_name: p.owner_name,
+            owner_phone: p.owner_phone,
+            owner_email: email || accountEmail || p.owner_email || null,
+          },
         },
-      });
+      );
       if (error) throw error;
       try {
         sessionStorage.removeItem(DRAFT_KEY);
@@ -297,18 +333,13 @@ function ListProperty() {
         // Draft storage may be unavailable.
       }
       uploaded.length = 0;
+      if (applicationId) await bindSharedSubmission(applicationId);
       toast.success("Your property is with our team for review.");
       await navigate({ to: "/seller/dashboard" });
     } catch (error) {
       if (uploaded.length) await supabase.storage.from("property-photos").remove(uploaded);
-      const message = error instanceof Error ? error.message : "Could not submit your property.";
       toast.error(
-        message.includes("seller_listing_limit_reached")
-          ? "You already have two active properties. Contact Nimra Properties if you need help."
-          : authMessage(
-              error,
-              "Could not send the listing. Your details are still here. Try signing in and submitting again.",
-            ),
+        authMessage(error, "Could not send the listing. Your details are still here. Try again."),
       );
     } finally {
       setBusy(false);
@@ -396,27 +427,10 @@ function ListProperty() {
           placeholder="e.g. 2 BHK apartment in Dhanori"
         />
       </div>
-      <div className="space-y-1.5">
-        <Label htmlFor="property-category">Category *</Label>
-        <select
-          id="property-category"
-          className={sel}
-          value={f.category}
-          onChange={(event) => {
-            const category = event.target.value as FormState["category"];
-            setF((current) => ({
-              ...current,
-              category,
-              property_type: propertyTypesFor(category)[0] ?? "",
-              bhk: "",
-            }));
-          }}
-        >
-          <option value="residential">Residential</option>
-          <option value="commercial">Commercial</option>
-          <option value="plot">Plot / Land</option>
-        </select>
-      </div>
+      <ListingTypeChoice
+        value={f}
+        onChange={(choice) => setF((current) => ({ ...current, ...choice }))}
+      />
       <div className="space-y-1.5">
         <Label htmlFor="listing-purpose">Listing purpose *</Label>
         <select id="listing-purpose" className={sel} value={f.purpose} onChange={set("purpose")}>
@@ -426,21 +440,20 @@ function ListProperty() {
         </select>
       </div>
       <div className="space-y-1.5">
-        <Label htmlFor="property-type">Property type *</Label>
-        <select
-          id="property-type"
-          className={sel}
-          value={f.property_type}
-          onChange={set("property_type")}
-        >
-          {propertyTypesFor(f.category).map((t) => (
-            <option key={t}>{t}</option>
-          ))}
-        </select>
+        <Label htmlFor="property-city">City *</Label>
+        <Input
+          id="property-city"
+          value={f.city}
+          onChange={set("city")}
+          required
+          minLength={2}
+          maxLength={100}
+        />
       </div>
       <div className="space-y-1.5">
         <Label htmlFor="property-locality">Locality *</Label>
-        <Input
+        <LocalityInput
+          city={f.city}
           id="property-locality"
           required
           minLength={2}
@@ -450,9 +463,19 @@ function ListProperty() {
         />
       </div>
       <div className="space-y-1.5 md:col-span-2">
+        <Label htmlFor="listing-project">Society or building name (optional)</Label>
+        <Input
+          id="listing-project"
+          value={f.project_name}
+          onChange={set("project_name")}
+          maxLength={120}
+        />
+      </div>
+      <div className="space-y-1.5 md:col-span-2">
         <Label htmlFor="address">Property address (shared with Nimra team)</Label>
         <Input id="address" value={f.address} onChange={set("address")} />
       </div>
+      <PrivateLocationFields value={terms} onChange={setTerms} />
     </>,
     <>
       {f.category !== "plot" && (
@@ -476,28 +499,6 @@ function ListProperty() {
         value={terms}
         onChange={setTerms}
       />
-      <div className="space-y-1.5">
-        <Label htmlFor="bedrooms">{detailField.label}</Label>
-        {f.category === "residential" ? (
-          <select id="bedrooms" className={sel} value={f.bhk} onChange={set("bhk")}>
-            <option value="">Select configuration</option>
-            {BHK_OPTIONS.filter((option) => option !== "Not applicable" && option !== "5+ BHK").map(
-              (option) => (
-                <option key={option} value={option}>
-                  {option}
-                </option>
-              ),
-            )}
-          </select>
-        ) : (
-          <Input
-            id="bedrooms"
-            value={f.bhk}
-            onChange={set("bhk")}
-            placeholder={detailField.placeholder}
-          />
-        )}
-      </div>
       <div className="space-y-2 md:col-span-2">
         <Label>Amenities</Label>
         <p className="text-xs text-muted-foreground">
@@ -579,6 +580,12 @@ function ListProperty() {
         published.
       </p>
     </>,
+    <OwnerDocumentation
+      category={f.category}
+      purpose={f.purpose}
+      value={terms}
+      onChange={setTerms}
+    />,
     <>
       <div className="space-y-1.5">
         <Label htmlFor="owner-name">Name *</Label>
@@ -619,6 +626,14 @@ function ListProperty() {
           {mediaPlan === "nimra_photoshoot" ? "Photography requested" : "Owner photos"}
         </p>
         <p className="mt-2 text-muted-foreground">Select a completed step above to make changes.</p>
+      </div>
+      <div className="col-span-full">
+        <TermsConsent
+          checked={termsAccepted}
+          onCheckedChange={setTermsAccepted}
+          action="submit your property"
+          disabled={busy}
+        />
       </div>
       <OwnerListingOptions
         part="agreement"
@@ -680,6 +695,8 @@ function ListProperty() {
                       return setStepError("Load the current Owner agreement before continuing.");
                     if (consent.agreement && !consent.accepted)
                       return setStepError("Read and accept the Owner agreement before submitting.");
+                    if (!termsAccepted)
+                      return setStepError("Accept the current Nimra terms before submitting.");
                     setAccountEmail(f.owner_email);
                     void submitAsCurrentOwner();
                   }

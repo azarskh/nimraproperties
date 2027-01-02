@@ -1,9 +1,12 @@
+import { OwnerAgenda } from "@/components/seller/OwnerAgenda";
+import { ownerCurrentReview } from "@/lib/owner-portfolio";
+import type { z } from "zod";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { SellerAccountShell } from "@/components/seller/SellerAccountShell";
 import { StatusBadge } from "@/components/ui/status-badge";
 import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
-import { TermsSummary } from "@/components/property/ListingTerms";
+import { SellerAvailability, TermsSummary } from "@/components/property/ListingTerms";
 import { Engagement } from "@/components/property/Engagement";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json, Tables } from "@/integrations/supabase/types";
@@ -40,7 +43,12 @@ type RecordView = {
 
 function SellerProperty() {
   const { propertyId } = Route.useParams();
+  const [section, setSection] = useState<"overview" | "activity" | "availability" | "services">(
+    "overview",
+  );
+  const [version, reload] = useState(0);
   const [record, setRecord] = useState<RecordView | null>(null);
+  const [ownerReview, setOwnerReview] = useState<z.infer<typeof ownerCurrentReview> | null>();
   const [urls, setUrls] = useState<Record<string, string>>({});
   const [loading, setLoading] = useState(true);
   const [failed, setFailed] = useState(false);
@@ -116,6 +124,13 @@ function SellerProperty() {
         };
       }
       setRecord(next);
+      if (owned?.status === "draft") {
+        const result = await supabase.rpc("my_current_property_review", { property: owned.id });
+        if (active) {
+          const parsed = ownerCurrentReview.safeParse(result.data);
+          if (!result.error) setOwnerReview(parsed.success ? parsed.data : null);
+        }
+      }
       if (next?.photos.length) {
         const signed = await supabase.storage
           .from("property-photos")
@@ -133,7 +148,7 @@ function SellerProperty() {
     return () => {
       active = false;
     };
-  }, [propertyId]);
+  }, [propertyId, version]);
   return (
     <SellerAccountShell>
       <Link to="/seller/my-properties" className="text-sm text-primary underline">
@@ -163,68 +178,130 @@ function SellerProperty() {
             </div>
             <StatusBadge status={record.status} />
           </div>
+          {record.property && (
+            <nav aria-label="Property sections" className="mt-4 flex flex-wrap gap-2">
+              {(["overview", "activity", "availability", "services"] as const).map((key) => (
+                <button
+                  type="button"
+                  key={key}
+                  onClick={() => setSection(key)}
+                  aria-pressed={section === key}
+                  className="min-h-10 rounded-lg border px-3 text-sm font-medium capitalize aria-pressed:bg-primary aria-pressed:text-primary-foreground"
+                >
+                  {key === "availability" ? "Visit availability" : key}
+                </button>
+              ))}
+            </nav>
+          )}
           <div className="mt-6 grid gap-6 lg:grid-cols-[1fr_18rem]">
             <div className="space-y-6">
-              <section className="rounded-xl border bg-card p-5">
-                <h2 className="text-lg font-semibold text-primary">Photos</h2>
-                {record.photos.length ? (
-                  <div className="mt-4 grid gap-3 sm:grid-cols-2">
-                    {record.photos.map((path, index) =>
-                      urls[path] ? (
-                        <img
-                          key={path}
-                          src={urls[path]}
-                          alt={`${record.title}, photo ${index + 1}`}
-                          className="aspect-[4/3] w-full rounded-lg object-cover"
-                        />
-                      ) : (
-                        <div
-                          key={path}
-                          className="grid aspect-[4/3] place-items-center rounded-lg bg-secondary text-sm"
-                        >
-                          Photo unavailable
-                        </div>
-                      ),
-                    )}
-                  </div>
-                ) : (
-                  <p className="mt-3 text-sm text-muted-foreground">No photos uploaded.</p>
-                )}
-              </section>
-              <section className="rounded-xl border bg-card p-5">
-                <h2 className="text-lg font-semibold text-primary">Property details</h2>
-                <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
-                  {[
-                    ["Category", record.category],
-                    ["Purpose", record.purpose],
-                    ["Type", record.propertyType],
-                    [
-                      "Expected price",
-                      record.price == null
-                        ? "—"
-                        : `₹${Number(record.price).toLocaleString("en-IN")}`,
-                    ],
-                    ["Carpet area", record.carpet ? `${record.carpet} sq ft` : "—"],
-                    ["Built-up area", record.builtup ? `${record.builtup} sq ft` : "—"],
-                  ].map(([label, value]) => (
-                    <div key={label}>
-                      <dt className="text-muted-foreground">{label}</dt>
-                      <dd className="mt-1 font-medium capitalize">{value}</dd>
-                    </div>
-                  ))}
-                </dl>
-                {record.description && (
-                  <p className="mt-5 whitespace-pre-wrap text-sm">{record.description}</p>
-                )}
-                <div className="mt-5">
-                  <TermsSummary data={record.property ?? record.details} />
-                </div>
-              </section>
-              {record.property && (
+              {section === "overview" && (
                 <>
-                  <WalkthroughPanel property={record.property.id} />
-                  <Engagement id={record.property.id} />
+                  <section className="rounded-xl border bg-card p-5">
+                    <h2 className="text-lg font-semibold text-primary">Photos</h2>
+                    {record.photos.length ? (
+                      <div className="mt-4 grid gap-3 sm:grid-cols-2">
+                        {record.photos.map((path, index) =>
+                          urls[path] ? (
+                            <img
+                              key={path}
+                              src={urls[path]}
+                              alt={`${record.title}, photo ${index + 1}`}
+                              className="aspect-[4/3] w-full rounded-lg object-cover"
+                            />
+                          ) : (
+                            <div
+                              key={path}
+                              className="grid aspect-[4/3] place-items-center rounded-lg bg-secondary text-sm"
+                            >
+                              Photo unavailable
+                            </div>
+                          ),
+                        )}
+                      </div>
+                    ) : (
+                      <p className="mt-3 text-sm text-muted-foreground">No photos uploaded.</p>
+                    )}
+                  </section>
+                  <section className="rounded-xl border bg-card p-5">
+                    <h2 className="text-lg font-semibold text-primary">Property details</h2>
+                    <dl className="mt-4 grid gap-4 text-sm sm:grid-cols-2">
+                      {[
+                        ["Category", record.category],
+                        ["Purpose", record.purpose],
+                        ["Type", record.propertyType],
+                        [
+                          "Expected price",
+                          record.price == null
+                            ? "—"
+                            : `₹${Number(record.price).toLocaleString("en-IN")}`,
+                        ],
+                        ["Carpet area", record.carpet ? `${record.carpet} sq ft` : "—"],
+                        ["Built-up area", record.builtup ? `${record.builtup} sq ft` : "—"],
+                      ].map(([label, value]) => (
+                        <div key={label}>
+                          <dt className="text-muted-foreground">{label}</dt>
+                          <dd className="mt-1 font-medium capitalize">{value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                    {record.description && (
+                      <p className="mt-5 whitespace-pre-wrap text-sm">{record.description}</p>
+                    )}
+                    <div className="mt-5">
+                      <TermsSummary data={record.property ?? record.details} />
+                    </div>
+                  </section>
+                  {record.property && <WalkthroughPanel property={record.property.id} />}
                 </>
+              )}
+              {record.property && section === "activity" && (
+                <div className="space-y-4">
+                  <Engagement id={record.property.id} cards />
+                  <OwnerAgenda property={record.property.id} />
+                </div>
+              )}
+              {record.property && section === "availability" && (
+                <section className="rounded-xl border bg-card p-5">
+                  <h2 className="font-semibold text-primary">Availability preferences</h2>
+                  <SellerAvailability
+                    key={record.property.updated_at}
+                    property={record.property}
+                    refresh={async () => {
+                      reload((current) => current + 1);
+                    }}
+                  />
+                </section>
+              )}
+              {record.property && section === "services" && (
+                <section className="rounded-xl border bg-card p-5">
+                  <h2 className="font-semibold text-primary">Services for this property</h2>
+                  <p className="mt-2 text-sm text-muted-foreground">
+                    Request help with photography, listing preparation or maintenance.
+                  </p>
+                  {record.property.status === "published" ? (
+                    <Link
+                      to="/request-service"
+                      search={{ property: record.property.id }}
+                      className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-primary underline"
+                    >
+                      Request a service for this property
+                    </Link>
+                  ) : (
+                    <Link
+                      to="/seller/assistance"
+                      className="mt-3 inline-flex min-h-10 items-center text-sm font-medium text-primary underline"
+                    >
+                      Explore Owner services
+                    </Link>
+                  )}
+                  <Link
+                    to="/seller/photoshoots"
+                    className="ml-3 inline-flex min-h-10 items-center text-sm font-medium text-primary underline"
+                  >
+                    Photoshoots
+                  </Link>
+                </section>
               )}
             </div>
             <aside className="space-y-4">
@@ -243,14 +320,33 @@ function SellerProperty() {
                     The live listing has changed. Start a new edit from its latest version.
                   </p>
                 )}
-                {record.property && record.property.revision?.status !== "pending_review" && (
-                  <a
-                    href={`/seller/dashboard?edit=${record.id}`}
-                    className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
-                  >
-                    Edit Property
-                  </a>
-                )}
+                {record.status === "draft" &&
+                  ownerReview &&
+                  (ownerReview.available ? (
+                    <Link
+                      to="/listing-review/$reviewId"
+                      params={{ reviewId: ownerReview.id }}
+                      className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                    >
+                      {ownerReview.status === "awaiting_owner"
+                        ? "Edit and submit draft"
+                        : "View submitted review"}
+                    </Link>
+                  ) : (
+                    <p className="mt-3 text-sm">
+                      Ask Nimra to update the existing draft review before you edit it.
+                    </p>
+                  ))}
+                {record.property &&
+                  (record.status !== "draft" || ownerReview === null) &&
+                  record.property.revision?.status !== "pending_review" && (
+                    <a
+                      href={`/seller/dashboard?edit=${record.id}`}
+                      className="mt-4 inline-block rounded-md bg-primary px-4 py-2 text-sm font-semibold text-primary-foreground"
+                    >
+                      Edit Property
+                    </a>
+                  )}
                 {!record.property && record.status === "changes_requested" && (
                   <a
                     href={`/seller/dashboard?editApp=${record.applicationId}`}

@@ -1,12 +1,11 @@
-import { AdminContactActions } from "@/components/admin/AdminContactActions";
+import { ServiceLineCard } from "./QueueCards";
+import { loadServiceLines, type ServiceLine } from "./queue-card-model";
 import { useEffect, useState } from "react";
-import { Link, useNavigate } from "@tanstack/react-router";
-import type { z } from "zod";
-import { serviceQueueEntry } from "@/lib/concierge";
+import { useNavigate } from "@tanstack/react-router";
+
 import { productionOrigin } from "@/lib/production-url";
 import { Button } from "@/components/ui/button";
 import { ServiceRequestForm } from "@/components/concierge/ServiceRequestForm";
-import { supabase } from "@/integrations/supabase/client";
 
 export function ConciergeServiceQueue({
   initiallyOpen = false,
@@ -20,19 +19,29 @@ export function ConciergeServiceQueue({
   const navigate = useNavigate();
   const [open, setOpen] = useState(initiallyOpen);
   const [adding, setAdding] = useState(startCreating);
-  const [items, setItems] = useState<z.infer<typeof serviceQueueEntry>[]>();
+  const [items, setItems] = useState<ServiceLine[]>();
   const [failed, setFailed] = useState(false);
+  const [query, setQuery] = useState("");
+  const [status, setStatus] = useState("all");
+  const visible = items?.filter(
+    (item) =>
+      (status === "all" || status === item.status) &&
+      [
+        item.title,
+        item.parent.reference,
+        item.parent.full_name,
+        item.parent.location,
+        item.parent.phone,
+      ].some((value) => value.toLowerCase().includes(query.trim().toLowerCase())),
+  );
   const [copied, setCopied] = useState("");
   const publicForm = new URL("/request-service?via=whatsapp", productionOrigin).href;
   useEffect(() => {
-    if (!open) return;
+    if (!open && !alwaysOpen) return;
     let active = true;
-    void supabase.rpc("admin_concierge_service_queue").then(
-      ({ data, error }) => {
-        if (!active) return;
-        const parsed = serviceQueueEntry.array().safeParse(data);
-        setFailed(!!error || !parsed.success);
-        setItems(parsed.success ? parsed.data : []);
+    void loadServiceLines().then(
+      (rows) => {
+        if (active) setItems(rows);
       },
       () => {
         if (active) setFailed(true);
@@ -41,7 +50,7 @@ export function ConciergeServiceQueue({
     return () => {
       active = false;
     };
-  }, [open]);
+  }, [open, alwaysOpen]);
   return (
     <section className="my-5 rounded-xl border bg-card p-4">
       {alwaysOpen ? (
@@ -102,35 +111,39 @@ export function ConciergeServiceQueue({
                 }}
               />
             )}
+            <div className="flex flex-wrap gap-2">
+              <input
+                aria-label="Search service requests"
+                placeholder="Search service, reference or contact"
+                value={query}
+                onChange={(e) => setQuery(e.target.value)}
+                className="min-h-11 min-w-0 flex-1 rounded-md border bg-background px-3 text-sm"
+              />
+              <select
+                aria-label="Service request status"
+                value={status}
+                onChange={(e) => setStatus(e.target.value)}
+                className="min-h-11 rounded-md border bg-background px-3 text-sm"
+              >
+                <option value="all">All statuses</option>
+                {["new", "contacted", "quoted", "closed", "cancelled"].map((value) => (
+                  <option key={value} value={value}>
+                    {value}
+                  </option>
+                ))}
+              </select>
+            </div>
             {failed ? (
               <p role="alert">Services could not load.</p>
-            ) : !items ? (
+            ) : !visible ? (
               <p role="status">Loading requests…</p>
-            ) : items.length === 0 ? (
-              <p>No concierge service requests.</p>
+            ) : visible.length === 0 ? (
+              <p>No service requests match these filters.</p>
             ) : (
-              <ul className="divide-y">
-                {items.map((item) => (
-                  <li key={item.id} className="flex flex-wrap justify-between gap-2 py-2 text-sm">
-                    <Link
-                      to="/admin/service-requests/$requestId"
-                      params={{ requestId: item.id }}
-                      className="font-medium text-primary underline"
-                    >
-                      {item.reference} · {item.full_name}
-                    </Link>
-                    <span>
-                      {item.location} · <span className="capitalize">{item.source}</span>
-                    </span>
-                    <AdminContactActions
-                      phone={item.phone}
-                      path="/request-service"
-                      message={
-                        "Hello! Nimra Properties has received your service request (" +
-                        item.reference +
-                        "). We will review it and share your quotation shortly."
-                      }
-                    />
+              <ul className="grid gap-3 lg:grid-cols-2">
+                {visible.map((item) => (
+                  <li key={item.id}>
+                    <ServiceLineCard item={item} />
                   </li>
                 ))}
               </ul>

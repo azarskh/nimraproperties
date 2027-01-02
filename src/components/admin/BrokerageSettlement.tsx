@@ -26,6 +26,7 @@ const schema = z.object({
       reference: z.string(),
       property_reference: z.string(),
       owner_due: z.number(),
+      cancelled_after_closure_at: z.string().nullable().optional(),
       seeker_due: z.number(),
       adjustment: z.number(),
       excess: z.number(),
@@ -89,59 +90,68 @@ export function BrokerageSettlement({ appointment }: { appointment: string }) {
             {settlement.reference} · {settlement.property_reference}
           </summary>
           <div className="mt-2 space-y-2">
-            <p>
-              Owner due {money.format(settlement.owner_due / 100)} · Seeker due{" "}
-              {money.format(settlement.seeker_due / 100)}
-            </p>
+            {!settlement.cancelled_after_closure_at && (
+              <p>
+                Owner due {money.format(settlement.owner_due / 100)} · Seeker due{" "}
+                {money.format(settlement.seeker_due / 100)}
+              </p>
+            )}
             <p>Visit fee adjustment {money.format(settlement.adjustment / 100)}</p>
             {!!settlement.excess && (
               <p>Excess fees for review: {money.format(settlement.excess / 100)}</p>
             )}
-            {(settlement.owner_due > 0 || settlement.seeker_due > 0) && (
-              <form
-                className="space-y-2"
-                onSubmit={(event) => {
-                  event.preventDefault();
-                  const form = new FormData(event.currentTarget);
-                  void save(
-                    () =>
-                      supabase.rpc("record_brokerage_receipt", {
-                        settlement: settlement.id,
-                        party: String(form.get("party")),
-                        paid_paise: inPaise(form.get("paid")),
-                        reference: String(form.get("reference")),
-                        received: dateInIst(form.get("received")),
-                      }),
-                    "Brokerage receipt recorded",
-                  );
-                }}
-              >
-                <label className="block">
-                  <span>Payer</span>
-                  <select
-                    name="party"
-                    className="block h-10 w-full rounded border bg-background px-3 pr-9"
-                    required
-                  >
-                    {settlement.seeker_due > 0 && <option value="seeker">Property Seeker</option>}
-                    {settlement.owner_due > 0 && <option value="owner">Property Owner</option>}
-                  </select>
-                </label>
-                <label className="block">
-                  Verified amount received (₹)
-                  <Input name="paid" type="number" min="0.01" step="0.01" required />
-                </label>
-                <label className="block">
-                  Receipt reference
-                  <Input name="reference" required maxLength={35} />
-                </label>
-                <label className="block">
-                  Received at (IST)
-                  <Input name="received" type="datetime-local" required />
-                </label>
-                <Button disabled={busy}>Record brokerage receipt</Button>
-              </form>
+            {settlement.cancelled_after_closure_at && (
+              <p className="text-sm font-medium">
+                Cancelled after closure. Review refund in Deals and brokerage; do not record further
+                receipts.
+              </p>
             )}
+            {!settlement.cancelled_after_closure_at &&
+              (settlement.owner_due > 0 || settlement.seeker_due > 0) && (
+                <form
+                  className="space-y-2"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    const form = new FormData(event.currentTarget);
+                    void save(
+                      () =>
+                        supabase.rpc("record_brokerage_receipt", {
+                          settlement: settlement.id,
+                          party: String(form.get("party")),
+                          paid_paise: inPaise(form.get("paid")),
+                          reference: String(form.get("reference")),
+                          received: dateInIst(form.get("received")),
+                        }),
+                      "Brokerage receipt recorded",
+                    );
+                  }}
+                >
+                  <label className="block">
+                    <span>Payer</span>
+                    <select
+                      name="party"
+                      className="block h-10 w-full rounded border bg-background px-3 pr-9"
+                      required
+                    >
+                      {settlement.seeker_due > 0 && <option value="seeker">Property Seeker</option>}
+                      {settlement.owner_due > 0 && <option value="owner">Property Owner</option>}
+                    </select>
+                  </label>
+                  <label className="block">
+                    Verified amount received (₹)
+                    <Input name="paid" type="number" min="0.01" step="0.01" required />
+                  </label>
+                  <label className="block">
+                    Receipt reference
+                    <Input name="reference" required maxLength={35} />
+                  </label>
+                  <label className="block">
+                    Received at (IST)
+                    <Input name="received" type="datetime-local" required />
+                  </label>
+                  <Button disabled={busy}>Record brokerage receipt</Button>
+                </form>
+              )}
           </div>
         </details>
       ))}

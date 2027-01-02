@@ -1,3 +1,4 @@
+import { documentKeys, privateIntakeKeys, privateListingIntake } from "./private-listing-intake";
 export const days = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 export const periods = ["Monthly", "Quarterly", "Half-yearly", "Yearly"];
 export const propertyAgeOptions = [
@@ -102,8 +103,13 @@ export function readTerms(input?: unknown): Terms {
     priv = obj(row["private_pricing"]),
     v = obj(row["visit_availability"]);
   const values: Fields = {};
-  for (const key of ["maintenance", "deposit", "builtup_area"]) values[key] = str(row[key]);
+  for (const key of ["maintenance", "deposit", "builtup_area", "parking"])
+    values[key] = str(row[key]);
   for (const key of existingSpecificationKeys) values[key] = str(row[key]);
+  const intake = obj(priv["owner_intake"]);
+  const documents = obj(intake["documents"]);
+  for (const key of privateIntakeKeys) values[key] = str(intake[key]);
+  for (const key of documentKeys) values["doc_" + key] = str(documents[key]);
   for (const key of ["minimum", "notes"]) values[key] = str(priv[key]);
   for (const key of [
     "agreement_months",
@@ -172,6 +178,7 @@ export function termsPayload({ values: f, visits }: Terms, category: string, pur
   }
   return {
     facing: f["facing"]?.trim() || null,
+    parking: f["parking"]?.trim() || null,
     furnishing: f["furnishing"]?.trim() || null,
     property_age: f["property_age"]?.trim() || null,
     possession_status: f["possession_status"]?.trim() || null,
@@ -193,7 +200,11 @@ export function termsPayload({ values: f, visits }: Terms, category: string, pur
       plot_area: plot ? num("plot_area") : null,
       plot_unit: plot ? f["plot_unit"] || "sq. ft." : null,
     },
-    private_pricing: { minimum: num("minimum"), notes: f["notes"] || "" },
+    private_pricing: {
+      minimum: num("minimum"),
+      notes: f["notes"] || "",
+      owner_intake: privateListingIntake(category, purpose, f),
+    },
     visit_availability: visits,
   };
 }

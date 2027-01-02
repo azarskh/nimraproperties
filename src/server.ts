@@ -97,7 +97,15 @@ export default {
         return workbookExport(request);
       }
       if (pathname === "/sitemap.xml") {
-        const paths = ["/", "/about", "/contact", "/properties", "/services", "/list-property"];
+        const paths = [
+          "/",
+          "/about",
+          "/contact",
+          "/properties",
+          "/services",
+          "/list-property",
+          "/terms",
+        ];
         const endpoint = new URL("/rest/v1/properties", process.env["SUPABASE_URL"]);
         endpoint.searchParams.set("select", "slug");
         endpoint.searchParams.set("status", "eq.published");

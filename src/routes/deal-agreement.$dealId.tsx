@@ -1,3 +1,4 @@
+import { tokenPartyFinanceSchema } from "@/lib/deal-brokerage";
 import { useEffect, useState } from "react";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { z } from "zod";
@@ -17,6 +18,9 @@ const agreement = z.object({
   status: z.string(),
   role: z.enum(["seeker", "owner"]),
   accepted: z.boolean(),
+  brokerage_stage: z.enum(["closure", "token"]).default("closure"),
+  token_confirmed_at: z.string().nullable().optional(),
+  finance: tokenPartyFinanceSchema.nullable().optional(),
 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
 
@@ -90,8 +94,52 @@ function DealAgreement() {
               {money.format(offer.value / 100)}
             </p>
             <p>
-              Your brokerage at successful closure <strong>{money.format(offer.fee / 100)}</strong>
+              {offer.brokerage_stage === "token"
+                ? "Your brokerage at documented token stage"
+                : "Your brokerage at successful closure"}{" "}
+              <strong>{money.format(offer.fee / 100)}</strong>
             </p>
+            {offer.brokerage_stage === "token" && offer.finance && (
+              <div className="space-y-2 rounded-lg border p-3 text-sm">
+                <p>Property token is paid directly between parties. Nimra does not hold it.</p>
+                <p>
+                  {["lost", "cancelled_after_closure"].includes(offer.status)
+                    ? offer.status === "cancelled_after_closure"
+                      ? "Deal was cancelled after successful closure"
+                      : "Deal did not proceed"
+                    : offer.token_confirmed_at
+                      ? "Token stage documented"
+                      : "Brokerage not yet due: both written agreements and token evidence are required."}
+                </p>
+                <p>Brokerage received: {money.format(offer.finance.paid / 100)}</p>
+                {!["lost", "cancelled_after_closure"].includes(offer.status) &&
+                  offer.token_confirmed_at && (
+                    <p>
+                      Outstanding:{" "}
+                      {money.format(Math.max(0, offer.finance.fee - offer.finance.paid) / 100)}
+                    </p>
+                  )}
+                {["lost", "cancelled_after_closure"].includes(offer.status) &&
+                  offer.finance.paid > 0 &&
+                  !offer.finance.review && (
+                    <p>
+                      Cancellation refund is awaiting individual review. No automatic deduction has
+                      been made.
+                    </p>
+                  )}
+                {offer.finance.review && (
+                  <p>
+                    Reviewed retention: {money.format(offer.finance.review.retain / 100)} · Approved
+                    refund: {money.format(offer.finance.review.refund / 100)} ·{" "}
+                    {offer.finance.review.refunded_at
+                      ? "Paid"
+                      : offer.finance.review.refund === 0
+                        ? "No refund due"
+                        : "Awaiting actual refund payment"}
+                  </p>
+                )}
+              </div>
+            )}
             <section className="space-y-2">
               <h3 className="font-semibold text-primary">Agreement {offer.version}</h3>
               <p className="whitespace-pre-wrap break-words text-sm">{offer.terms}</p>

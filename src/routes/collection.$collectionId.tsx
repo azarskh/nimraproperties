@@ -33,6 +33,7 @@ const schema = z.object({
   status: z.string(),
   properties: property.array(),
   latest_visit: conciergeVisit.nullable(),
+  visits: conciergeVisit.array().optional(),
 });
 const inr = new Intl.NumberFormat("en-IN", {
   maximumFractionDigits: 0,
@@ -103,9 +104,12 @@ function Collection() {
       active = false;
     };
   }, [collectionId, from, version]);
-  const pending =
-    record?.latest_visit &&
-    !["completed", "cancelled", "no_show"].includes(record.latest_visit.status);
+  const visits = record?.visits ?? (record?.latest_visit ? [record.latest_visit] : []);
+  const activeCount = visits.filter(
+    (v) => !["completed", "cancelled", "no_show"].includes(v.status),
+  ).length;
+  const maxSelect = Math.max(0, 3 - activeCount);
+  const pending = maxSelect === 0;
 
   return (
     <PublicLayout>
@@ -182,12 +186,12 @@ function Collection() {
                               <input
                                 type="checkbox"
                                 checked={picked}
-                                disabled={!!pending || (!picked && ids.length >= 3)}
+                                disabled={!!pending || (!picked && ids.length >= maxSelect)}
                                 onChange={(event) => {
                                   if (!item.id) return;
                                   const id = item.id;
                                   select((current) =>
-                                    event.target.checked && current.length < 3
+                                    event.target.checked && current.length < maxSelect
                                       ? [...current, id]
                                       : current.filter((selected) => selected !== id),
                                   );
@@ -208,31 +212,26 @@ function Collection() {
                 );
               })}
             </ul>
-            {record.latest_visit && (
-              <section className="space-y-3 rounded-lg border p-4">
+            {visits.map((visit) => (
+              <section key={visit.id} className="space-y-3 rounded-lg border p-4">
                 <h2 className="font-semibold">
-                  {record.latest_visit.reference}{" "}
-                  <StatusBadge status={record.latest_visit.status} />
+                  {visit.reference} <StatusBadge status={visit.status} />
                 </h2>
                 <ConciergeVisitSchedule
-                  appointment={record.latest_visit.id}
+                  appointment={visit.id}
                   token={token}
                   secret={secret}
                   onChanged={() => reload((current) => current + 1)}
                 />
-                {record.latest_visit.status === "completed" && (
-                  <VisitFeedback
-                    appointment={record.latest_visit.id}
-                    token={token}
-                    secret={secret}
-                  />
+                {visit.status === "completed" && (
+                  <VisitFeedback appointment={visit.id} token={token} secret={secret} />
                 )}
               </section>
-            )}
+            ))}
             {!pending && ids.length > 0 && (
               <>
                 <p role="status" className="text-sm">
-                  {ids.length} of 3 properties selected
+                  {ids.length} of {maxSelect} remaining properties selected
                 </p>
                 {ids.length > 1 && (
                   <button

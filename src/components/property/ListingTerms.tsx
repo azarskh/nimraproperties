@@ -19,7 +19,12 @@ import {
   type Slots,
 } from "@/lib/listing-terms";
 import { useState } from "react";
-import { FURNISHING_OPTIONS, POSSESSION_OPTIONS } from "@/lib/constants";
+import {
+  FACING_OPTIONS,
+  FURNISHING_OPTIONS,
+  PARKING_OPTIONS,
+  POSSESSION_OPTIONS,
+} from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -121,7 +126,7 @@ export function ListingTerms({
           {field("negotiable", "Price negotiable?", ["No", "Yes"])}
           {field("maintenance", "Maintenance (₹)")}
           {field("maintenance_frequency", "Maintenance frequency", periods)}
-          {field("included", "Maintenance charges", ["Separate", "Included"])}
+          {purpose !== "sell" && field("included", "Maintenance charges", ["Separate", "Included"])}
           {purpose !== "sell" && (
             <>
               {field("deposit", "Security deposit (₹)")}
@@ -196,6 +201,8 @@ export function ListingTerms({
               <div key={key}>{field(key, specificationLabels[key])}</div>
             ))}
           {category !== "plot" &&
+            field("parking", "Parking", [...new Set(["", ...PARKING_OPTIONS, f["parking"] || ""])])}
+          {category !== "plot" &&
             existingSpecificationKeys.map((key) => (
               <label key={key} className="grid gap-1 text-sm font-medium">
                 {existingSpecificationLabels[key]}
@@ -223,26 +230,13 @@ export function ListingTerms({
                       onChange({ ...value, values: { ...f, [key]: event.target.value } })
                     }
                   >
-                    {Array.from(
-                      new Set([
-                        "",
-                        "North",
-                        "North-East",
-                        "East",
-                        "South-East",
-                        "South",
-                        "South-West",
-                        "West",
-                        "North-West",
-                        f[key] || "",
-                      ]),
-                    ).map((direction) => (
+                    {Array.from(new Set(["", ...FACING_OPTIONS, f[key] || ""])).map((direction) => (
                       <option key={direction} value={direction}>
                         {direction || "Not specified"}
                       </option>
                     ))}
                   </select>
-                ) : ownerReview && (key === "furnishing" || key === "possession_status") ? (
+                ) : key === "furnishing" || (ownerReview && key === "possession_status") ? (
                   <select
                     className="h-10 rounded-md border bg-card px-3"
                     value={f[key] || ""}
@@ -321,7 +315,14 @@ export function ListingTerms({
       {pricing && (
         <div className="space-y-3 rounded-xl bg-secondary/60 p-4">
           <h3 className="font-semibold text-primary">Private · Owner and Nimra team only</h3>
-          {field("minimum", "Minimum acceptable price (₹)")}
+          {f["negotiable"] === "Yes" && (
+            <>
+              {field("minimum", "Minimum acceptable price (₹)")}
+              <p className="text-sm text-muted-foreground">
+                Nimra uses this during negotiations. Buyers and tenants won’t see it.
+              </p>
+            </>
+          )}
           {!ownerReview && (
             <label className="grid gap-1 text-sm">
               Private pricing notes
@@ -338,7 +339,15 @@ export function ListingTerms({
     </section>
   );
 }
-function Availability({ value: v, change }: { value: Slots; change: (v: Slots) => void }) {
+export function Availability({
+  value: v,
+  change,
+  timingOnly = false,
+}: {
+  value: Slots;
+  change: (v: Slots) => void;
+  timingOnly?: boolean;
+}) {
   const [date, setDate] = useState("");
   return (
     <details className="rounded-lg border bg-card p-3">
@@ -346,8 +355,8 @@ function Availability({ value: v, change }: { value: Slots; change: (v: Slots) =
         Preferred visit times · Private
       </summary>
       <p className="my-2 text-xs text-muted-foreground">
-        Choose preferred start times in India. Nimra coordinates and conducts visits. Owners do not
-        pay a visit fee.
+        Tell us when you’re available so Nimra can coordinate guided visits without disturbing your
+        schedule. Times are in IST.
       </p>
       {days.map((day) => {
         const times = v.days[day] ?? [];
@@ -424,27 +433,31 @@ function Availability({ value: v, change }: { value: Slots; change: (v: Slots) =
           {d} ×
         </Button>
       ))}
-      <label className="mt-3 block text-sm">
-        Who will provide access?
-        <select
-          className="block h-10 w-full rounded border bg-background px-3 pr-9"
-          value={v.access ?? ""}
-          onChange={(event) => change({ ...v, access: event.target.value })}
-        >
-          <option value="">Discuss access with Nimra</option>
-          {propertyAccessOptions.map((option) => (
-            <option key={option}>{option}</option>
-          ))}
-        </select>
-      </label>
-      <label className="mt-3 block text-sm">
-        Private access instructions
-        <Textarea
-          maxLength={1000}
-          value={v.instructions}
-          onChange={(e) => change({ ...v, instructions: e.target.value })}
-        />
-      </label>
+      {!timingOnly && (
+        <>
+          <label className="mt-3 block text-sm">
+            Who will provide access?
+            <select
+              className="block h-10 w-full rounded border bg-background px-3 pr-9"
+              value={v.access ?? ""}
+              onChange={(event) => change({ ...v, access: event.target.value })}
+            >
+              <option value="">Discuss access with Nimra</option>
+              {propertyAccessOptions.map((option) => (
+                <option key={option}>{option}</option>
+              ))}
+            </select>
+          </label>
+          <label className="mt-3 block text-sm">
+            Private access instructions
+            <Textarea
+              maxLength={1000}
+              value={v.instructions}
+              onChange={(e) => change({ ...v, instructions: e.target.value })}
+            />
+          </label>
+        </>
+      )}
     </details>
   );
 }

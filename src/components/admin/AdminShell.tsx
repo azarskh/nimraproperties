@@ -8,8 +8,8 @@ import {
   Wallet,
   Camera,
   Wrench,
-  ChevronLeft,
-  ChevronRight,
+  PanelLeftClose,
+  PanelLeftOpen,
   MessageSquare,
   LayoutDashboard,
   LogOut,
@@ -20,42 +20,70 @@ import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
 import { AdminNotifications } from "@/components/admin/AdminNotifications";
 
-const NAV = [
-  { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
-  { label: "Properties", to: "/admin/properties", icon: Building2 },
-  { label: "Requirements", to: "/admin/requirements", icon: MessageSquare },
-  { label: "Seekers", to: "/admin/buyers", icon: Users },
-  { label: "Owners", to: "/admin/sellers", icon: Users },
-  { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
-  { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
-  { label: "Service Requests", to: "/admin/service-requests", icon: Wrench },
-  { label: "Photoshoots", to: "/admin/photoshoots", icon: Camera },
-  { label: "Finances", to: "/admin/finances", icon: Wallet },
+const NAV_GROUPS = [
+  {
+    label: "",
+    items: [
+      { label: "Overview", to: "/admin/dashboard", icon: LayoutDashboard },
+      { label: "Properties", to: "/admin/properties", icon: Building2 },
+    ],
+  },
+  {
+    label: "Operations",
+    items: [
+      { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
+      { label: "Requirements", to: "/admin/requirements", icon: MessageSquare },
+      { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
+      { label: "Service Requests", to: "/admin/service-requests", icon: Wrench },
+      { label: "Professional Photoshoots", to: "/admin/photoshoots", icon: Camera },
+    ],
+  },
+  {
+    label: "People",
+    items: [
+      { label: "Seekers", to: "/admin/buyers", icon: Users },
+      { label: "Owners", to: "/admin/sellers", icon: Users },
+    ],
+  },
+  { label: "Business", items: [{ label: "Finances", to: "/admin/finances", icon: Wallet }] },
 ] as const;
+const NAV = NAV_GROUPS.flatMap((group) => [...group.items]);
 
 function NavigationLinks({ collapsed = false }: { collapsed?: boolean }) {
   return (
     <nav aria-label="Admin navigation" className="space-y-1">
-      {NAV.map(({ label, to, icon: Icon }) => {
-        const link = (
-          <Link
-            to={to}
-            title={collapsed ? label : undefined}
-            aria-label={collapsed ? label : undefined}
-            activeOptions={{ exact: label === "Overview" }}
-            activeProps={{
-              className:
-                "flex min-h-10 items-center gap-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary",
-              "aria-current": "page",
-            }}
-            className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
-          >
-            <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
-            {!collapsed && label}
-          </Link>
-        );
-        return <div key={to}>{link}</div>;
-      })}
+      {NAV_GROUPS.map((group) => (
+        <div key={group.label || "main"} className="space-y-1 pb-3">
+          {group.label &&
+            (collapsed ? (
+              <hr className="my-2" />
+            ) : (
+              <p className="px-3 pt-2 pb-1 text-[11px] font-semibold uppercase tracking-wider text-muted-foreground">
+                {group.label}
+              </p>
+            ))}
+          {group.items.map(({ label, to, icon: Icon }) => {
+            const link = (
+              <Link
+                to={to}
+                title={collapsed ? label : undefined}
+                aria-label={collapsed ? label : undefined}
+                activeOptions={{ exact: label === "Overview" }}
+                activeProps={{
+                  className:
+                    "flex min-h-10 items-center gap-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary",
+                  "aria-current": "page",
+                }}
+                className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+              >
+                <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
+                {!collapsed && label}
+              </Link>
+            );
+            return <div key={to}>{link}</div>;
+          })}
+        </div>
+      ))}
     </nav>
   );
 }
@@ -113,34 +141,43 @@ export function AdminShell({ children }: { children: ReactNode }) {
       <aside
         className={`fixed inset-y-0 left-0 z-30 hidden flex-col border-r bg-card md:flex ${collapsed ? "w-20" : "w-64"}`}
       >
-        <div className="border-b px-3 py-5">
-          <Link to="/admin/dashboard" className="text-lg font-semibold text-primary">
-            {collapsed ? "NP" : "Nimra Properties"}
+        <div
+          className={`flex items-center gap-2 border-b px-3 py-4 ${collapsed ? "flex-col" : "justify-between"}`}
+        >
+          <Link
+            to="/admin/dashboard"
+            aria-label="Nimra Properties Admin overview"
+            className={`flex min-w-0 items-center gap-2 text-primary ${collapsed ? "justify-center" : ""}`}
+          >
+            <img
+              src="/favicon.png"
+              alt=""
+              className="size-9 shrink-0 rounded-full object-contain"
+            />
+            {!collapsed && (
+              <span className="min-w-0">
+                <span className="block text-sm font-semibold whitespace-nowrap">
+                  Nimra Properties
+                </span>
+                <span className="block text-xs text-muted-foreground">Admin workspace</span>
+              </span>
+            )}
           </Link>
-          {!collapsed && (
-            <p className="mt-1 text-xs font-medium uppercase tracking-wider text-muted-foreground">
-              Admin workspace
-            </p>
-          )}
+          <Button
+            variant="ghost"
+            size="icon"
+            className="size-8 shrink-0"
+            onClick={toggleSidebar}
+            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+            title={collapsed ? "Expand sidebar" : "Collapse sidebar"}
+          >
+            {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+          </Button>
         </div>
-        <div className="flex-1 px-3 py-5">
-          {!collapsed && (
-            <p className="mb-3 px-3 text-xs font-semibold uppercase tracking-widest text-muted-foreground">
-              Manage
-            </p>
-          )}
+        <div className="flex-1 overflow-y-auto px-3 py-4">
           <NavigationLinks collapsed={collapsed} />
         </div>
         <div className="border-t p-3">
-          <Button
-            variant="ghost"
-            className="w-full justify-start"
-            onClick={toggleSidebar}
-            aria-label={collapsed ? "Expand sidebar" : "Collapse sidebar"}
-          >
-            {collapsed ? <ChevronRight className="h-4 w-4" /> : <ChevronLeft className="h-4 w-4" />}
-            {!collapsed && "Collapse sidebar"}
-          </Button>
           <Button
             variant="ghost"
             className="w-full justify-start"
@@ -163,8 +200,16 @@ export function AdminShell({ children }: { children: ReactNode }) {
         </div>
       </header>
 
-      <header className="hidden items-center justify-end border-b bg-card px-6 py-2 md:flex">
-        <AdminNotifications />
+      <header className="sticky top-0 z-20 hidden min-h-14 items-center justify-end border-b bg-card px-6 py-2 md:flex">
+        <div className="flex items-center gap-4">
+          <time className="text-sm text-muted-foreground">
+            {new Date().toLocaleDateString("en-IN", {
+              timeZone: "Asia/Kolkata",
+              dateStyle: "full",
+            })}
+          </time>
+          <AdminNotifications />
+        </div>
       </header>
       <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-24 sm:px-6 md:py-8">{children}</main>
       <AccountDock

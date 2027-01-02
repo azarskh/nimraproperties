@@ -1,3 +1,4 @@
+import { documentKeys } from "./private-listing-intake";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { createRemoteJWKSet, jwtVerify } from "jose";
 import { supabaseAdmin } from "../integrations/supabase/client.server";
@@ -42,10 +43,12 @@ const operationsColumns = {
     "acceptance_id,appointment_id,amount_paise,deadline,state,submitted_at,received_at,verified_at",
   managed_visit_refunds:
     "payment_acceptance_id,amount_paise,reason,status,requested_at,completed_at",
+  guided_visit_details:
+    "appointment_id,assessment,follow_up_date,notes,actual_response,response_comment,updated_at",
   managed_visit_outcomes:
     "appointment_id,cancelled_at,cancellation_source,cancellation_reason,policy_outcome,travel_started_at",
   brokerage_settlements:
-    "id,reference,property_reference,seeker_id,transaction_kind,final_value_paise,base_rent_paise,owner_fee_paise,seeker_fee_paise,adjustment_paise,excess_adjustment_paise,closed_at",
+    "id,reference,property_reference,seeker_id,transaction_kind,final_value_paise,base_rent_paise,owner_fee_paise,seeker_fee_paise,adjustment_paise,excess_adjustment_paise,closed_at,concierge_deal_id",
   brokerage_receipts: "id,settlement_id,payer,amount_paise,received_at,recorded_at",
   concierge_contacts:
     "id,account_id,owner_contact_id,contact_via,verified_at,created_at,updated_at",
@@ -57,8 +60,10 @@ const operationsColumns = {
     "id,requirement_id,collection_id,appointment_id,preferred_date,preferred_time,created_at",
   concierge_stop_outcomes: "id,appointment_id,property_id,position,outcome,recorded_at",
   concierge_visit_feedback: "id,stop_id,requirement_id,response,created_at,updated_at",
+  concierge_token_brokerage_receipts: "id,deal_id,payer,amount_paise",
+  concierge_token_refund_reviews: "deal_id,party,approved_refund_paise,refunded_at",
   concierge_deals:
-    "id,reference,requirement_id,property_id,property_reference,transaction_kind,final_value_paise,owner_fee_paise,seeker_fee_paise,status,created_at,updated_at",
+    "id,reference,requirement_id,property_id,property_reference,transaction_kind,final_value_paise,owner_fee_paise,seeker_fee_paise,status,created_at,updated_at,brokerage_stage,token_confirmed_at,post_closure_cancelled_at",
   concierge_listing_reviews:
     "id,property_id,owner_contact_id,version,status,expires_at,revoked_at,responded_at,created_at",
   concierge_service_requests:
@@ -71,7 +76,7 @@ const operationsColumns = {
 type OperationsTable = keyof typeof operationsColumns;
 type Snapshot = Record<Table, Row[]> & Partial<Record<OperationsTable, Row[]>>;
 const extraPropertyColumns =
-  "listing_terms,facing,parking,maintenance,deposit,possession_status,furnishing,floor_number,total_floors,property_age";
+  "listing_terms,facing,parking,maintenance,deposit,possession_status,furnishing,floor_number,total_floors,property_age,private_pricing";
 
 async function read(table: Table | OperationsTable) {
   const aliases = { ...columns, ...operationsColumns };
@@ -80,10 +85,17 @@ async function read(table: Table | OperationsTable) {
   for (;;) {
     let query = (supabaseAdmin as unknown as SupabaseClient)
       .from(table)
-      .select(table === "properties" ? projection + "," + extraPropertyColumns : projection)
+      .select(
+        table === "properties"
+          ? projection + "," + extraPropertyColumns
+          : table === "appointments"
+            ? projection + ",guided_group_id"
+            : projection,
+      )
       .order(projection.split(",")[0]!);
     if (table === "managed_visit_stops") query = query.order("position");
     if (table === "concierge_collection_properties") query = query.order("property_id");
+    if (table === "concierge_token_refund_reviews") query = query.order("party");
     const { data, error } = await query.range(rows.length, rows.length + 499);
     if (error || !data) throw Error("Database read failed");
     rows.push(...(data as unknown as Row[]));
@@ -113,6 +125,55 @@ export function workbooks(db: Snapshot) {
     const fields = operationsColumns[table].split(",");
     return [fields, ...(db[table] ?? []).map((row) => fields.map((field) => row[field]))];
   };
+  const dealCancellation = new Map(
+    (db.concierge_deals ?? []).map((row) => [row["id"], row["post_closure_cancelled_at"]]),
+  );
+  const settlementFields = operationsColumns.brokerage_settlements.split(",");
+  const settlementRows = [
+    [...settlementFields, "post_closure_cancelled_at"],
+    ...(db.brokerage_settlements ?? []).map((row) => [
+      ...settlementFields.map((field) => row[field]),
+      dealCancellation.get(row["concierge_deal_id"] ?? null) ?? null,
+    ]),
+  ];
+  // One deal summary, carrying closure receipts instead of duplicating token receipts.
+  const dealFields = operationsColumns.concierge_deals.split(",");
+  const dealFinanceFields = [
+    "owner_gross_received_paise",
+    "seeker_gross_received_paise",
+    "owner_refund_paid_paise",
+    "seeker_refund_paid_paise",
+    "owner_net_received_paise",
+    "seeker_net_received_paise",
+  ];
+  const dealRows = [
+    [...dealFields, ...dealFinanceFields],
+    ...(db.concierge_deals ?? []).map((row) => {
+      const id = row["id"];
+      const settlementIds = new Set(
+        (db.brokerage_settlements ?? [])
+          .filter((b) => b["concierge_deal_id"] === id)
+          .map((b) => b["id"]),
+      );
+      const gross = (party: string) =>
+        settlementIds.size
+          ? (db.brokerage_receipts ?? [])
+              .filter((r) => settlementIds.has(r["settlement_id"]) && r["payer"] === party)
+              .reduce((sum, r) => sum + Number(r["amount_paise"] ?? 0), 0)
+          : (db.concierge_token_brokerage_receipts ?? [])
+              .filter((r) => r["deal_id"] === id && r["payer"] === party)
+              .reduce((sum, r) => sum + Number(r["amount_paise"] ?? 0), 0);
+      const refund = (party: string) =>
+        (db.concierge_token_refund_reviews ?? [])
+          .filter((r) => r["deal_id"] === id && r["party"] === party && r["refunded_at"])
+          .reduce((sum, r) => sum + Number(r["approved_refund_paise"] ?? 0), 0);
+      const o = gross("owner"),
+        k = gross("seeker"),
+        or = refund("owner"),
+        kr = refund("seeker");
+      return [...dealFields.map((field) => row[field]), o, k, or, kr, o - or, k - kr];
+    }),
+  ];
   const collectionProperties = [
     ["id", "collection_id", "property_id", "position", "snapshot_title"],
     ...(db.concierge_collection_properties ?? []).map((row) => [
@@ -132,6 +193,14 @@ export function workbooks(db: Snapshot) {
     codes.add(reference);
     tourStops.set(appointment, codes);
   }
+  const guidedDetails = new Map(
+    (db.guided_visit_details ?? []).map((r) => [r["appointment_id"], r]),
+  );
+  const skipped = new Set(
+    db.appointment_events
+      .filter((r) => r["action"] === "guided_visit_skip")
+      .map((r) => r["appointment_id"]),
+  );
   const code = (r: Row) =>
     r["property_ref"] || properties.get(r["property_id"])?.["ref_code"] || null;
   const appointments = (visit: boolean) =>
@@ -145,17 +214,56 @@ export function workbooks(db: Snapshot) {
         "request_code",
         "contact",
         "phone",
-        ...(visit ? ["email"] : ["application_id", "charge", "payment_status"]),
+        ...(visit
+          ? [
+              "email",
+              "guided_group_id",
+              "attendance",
+              "admin_assessment",
+              "customer_response",
+              "follow_up_date",
+              "guided_visit_notes",
+              "response_note",
+              "next_action",
+            ]
+          : ["application_id", "charge", "payment_status"]),
       ],
       (r) => {
         const a = visit ? visits.get(r["visit_id"]) : shoots.get(r["shoot_id"]);
+        const detail = guidedDetails.get(r["id"]);
         return [
           code(r),
           a?.["ref_code"],
           a?.["name"] ?? a?.["contact_name"],
           a?.["phone"] ?? a?.["contact_phone"],
           ...(visit
-            ? [a?.["email"]]
+            ? [
+                a?.["email"],
+                r["guided_group_id"],
+                skipped.has(r["id"])
+                  ? "skipped"
+                  : r["status"] === "completed"
+                    ? "visited"
+                    : r["status"] === "no_show"
+                      ? "no_show"
+                      : r["status"] === "cancelled"
+                        ? "cancelled"
+                        : null,
+                detail?.["assessment"],
+                detail?.["actual_response"],
+                detail?.["follow_up_date"],
+                detail?.["notes"],
+                detail?.["response_comment"],
+                detail?.["follow_up_date"]
+                  ? "Follow up"
+                  : detail?.["actual_response"] === "not_interested"
+                    ? "Suggest similar properties"
+                    : detail?.["actual_response"] === "interested"
+                      ? "Discuss next steps"
+                      : r["status"] === "completed"
+                        ? "Record seeker response"
+                        : null,
+              ]
             : [a?.["application_id"], a?.["charge"], a?.["payment_status"]]),
         ];
       },
@@ -188,6 +296,8 @@ export function workbooks(db: Snapshot) {
           "floor_number",
           "total_floors",
           "property_age",
+          "owner_declarations_recorded",
+          "owner_document_follow_up_count",
         ],
         (row) => {
           const { values } = readTerms(row);
@@ -206,6 +316,9 @@ export function workbooks(db: Snapshot) {
             row["floor_number"],
             row["total_floors"],
             row["property_age"],
+            documentKeys.filter((key) => values["doc_" + key]).length,
+            documentKeys.filter((key) => ["No", "Not sure"].includes(values["doc_" + key] ?? ""))
+              .length,
           ];
         },
       ),
@@ -265,7 +378,7 @@ export function workbooks(db: Snapshot) {
       "Concierge Visit Selections": exportedOperations("concierge_visit_selections"),
       "Concierge Stop Outcomes": exportedOperations("concierge_stop_outcomes"),
       "Concierge Visit Feedback": exportedOperations("concierge_visit_feedback"),
-      "Concierge Deals": exportedOperations("concierge_deals"),
+      "Concierge Deals": dealRows,
       "Visit Bookings": exportedOperations("managed_visit_requests"),
       "Tour Stops": exportedOperations("managed_visit_stops"),
       "Visit Payments": exportedOperations("managed_visit_payments"),
@@ -273,7 +386,7 @@ export function workbooks(db: Snapshot) {
       "Visit Outcomes": exportedOperations("managed_visit_outcomes"),
       "Visit Rebookings": exportedOperations("managed_visit_rebookings"),
       "Payment Transfers": exportedOperations("managed_visit_payment_transfers"),
-      "Brokerage Settlements": exportedOperations("brokerage_settlements"),
+      "Brokerage Settlements": settlementRows,
       "Brokerage Receipts": exportedOperations("brokerage_receipts"),
       "Visit Fee Adjustments": exportedOperations("brokerage_visit_adjustments"),
       "Appointment History": grid(

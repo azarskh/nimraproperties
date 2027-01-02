@@ -1,5 +1,5 @@
-import { AdminContactActions } from "@/components/admin/AdminContactActions";
-import { createFileRoute, Link, Outlet, useChildMatches } from "@tanstack/react-router";
+import { RequirementCard } from "@/components/admin/QueueCards";
+import { createFileRoute, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequirementForm } from "@/components/concierge/RequirementForm";
@@ -129,28 +129,10 @@ function RequirementQueue() {
       ) : eligible.length === 0 ? (
         <p>No recent requirements match this filter.</p>
       ) : (
-        <ul className="divide-y rounded-xl border bg-card">
+        <ul className="grid gap-3 lg:grid-cols-2">
           {eligible.map((item) => (
-            <li className="grid gap-1 p-4 sm:grid-cols-3 sm:gap-3" key={item.id}>
-              <Link
-                to="/admin/requirements/$requirementId"
-                params={{ requirementId: item.id }}
-                className="font-semibold text-primary underline"
-              >
-                {item.reference} · {item.full_name}
-              </Link>
-              <span className="text-sm">
-                {conciergeStatuses[item.status]} · <span className="capitalize">{item.source}</span>
-              </span>
-              <time className="text-sm text-muted-foreground" dateTime={item.created_at}>
-                {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}{" "}
-                IST
-              </time>
-              <AdminContactActions
-                phone={item.phone}
-                path="/property-help"
-                message={`Hello! Nimra Properties received your property requirement (${item.reference}). We will shortlist suitable properties and share an update shortly.`}
-              />
+            <li key={item.id}>
+              <RequirementCard item={item} />
             </li>
           ))}
         </ul>

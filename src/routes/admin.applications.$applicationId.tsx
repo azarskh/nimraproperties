@@ -1,3 +1,5 @@
+import { OwnerListingAcknowledgement } from "@/components/admin/OwnerListingAcknowledgement";
+import { AdminTermsAudit } from "@/components/admin/AdminTermsAudit";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -24,6 +26,7 @@ type Application = Tables<"seller_applications">;
 type Detail = {
   description?: string;
   address?: string;
+  project_name?: string;
   carpet_area?: number | string | null;
   bhk?: string;
   [key: string]: Json | undefined;
@@ -147,6 +150,7 @@ function ApplicationDetail() {
         city: application.city || "Pune",
         locality: application.locality ?? "",
         address: details.address ?? null,
+        project_name: details.project_name ?? null,
         carpet_area:
           details.carpet_area == null || details.carpet_area === ""
             ? null
@@ -462,6 +466,17 @@ function ApplicationDetail() {
           </div>
         </aside>
       </div>
+      <AdminTermsAudit recordKind="property_application" recordId={applicationId} />
+      <OwnerListingAcknowledgement
+        recordKind="property_application"
+        recordId={applicationId}
+        ownerUserId={application.owner_user_id}
+        ownerContactId={application.seller_contact_id}
+        title={application.title}
+        reference={application.ref_code}
+        status={application.status}
+        linkedPropertyId={application.property_id}
+      />
     </AdminShell>
   );
 }

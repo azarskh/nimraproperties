@@ -68,12 +68,20 @@ it("submits only changed property data and permission in one Owner review call",
   setup("guest");
   const title = await screen.findByLabelText("Property title");
   fireEvent.change(title, { target: { value: "Garden home revised" } });
+  for (let step = 0; step < 5; step++)
+    fireEvent.click(screen.getByRole("button", { name: "Continue" }));
   fireEvent.click(screen.getByLabelText(/I have authority to list/));
+  expect(
+    screen.getByRole("button", { name: /Save changes and submit for Nimra approval/ }),
+  ).toHaveProperty("disabled", true);
+  fireEvent.click(screen.getByLabelText(/I have read and agree to Nimra/));
   fireEvent.click(
     screen.getByRole("button", { name: /Save changes and submit for Nimra approval/ }),
   );
   await waitFor(() =>
-    expect(api.rpc).toHaveBeenCalledWith("submit_concierge_owner_review_versioned", {
+    expect(api.rpc).toHaveBeenCalledWith("submit_concierge_owner_review_with_terms", {
+      terms_version: "2027-01-02-v2",
+      accepted_terms: true,
       review: reviewId,
       token,
       patch: { title: "Garden home revised" },

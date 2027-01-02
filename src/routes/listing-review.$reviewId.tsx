@@ -1,3 +1,14 @@
+import { TermsConsent } from "@/components/TermsConsent";
+import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
+import { recordSharedFormOpen } from "@/lib/shared-form-tracking";
+import { OwnerIntakeProgress } from "@/components/property/OwnerIntakeProgress";
+import { ownerIntakeSteps } from "@/lib/owner-intake";
+import { LocalityInput } from "@/components/property/LocalityInput";
+import { ListingTypeChoice, type ListingChoice } from "@/components/property/ListingTypeChoice";
+import {
+  OwnerDocumentation,
+  PrivateLocationFields,
+} from "@/components/property/OwnerDocumentation";
 import { OwnerReviewMedia } from "@/components/property/OwnerReviewMedia";
 import { AmenitySelector } from "@/components/property/AmenitySelector";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
@@ -5,7 +16,7 @@ import { Eye, CheckCircle2 } from "lucide-react";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import type { Json } from "@/integrations/supabase/types";
@@ -13,8 +24,7 @@ import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
-import { BHK_OPTIONS, CATEGORIES, PARKING_OPTIONS, PURPOSES } from "@/lib/constants";
-import { propertyTypesFor } from "@/lib/property-listing";
+import { PURPOSES } from "@/lib/constants";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 
 const optionalText = z.string().nullable().optional();
@@ -52,7 +62,10 @@ const reviewSchema = z.object({
     negotiated_price: optionalNumber,
     listing_terms: z.unknown().optional(),
     visit_availability: z.unknown().optional(),
-    private_pricing: z.object({ minimum: optionalNumber }).nullable().optional(),
+    private_pricing: z
+      .object({ minimum: optionalNumber, owner_intake: z.unknown().optional() })
+      .nullable()
+      .optional(),
   }),
 });
 type Review = z.infer<typeof reviewSchema>;
@@ -91,9 +104,13 @@ function ListingReview() {
       ([result, role]) => {
         if (!relevant) return;
         const parsed = reviewSchema.safeParse(result.data);
+        if (parsed.success) recordSharedFormOpen("owner_review", reviewId, token);
         setReview(parsed.success ? parsed.data : null);
         setCanEdit(
-          Boolean(token) && !role.error && role.data !== "admin" && role.data !== "locked",
+          parsed.success &&
+            !role.error &&
+            (role.data === "seller" ||
+              (Boolean(token) && role.data !== "admin" && role.data !== "locked")),
         );
       },
       () => {
@@ -131,6 +148,12 @@ function ListingReview() {
                 ? "Your draft has been submitted to Nimra for review. Nothing is published until Nimra approves it."
                 : "Your request for corrections has been sent to Nimra. We will review it and let you know what happens next."}
             </p>
+            {secret && (
+              <p className="mt-2">
+                To manage your properties and follow reviews from your dashboard, ask Nimra for your
+                separate Owner account setup link.
+              </p>
+            )}
           </div>
         ) : (
           <p className="text-sm text-muted-foreground">
@@ -160,6 +183,7 @@ function ListingReview() {
             reviewId={reviewId}
             review={review}
             token={canEdit ? secret : null}
+            canEdit={canEdit}
             onSaved={setReview}
           />
         )}
@@ -170,9 +194,6 @@ function ListingReview() {
 
 const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
 const selectClass = "h-10 w-full rounded-md border bg-card px-3 text-sm";
-function options(values: readonly string[], current: string) {
-  return [...new Set(["", ...values, current])];
-}
 function object(value: unknown): Record<string, unknown> {
   return value && typeof value === "object" && !Array.isArray(value)
     ? (value as Record<string, unknown>)
@@ -206,16 +227,19 @@ function ReviewForm({
   reviewId,
   review,
   token,
+  canEdit,
   onSaved,
 }: {
   reviewId: string;
   review: Review;
   token: string | null;
+  canEdit: boolean;
   onSaved: (review: Review) => void;
 }) {
   const listing: Listing = review.listing;
   const categoryInitial = listing.category ?? "residential";
   const [category, setCategory] = useState(categoryInitial);
+  const [city, setCity] = useState(listing.city ?? "Pune");
   const [purpose, setPurpose] = useState(listing.purpose);
   const [type, setType] = useState(listing.property_type);
   const [configuration, setConfiguration] = useState(listing.bhk ?? "");
@@ -223,10 +247,14 @@ function ReviewForm({
   const [amenities, setAmenities] = useState(listing.amenities);
   const [landmarks, setLandmarks] = useState(listing.landmarks ?? []);
   const [busy, setBusy] = useState(false);
+  const [termsAccepted, setTermsAccepted] = useState(false);
   const [revision, setRevision] = useState(review.revision);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
-  const editable = Boolean(token) && review.status === "awaiting_owner";
+  const [saved, setSaved] = useState("");
+  const [step, setStep] = useState(0);
+  const formRef = useRef<HTMLFormElement>(null);
+  const editable = canEdit && review.status === "awaiting_owner";
   function getPatch(data: FormData): { patch: Record<string, Json>; error?: string } {
     const patch: Record<string, Json> = {};
     const text = (key: string) => String(data.get(key) ?? "").trim();
@@ -261,8 +289,12 @@ function ReviewForm({
     if (!same(validLandmarks, listing.landmarks ?? [])) patch["landmarks"] = validLandmarks;
     const before = termsPayload(readTerms(listing), categoryInitial, listing.purpose);
     const after = termsPayload(terms, category, purpose);
+    if (!same(before.private_pricing.owner_intake, after.private_pricing.owner_intake)) {
+      patch["owner_intake"] = after.private_pricing.owner_intake;
+    }
     for (const key of [
       "facing",
+      "parking",
       "furnishing",
       "property_age",
       "possession_status",
@@ -299,9 +331,53 @@ function ReviewForm({
       return { patch, error: "The floor number cannot exceed the total floors." };
     return { patch };
   }
+  function validateStep(index: number) {
+    const controls = formRef.current?.querySelectorAll<
+      HTMLInputElement | HTMLSelectElement | HTMLTextAreaElement
+    >(
+      `[data-review-step="${index}"] input, [data-review-step="${index}"] select, [data-review-step="${index}"] textarea`,
+    );
+    const invalid = Array.from(controls ?? []).find((control) => !control.checkValidity());
+    if (!invalid) return true;
+    setStep(index);
+    requestAnimationFrame(() => invalid.reportValidity());
+    return false;
+  }
+
+  async function saveDraft() {
+    if (!editable || busy || uploading || !formRef.current || !validateStep(step)) return;
+    const { patch, error: invalid } = getPatch(new FormData(formRef.current));
+    if (invalid) return setError(invalid);
+    setSaved("");
+    setError("");
+    setBusy(true);
+    try {
+      const result = await supabase.rpc("save_owner_review_details", {
+        review: reviewId,
+        token,
+        patch,
+        expected_revision: revision,
+      });
+      if (result.error || typeof result.data !== "number") throw Error();
+      setRevision(result.data);
+      setSaved("Draft saved privately. Submit when ready for Nimra approval.");
+    } catch {
+      setError("Could not save the draft. If it changed in another tab, refresh the same review.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (!editable || !token || busy || uploading) return;
+    if (!editable || busy || uploading) return;
+    if (step < ownerIntakeSteps.length - 1) {
+      if (validateStep(step)) setStep(step + 1);
+      return;
+    }
+    for (let index = 0; index < ownerIntakeSteps.length - 1; index++) {
+      if (!validateStep(index)) return;
+    }
     const values = new FormData(event.currentTarget);
     const notes = String(values.get("notes") ?? "").trim();
     const help = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "help";
@@ -313,6 +389,8 @@ function ReviewForm({
       return;
     }
     if (!help && invalid) return void setError(invalid);
+    if (!help && !termsAccepted)
+      return void setError("Accept the current Nimra terms before submitting.");
     if (!help && !values.has("permission"))
       return void setError("Confirm that Nimra may review and publish these details and photos.");
     setError("");
@@ -326,7 +404,9 @@ function ReviewForm({
             corrections: notes,
             expected_revision: revision,
           })
-        : await supabase.rpc("submit_concierge_owner_review_versioned", {
+        : await supabase.rpc("submit_concierge_owner_review_with_terms", {
+            terms_version: NIMRA_TERMS_VERSION,
+            accepted_terms: termsAccepted,
             review: reviewId,
             token,
             patch,
@@ -357,8 +437,14 @@ function ReviewForm({
     }
   }
   return (
-    <form onSubmit={submit} className="space-y-4">
-      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+    <form ref={formRef} noValidate onSubmit={submit} className="space-y-4">
+      {editable && <OwnerIntakeProgress step={step} onBack={setStep} />}
+      <fieldset
+        data-review-step="0"
+        hidden={editable && step !== 0}
+        disabled={!editable || busy}
+        className="space-y-4 rounded-lg border bg-card p-4"
+      >
         <legend className="px-1 font-semibold text-primary">1. Property basics</legend>
         <p className="text-sm text-muted-foreground">
           {editable
@@ -370,39 +456,18 @@ function ReviewForm({
             Property title
             <Input name="title" defaultValue={listing.title} maxLength={120} required />
           </label>
-          <label className="grid gap-1 text-sm">
-            Category
-            <select
-              className={selectClass}
-              value={category}
-              onChange={(e) => {
-                setCategory(e.target.value);
-                setType(propertyTypesFor(e.target.value)[0] ?? "");
-                setConfiguration("");
-              }}
-            >
-              {CATEGORIES.map((item) => (
-                <option key={item.value} value={item.value}>
-                  {item.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="grid gap-1 text-sm">
-            Property type
-            <select
-              className={selectClass}
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              required
-            >
-              {options(propertyTypesFor(category), type).map((item) => (
-                <option key={item} value={item}>
-                  {item || "Choose a type"}
-                </option>
-              ))}
-            </select>
-          </label>
+          <ListingTypeChoice
+            value={{
+              category: category as ListingChoice["category"],
+              property_type: type,
+              bhk: configuration,
+            }}
+            onChange={(choice) => {
+              setCategory(choice.category);
+              setType(choice.property_type);
+              setConfiguration(choice.bhk);
+            }}
+          />
           <label className="grid gap-1 text-sm">
             Purpose
             <select
@@ -417,32 +482,15 @@ function ReviewForm({
               ))}
             </select>
           </label>
-          {category === "residential" ? (
+          {category === "commercial" && (
             <label className="grid gap-1 text-sm">
-              Home configuration
-              <select
-                className={selectClass}
+              Layout / configuration (optional)
+              <Input
                 value={configuration}
-                onChange={(e) => setConfiguration(e.target.value)}
-              >
-                {options(BHK_OPTIONS, configuration).map((item) => (
-                  <option key={item} value={item}>
-                    {item || "Not specified"}
-                  </option>
-                ))}
-              </select>
+                onChange={(event) => setConfiguration(event.target.value)}
+                maxLength={100}
+              />
             </label>
-          ) : (
-            category !== "plot" && (
-              <label className="grid gap-1 text-sm">
-                Layout / configuration
-                <Input
-                  value={configuration}
-                  onChange={(e) => setConfiguration(e.target.value)}
-                  maxLength={100}
-                />
-              </label>
-            )
           )}
           {(["city", "locality", "project_name", "address"] as const).map((key) => (
             <label key={key} className="grid gap-1 text-sm">
@@ -454,17 +502,40 @@ function ReviewForm({
                   address: "Private complete address",
                 }[key]
               }
-              <Input
-                name={key}
-                defaultValue={listing[key] ?? ""}
-                maxLength={key === "address" ? 500 : 150}
-                required={key === "city" || key === "locality"}
-              />
+              {key === "locality" ? (
+                <LocalityInput
+                  name={key}
+                  city={city}
+                  defaultValue={listing[key] ?? ""}
+                  maxLength={150}
+                  required
+                />
+              ) : key === "city" ? (
+                <Input
+                  name={key}
+                  value={city}
+                  onChange={(event) => setCity(event.target.value)}
+                  maxLength={150}
+                  required
+                />
+              ) : (
+                <Input
+                  name={key}
+                  defaultValue={listing[key] ?? ""}
+                  maxLength={key === "address" ? 500 : 150}
+                />
+              )}
             </label>
           ))}
         </div>
+        {editable && <PrivateLocationFields value={terms} onChange={setTerms} />}
       </fieldset>
-      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+      <fieldset
+        data-review-step="1"
+        hidden={editable && step !== 1}
+        disabled={!editable || busy}
+        className="space-y-4 rounded-lg border bg-card p-4"
+      >
         <legend className="px-1 font-semibold text-primary">2. Property details</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           {category !== "plot" && (
@@ -480,16 +551,6 @@ function ReviewForm({
                 />
               </label>
               <BuiltArea value={terms} onChange={setTerms} />
-              <label className="grid gap-1 text-sm">
-                Parking
-                <select className={selectClass} name="parking" defaultValue={listing.parking ?? ""}>
-                  {options(PARKING_OPTIONS, listing.parking ?? "").map((item) => (
-                    <option key={item} value={item}>
-                      {item || "Not specified"}
-                    </option>
-                  ))}
-                </select>
-              </label>
             </>
           )}
           <ListingTerms
@@ -502,7 +563,12 @@ function ReviewForm({
           />
         </div>
       </fieldset>
-      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+      <fieldset
+        data-review-step="2"
+        hidden={editable && step !== 2}
+        disabled={!editable || busy}
+        className="space-y-4 rounded-lg border bg-card p-4"
+      >
         <legend className="px-1 font-semibold text-primary">3. Price &amp; availability</legend>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
@@ -538,7 +604,12 @@ function ReviewForm({
           />
         </div>
       </fieldset>
-      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+      <fieldset
+        data-review-step="3"
+        hidden={editable && step !== 3}
+        disabled={!editable || busy}
+        className="space-y-4 rounded-lg border bg-card p-4"
+      >
         <legend className="px-1 font-semibold text-primary">
           4. Description, landmarks &amp; amenities
         </legend>
@@ -613,16 +684,33 @@ function ReviewForm({
           </section>
         </div>
       </fieldset>
-      <OwnerReviewMedia
-        review={reviewId}
-        token={token}
-        editable={editable && !busy}
-        onBusy={setUploading}
-        revision={revision}
-        onRevision={setRevision}
-      />
+      <div hidden={editable && step !== 3}>
+        <OwnerReviewMedia
+          review={reviewId}
+          token={token}
+          editable={editable && !busy}
+          onBusy={setUploading}
+          revision={revision}
+          onRevision={setRevision}
+        />
+      </div>
+      {editable && (
+        <fieldset data-review-step="4" hidden={step !== 4} disabled={busy}>
+          <OwnerDocumentation
+            category={category}
+            purpose={purpose}
+            value={terms}
+            onChange={setTerms}
+          />
+        </fieldset>
+      )}
+
       {editable ? (
-        <section className="space-y-3 rounded-lg border bg-card p-4">
+        <section
+          data-review-step="5"
+          hidden={step !== 5}
+          className="space-y-3 rounded-lg border bg-card p-4"
+        >
           <h2 className="font-semibold text-primary">6. Review &amp; submit</h2>
           <p className="text-sm text-muted-foreground">
             Your changes and authorization are submitted together. Nimra will review the updated
@@ -644,8 +732,14 @@ function ReviewForm({
               {error}
             </p>
           )}
+          <TermsConsent
+            checked={termsAccepted}
+            onCheckedChange={setTermsAccepted}
+            action="submit your property for approval"
+            disabled={busy || uploading}
+          />
           <div className="flex flex-wrap gap-2">
-            <Button disabled={busy || uploading}>
+            <Button disabled={busy || uploading || !termsAccepted}>
               {busy ? "Submitting…" : "Save changes and submit for Nimra approval"}
             </Button>
             <Button
@@ -660,6 +754,49 @@ function ReviewForm({
           </div>
         </section>
       ) : null}
+      {editable && (
+        <div className="space-y-3">
+          {step < 5 && error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          {saved && (
+            <p role="status" className="text-sm text-muted-foreground">
+              {saved}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            {step > 0 && (
+              <Button
+                type="button"
+                variant="outline"
+                onClick={() => setStep((current) => current - 1)}
+              >
+                Back
+              </Button>
+            )}
+            <Button
+              type="button"
+              variant="outline"
+              disabled={busy || uploading}
+              onClick={() => void saveDraft()}
+            >
+              Save private draft
+            </Button>
+            {step < 5 && (
+              <Button
+                type="button"
+                onClick={() => {
+                  if (validateStep(step)) setStep(step + 1);
+                }}
+              >
+                Continue
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
     </form>
   );
 }

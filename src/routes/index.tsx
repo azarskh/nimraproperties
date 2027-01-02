@@ -12,9 +12,11 @@ import {
   LayoutGrid,
   Phone,
   Tag,
+  CheckCircle2,
 } from "lucide-react";
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PublicFaq } from "@/components/public/PublicFaq";
+import { TransparentPricing } from "@/components/public/TransparentPricing";
 import { SearchBar } from "@/components/public/SearchBar";
 import { HomeArchitecture } from "@/components/public/HomeArchitecture";
 import { HomepageServices } from "@/components/public/HomepageServices";
@@ -138,20 +140,38 @@ function Index() {
 
   return (
     <PublicLayout>
-      <section className="relative isolate overflow-hidden border-b bg-[#f8eee4] px-4 py-7 sm:py-10 lg:py-12">
+      <section
+        id="home-hero"
+        className="relative isolate -mt-16 mx-2 flex min-h-[36rem] flex-col justify-end overflow-hidden rounded-2xl border border-gold/15 bg-[#f8eee4] px-4 pb-5 pt-24 sm:mx-4 sm:px-7 sm:pb-7 md:-mt-[72px] md:pt-28 lg:min-h-[37rem] lg:px-10 lg:pb-9"
+      >
         <HomeArchitecture />
-        <div className="mx-auto max-w-6xl text-center">
-          <h1 className="home-hero-enter mx-auto text-balance text-[clamp(2rem,4.3vw,3.7rem)] font-semibold leading-[1.08] tracking-[-0.045em] text-primary">
-            Find a property that feels right.
-          </h1>
-          <p className="home-hero-enter home-hero-subtitle mx-auto mt-2 text-pretty text-sm text-muted-foreground sm:text-base">
-            Explore Pune homes, plots and commercial spaces, with free guided visits arranged by
-            Nimra.
-          </p>
-          <div
-            id="home-property-search"
-            className="home-hero-enter home-hero-search mt-5 text-left sm:mt-7"
-          >
+        <div className="mx-auto w-full max-w-7xl">
+          <div className="mb-6 flex flex-col gap-5 lg:mb-8 lg:flex-row lg:items-end lg:justify-between">
+            <div className="max-w-2xl">
+              <p className="home-hero-enter mb-3 flex items-center gap-2 text-xs font-semibold uppercase tracking-[.17em] text-primary">
+                <span aria-hidden="true" className="h-px w-7 bg-gold" /> Your property. Our
+                priority.
+              </p>
+              <h1 className="home-hero-enter text-balance text-[clamp(2.25rem,4.7vw,4.2rem)] font-semibold leading-[1.04] tracking-[-0.045em] text-primary">
+                Find a property that feels right.
+              </h1>
+              <p className="home-hero-enter home-hero-subtitle mt-3 max-w-xl text-pretty text-sm text-foreground/80 sm:text-base">
+                Explore Pune homes, plots and commercial spaces, with free guided visits arranged by
+                Nimra.
+              </p>
+            </div>
+            <ul className="home-hero-enter grid grid-cols-3 gap-2 rounded-xl bg-[#f8eee4]/85 p-3 text-xs font-medium leading-snug text-primary sm:gap-4 sm:text-sm lg:max-w-md">
+              {["Free guided site visits", "No platform fee", "Personal assistance"].map(
+                (label) => (
+                  <li key={label} className="flex items-start gap-1.5">
+                    <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+                    <span>{label}</span>
+                  </li>
+                ),
+              )}
+            </ul>
+          </div>
+          <div id="home-property-search" className="home-hero-enter home-hero-search text-left">
             <SearchBar hero />
           </div>
         </div>
@@ -279,6 +299,7 @@ function Index() {
           </Button>
         </div>
       </section>
+      <TransparentPricing />
     </PublicLayout>
   );
 }

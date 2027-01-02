@@ -1,3 +1,7 @@
+import { AdminListingTermsAttestation } from "@/components/admin/AdminListingTermsAttestation";
+import { OwnerListingAcknowledgement } from "@/components/admin/OwnerListingAcknowledgement";
+import { AdminTermsAudit } from "@/components/admin/AdminTermsAudit";
+import { AdminDocumentVerification } from "@/components/admin/AdminDocumentVerification";
 import { ConciergeListingReview } from "@/components/admin/ConciergeListingReview";
 import { Engagement } from "@/components/property/Engagement";
 import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
@@ -22,6 +26,8 @@ export const Route = createFileRoute("/admin/properties/$propertyId")({
 
 function PropertyDetail() {
   const { propertyId } = Route.useParams();
+  const [termsRefresh, setTermsRefresh] = useState(0);
+  const [termsReady, setTermsReady] = useState<boolean | null>(null);
   const [property, setProperty] = useState<Tables<"properties"> | null>(null);
   const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
   const [distance, setDistance] = useState<{
@@ -44,6 +50,13 @@ function PropertyDetail() {
       .maybeSingle();
     if (error) toast.error("Could not load property details.");
     setProperty(data);
+    setTermsReady(null);
+    if (data && !data.deleted_at) {
+      const consent = await supabase.rpc("admin_listing_publication_consent", {
+        property: propertyId,
+      });
+      if (!consent.error) setTermsReady(consent.data === true);
+    }
     const verified = await supabase
       .from("verified_property_distances" as never)
       .select("distance_km,invalidated_at,verified_at")
@@ -85,6 +98,12 @@ function PropertyDetail() {
   }, [load]);
   async function change(status: string, trash = false) {
     if (!property || busy) return;
+    if (status === "published" && property.status !== "published" && termsReady !== true) {
+      toast.error(
+        "Current Owner consent is required before publication. Send the private review link or record their actual explicit consent.",
+      );
+      return;
+    }
     if (
       !window.confirm(
         trash
@@ -205,6 +224,31 @@ function PropertyDetail() {
           Check the details and media, then use the Owner review panel before publishing.
         </p>
       )}
+      {property.status === "draft" && !property.deleted_at && (
+        <div className="mt-3 rounded-xl border bg-card p-4 text-sm">
+          <p className="font-semibold text-primary">
+            {termsReady === true
+              ? "Owner consent received"
+              : termsReady === false
+                ? "Owner consent required before publication"
+                : "Checking Owner consent"}
+          </p>
+          <p className="mt-1 text-muted-foreground">
+            {termsReady === true
+              ? "Current terms are recorded for this Owner. Review the listing and photos before publishing."
+              : "Share the property-specific private review link to let the Owner read and accept the terms. Publishing stays disabled until genuine consent is recorded."}
+          </p>
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            className="mt-2"
+            onClick={() => void load()}
+          >
+            Refresh consent status
+          </Button>
+        </div>
+      )}
       {property.status === "draft" && !property.deleted_at && property.seller_contact_id && (
         <ConciergeListingReview
           key={property.id}
@@ -212,7 +256,8 @@ function PropertyDetail() {
           phone={property.owner_phone}
           onPublish={() => void change("published")}
           onRefresh={load}
-          canPublish={Number(property.price) > 0}
+          canPublish={Number(property.price) > 0 && termsReady === true}
+          termsReady={termsReady}
           publishing={busy}
         />
       )}
@@ -259,6 +304,7 @@ function PropertyDetail() {
             ))}
           </dl>
           <TermsSummary data={property} />
+          <AdminDocumentVerification property={property.id} />
           <section className="space-y-1 border-t pt-4">
             <h2 className="font-semibold text-primary">Visit distance</h2>
             <p className="text-sm text-muted-foreground">
@@ -356,7 +402,7 @@ function PropertyDetail() {
                       .map(([status, label]) => (
                         <Button
                           variant="outline"
-                          disabled={busy}
+                          disabled={busy || (status === "published" && termsReady !== true)}
                           key={status}
                           onClick={() => change(status)}
                         >
@@ -397,6 +443,27 @@ function PropertyDetail() {
           </div>
         </aside>
       </div>
+      {property.status === "draft" && !property.deleted_at && (
+        <AdminListingTermsAttestation
+          property={propertyId}
+          onRecorded={() => {
+            void load();
+            setTermsRefresh((n) => n + 1);
+          }}
+        />
+      )}
+      <AdminTermsAudit key={termsRefresh} recordKind="property" recordId={propertyId} />
+      <OwnerListingAcknowledgement
+        recordKind="property"
+        recordId={propertyId}
+        ownerUserId={property.seller_user_id}
+        ownerContactId={property.seller_contact_id}
+        title={property.title}
+        reference={property.ref_code}
+        status={property.status}
+        deleted={!!property.deleted_at}
+        relatedApplicationId={property.application_id}
+      />
     </AdminShell>
   );
 }

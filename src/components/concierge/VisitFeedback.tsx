@@ -1,3 +1,4 @@
+import { recordSharedFormOpen } from "@/lib/shared-form-tracking";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { listPublicProperties, type PublicProperty } from "@/lib/public.functions";
@@ -49,6 +50,7 @@ export function VisitFeedback({
         setFailed(!!error || !parsed.success);
         setItems(parsed.success ? parsed.data : []);
         if (parsed.success && parsed.data.length) {
+          recordSharedFormOpen("visit_feedback", appointment, token);
           try {
             const { items } = await listPublicProperties({
               data: { ids: parsed.data.map((item) => item.property_id), pageSize: 30 },

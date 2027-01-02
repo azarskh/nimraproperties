@@ -1,3 +1,4 @@
+import { amenityAliases, discoveryType, isDiscoveryType } from "./property-discovery";
 import sampleVilla from "@/assets/hero-villa.jpg";
 import type { PropertyFilters, PublicProperty } from "./public.functions";
 
@@ -91,13 +92,23 @@ export function filterPreviewProperties(filters: PropertyFilters) {
       (!filters.purpose || filters.purpose === p.purpose) &&
       (!filters.ids || filters.ids.includes(p.id)) &&
       (!filters.categories?.length || filters.categories.some((c) => c === p.category)) &&
-      (!filters.types?.length || filters.types.includes(p.property_type)) &&
+      (!filters.types?.length ||
+        filters.types.some((type) =>
+          isDiscoveryType(type)
+            ? type === discoveryType(p.category, p.property_type, p.bhk)
+            : type === p.property_type,
+        )) &&
       (!filters.bhk?.length || (!!p.bhk && filters.bhk.includes(p.bhk))) &&
+      (!filters.parking || filters.parking === p.parking) &&
       (!filters.furnishing || filters.furnishing === p.furnishing) &&
       !filters.availableBy &&
       !filters.vastuAligned &&
       !filters.petsAllowed &&
-      (filters.amenities ?? []).every((name) => p.amenities.includes(name)) &&
+      (filters.amenities ?? []).every((name) =>
+        (Object.hasOwn(amenityAliases, name) ? (amenityAliases[name] ?? [name]) : [name]).some(
+          (alias) => p.amenities.includes(alias),
+        ),
+      ) &&
       p.price >= (filters.minPrice ?? 0) &&
       p.price <= (filters.maxPrice ?? Infinity) &&
       (p.carpet_area ?? 0) >= (filters.minArea ?? 0) &&

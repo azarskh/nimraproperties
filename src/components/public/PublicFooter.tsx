@@ -80,6 +80,9 @@ export function PublicFooter() {
       </div>
       <div className="border-t">
         <div className="mx-auto flex max-w-7xl flex-col justify-between gap-2 px-4 py-4 text-xs text-muted-foreground sm:flex-row md:px-6">
+          <a href="/terms" className="w-fit font-medium text-primary underline underline-offset-4">
+            Terms &amp; Conditions
+          </a>
           <span>© {new Date().getFullYear()} Nimra Properties. All rights reserved.</span>
           <a
             href="https://www.muskmelonlabs.com/"

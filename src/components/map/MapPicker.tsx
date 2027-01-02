@@ -14,6 +14,25 @@ export function MapPicker({
 }) {
   const [q, setQ] = useState("");
   const [busy, setBusy] = useState(false);
+  const [locating, setLocating] = useState(false);
+  function locate() {
+    if (!navigator.geolocation) {
+      toast.error("Location access is unavailable. Search or mark the map instead.");
+      return;
+    }
+    setLocating(true);
+    navigator.geolocation.getCurrentPosition(
+      ({ coords }) => {
+        onChange({ lat: coords.latitude, lng: coords.longitude });
+        setLocating(false);
+      },
+      () => {
+        setLocating(false);
+        toast.error("We couldn’t access your location. Search or mark the map instead.");
+      },
+      { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 },
+    );
+  }
   async function search() {
     if (!q.trim()) return;
     setBusy(true);
@@ -39,13 +58,20 @@ export function MapPicker({
             onKeyDown={(e) => e.key === "Enter" && (e.preventDefault(), search())}
           />
         </div>
-        <Button type="button" variant="secondary" onClick={search} disabled={busy}>Find</Button>
+        <Button type="button" variant="secondary" onClick={search} disabled={busy}>
+          Find
+        </Button>
       </div>
+      <Button type="button" variant="outline" size="sm" onClick={locate} disabled={locating}>
+        {locating ? "Finding your location…" : "Use current location"}
+      </Button>
       <div className="overflow-hidden rounded-lg border">
         <LeafletMap pin={value} onPinChange={onChange} className="h-64 w-full" />
         <div className="flex items-center gap-2 bg-success-soft px-3 py-2 text-xs text-foreground">
           <MapPin className="h-3.5 w-3.5 text-success" />
-          {value ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)} — drag to adjust` : "Click on the map or drag the pin to mark the exact location"}
+          {value
+            ? `Pinned at ${value.lat.toFixed(5)}, ${value.lng.toFixed(5)} — drag to adjust`
+            : "Click on the map or drag the pin to mark the exact location"}
         </div>
       </div>
     </div>

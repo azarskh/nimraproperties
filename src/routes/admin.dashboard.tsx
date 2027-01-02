@@ -1,324 +1,562 @@
+import { OwnerListingAcknowledgement } from "@/components/admin/OwnerListingAcknowledgement";
+import { VisitAcknowledgement } from "@/components/admin/VisitAcknowledgement";
+import { AdminSharedForms } from "@/components/admin/AdminSharedForms";
 import { AdminQuickIntake } from "@/components/admin/AdminQuickIntake";
-import { AdminDailyAgenda } from "@/components/admin/AdminDailyAgenda";
 import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { ListingUpdates } from "@/components/admin/ListingUpdates";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import {
-  ArrowRight,
-  Building2,
-  ClipboardCheck,
-  HandCoins,
-  MessageSquare,
-  Users,
-} from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
-import { notificationPath } from "@/lib/admin-notifications";
-
+import { requirementSummary } from "@/lib/concierge";
+import { appointmentDay } from "@/lib/appointment-dates";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
+import { Button } from "@/components/ui/button";
+import {
+  RequirementCard,
+  EnquiryCard,
+  ServiceLineCard,
+  PhotoshootCard,
+  type Shoot,
+} from "@/components/admin/QueueCards";
+import {
+  loadServiceLines,
+  type Requirement,
+  type ServiceLine,
+} from "@/components/admin/queue-card-model";
+import { useVisitOperations } from "@/components/admin/VisitOperations";
+import { normalizeWhatsAppRecipient } from "@/lib/concierge";
+import { Phone } from "lucide-react";
+import { StatusBadge } from "@/components/ui/status-badge";
+type ListingApplication = Pick<
+  Tables<"seller_applications">,
+  | "id"
+  | "title"
+  | "ref_code"
+  | "owner_name"
+  | "owner_user_id"
+  | "seller_contact_id"
+  | "status"
+  | "property_id"
+  | "created_at"
+  | "locality"
+>;
+type Visit = Shoot & {
+  kind: string;
+  buyer: string | null;
+  stops: number | null;
+  seeker_phone?: string | null;
+  owner_phone?: string | null;
+  image?: string | null;
+  ownerConfirmed?: boolean;
+  end?: string | null;
+};
 export const Route = createFileRoute("/admin/dashboard")({
   head: () => ({ meta: [{ title: "Admin dashboard | Nimra Properties" }] }),
-  component: AdminDashboard,
+  component: () => (
+    <AdminShell>
+      <Overview />
+    </AdminShell>
+  ),
 });
-
-type Counts = {
-  seller_count: number;
-  listing_count: number;
-  pending_count: number;
-  enquiry_count: number;
-  interest_count: number;
-};
-
-function AdminDashboard() {
-  const [operations, setOperations] = useState<{
-    buyers: number;
-    published: number;
-    visits: number;
-    shoots: number;
-    revisions: number;
-    newLeads: number;
-    unpaidShoots: number;
-  } | null>(null);
-  const [noShows, setNoShows] = useState<{ seeker: string; name: string; count: number }[]>([]);
-  const [counts, setCounts] = useState<Counts | null>(null);
-  const [recent, setRecent] = useState<Tables<"seller_applications">[]>([]);
-  const [notifications, setNotifications] = useState<Tables<"admin_notifications">[]>([]);
-  const [error, setError] = useState(false);
+function Overview() {
+  const { rows: modernVisits, error: modernError } = useVisitOperations();
+  const [visitImages, setVisitImages] = useState<Record<string, string>>({});
   useEffect(() => {
     let active = true;
-    void (async () => {
-      const [
-        summary,
-        apps,
-        buyers,
-        published,
-        calendar,
-        revisions,
-        leads,
-        unpaid,
-        activity,
-        review,
-      ] = await Promise.all([
-        supabase.rpc("admin_seller_counts"),
-        supabase
-          .from("seller_applications")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(6),
-        supabase.from("buyer_profiles").select("user_id", { count: "exact", head: true }),
-        supabase
-          .from("properties")
-          .select("id", { count: "exact", head: true })
-          .eq("status", "published"),
-        supabase.rpc("calendar_items"),
-        supabase.rpc("pending_revisions"),
-        supabase.from("enquiries").select("id", { count: "exact", head: true }).eq("status", "new"),
-        supabase
-          .from("photo_shoots")
-          .select("id", { count: "exact", head: true })
-          .eq("payment_status", "unpaid"),
-        supabase
-          .from("admin_notifications")
-          .select("*")
-          .order("created_at", { ascending: false })
-          .limit(5),
-        supabase.rpc("admin_repeated_free_no_shows"),
-      ]);
-      if (!active) return;
-      if (summary.error || apps.error) {
-        setError(true);
-        return;
-      }
-      setCounts(summary.data?.[0] ?? null);
-      setRecent(apps.data ?? []);
-      setNotifications(activity.data ?? []);
-      if (!review.error && Array.isArray(review.data)) setNoShows(review.data as typeof noShows);
-      const events = (calendar.data ?? []) as unknown as {
-        id: string;
-        kind: string;
-        status: string;
-        title: string;
-        start: string | null;
-      }[];
-      setOperations({
-        buyers: buyers.count ?? 0,
-        published: published.count ?? 0,
-        visits: events.filter((e) => e.kind === "visit" && e.status === "requested").length,
-        shoots: events.filter((e) => e.kind === "shoot" && e.status === "requested").length,
-        revisions: Array.isArray(revisions.data) ? revisions.data.length : 0,
-        newLeads: leads.count ?? 0,
-        unpaidShoots: unpaid.count ?? 0,
-      });
-    })();
+    const paths = [
+      ...new Set(
+        (modernVisits ?? [])
+          .map((item) => item.property_image)
+          .filter((path): path is string => !!path && !path.startsWith("https://")),
+      ),
+    ];
+    if (paths.length)
+      void supabase.storage
+        .from("property-photos")
+        .createSignedUrls(paths, 600)
+        .then(({ data }) => {
+          if (active)
+            setVisitImages(
+              Object.fromEntries(
+                (data ?? []).flatMap((row) =>
+                  row.path && row.signedUrl ? [[row.path, row.signedUrl]] : [],
+                ),
+              ),
+            );
+        });
+    return () => {
+      active = false;
+    };
+  }, [modernVisits]);
+  const [applications, setApplications] = useState<ListingApplication[]>();
+  const [requirements, setRequirements] = useState<Requirement[]>();
+  const [enquiries, setEnquiries] = useState<Tables<"enquiries">[]>();
+  const [properties, setProperties] = useState<Record<string, string>>({});
+  const [services, setServices] = useState<ServiceLine[]>();
+  const [appointments, setAppointments] = useState<Visit[]>();
+  const [errors, setErrors] = useState<string[]>([]);
+  useEffect(() => {
+    let active = true;
+    const fail = (name: string) => {
+      if (active) setErrors((old) => [...old, name]);
+    };
+    void supabase
+      .from("seller_applications")
+      .select(
+        "id,title,ref_code,owner_name,owner_user_id,seller_contact_id,status,property_id,created_at,locality",
+      )
+      .in("status", [
+        "pending_review",
+        "under_verification",
+        "changes_requested",
+        "ready_to_publish",
+      ])
+      .order("created_at", { ascending: false })
+      .limit(5)
+      .then(
+        ({ data, error }) => {
+          if (!active) return;
+          if (error) fail("applications");
+          else setApplications(data ?? []);
+        },
+        () => fail("applications"),
+      );
+    void supabase.rpc("admin_concierge_queue").then(
+      ({ data, error }) => {
+        if (!active) return;
+        const result = requirementSummary.array().safeParse(data);
+        if (error || !result.success) fail("requirements");
+        else setRequirements(result.data);
+      },
+      () => fail("requirements"),
+    );
+    void Promise.all([
+      supabase
+        .from("enquiries")
+        .select("*")
+        .in("status", ["new", "contacted", "qualified"])
+        .order("created_at", { ascending: false })
+        .limit(100),
+      supabase.from("properties").select("ref_code,title,locality"),
+    ]).then(
+      ([leads, listings]) => {
+        if (!active) return;
+        if (leads.error || listings.error) fail("enquiries");
+        else {
+          setEnquiries(leads.data ?? []);
+          setProperties(
+            Object.fromEntries(
+              (listings.data ?? []).map((p) => [
+                p.ref_code,
+                [p.title, p.locality].filter(Boolean).join(" · "),
+              ]),
+            ),
+          );
+        }
+      },
+      () => fail("enquiries"),
+    );
+    void loadServiceLines().then(
+      (rows) => {
+        if (active) setServices(rows);
+      },
+      () => fail("services"),
+    );
+    void supabase.rpc("admin_appointment_register").then(
+      ({ data, error }) => {
+        if (!active) return;
+        if (error || !Array.isArray(data)) fail("appointments");
+        else setAppointments(data as Visit[]);
+      },
+      () => fail("appointments"),
+    );
     return () => {
       active = false;
     };
   }, []);
-  const metrics = [
-    { label: "Owner contacts", value: counts?.seller_count ?? "—", icon: Users },
-    { label: "Properties", value: counts?.listing_count ?? "—", icon: Building2 },
-    { label: "Awaiting review", value: counts?.pending_count ?? "—", icon: ClipboardCheck },
-    { label: "Re-review", value: operations?.revisions ?? "—", icon: ClipboardCheck },
-    { label: "Seeker enquiries", value: counts?.enquiry_count ?? "—", icon: MessageSquare },
-    { label: "Seeker interests", value: counts?.interest_count ?? "—", icon: HandCoins },
-    { label: "Registered Seekers", value: operations?.buyers ?? "—", icon: Users },
-    { label: "Published", value: operations?.published ?? "—", icon: Building2 },
-    { label: "Visit requests", value: operations?.visits ?? "—", icon: ClipboardCheck },
-    { label: "Photoshoot requests", value: operations?.shoots ?? "—", icon: ClipboardCheck },
-    { label: "New leads", value: operations?.newLeads ?? "—", icon: MessageSquare },
-    { label: "Unpaid photoshoots", value: operations?.unpaidShoots ?? "—", icon: HandCoins },
-  ];
-  const actions = [
-    [
-      "Service requests",
-      "/admin/service-requests",
-      "Review service needs, prepare quotes and coordinate appointments",
-    ],
-    ["Photoshoots", "/admin/photoshoots", "Manage photography appointments"],
-    ["Review applications", "/admin/applications", "Check new Owner submissions"],
-    ["View Owner accounts", "/admin/sellers", "Find an Owner and their properties"],
-    ["Manage properties", "/admin/properties", "Publish or update listings"],
-  ] as const;
+  const reqs = requirements?.filter((r) => r.status !== "closed");
+  const lines = services?.filter((r) => !["closed", "cancelled"].includes(r.status));
+  const shoots = appointments?.filter(
+    (r) =>
+      r.kind === "shoot" && !["scheduled", "completed", "cancelled", "no_show"].includes(r.status),
+  );
+  const today = appointmentDay(new Date());
+  const allVisits: Visit[] | undefined =
+    appointments || modernVisits
+      ? [
+          ...(appointments ?? []).filter(
+            (row) => row.kind === "visit" && !modernVisits?.some((item) => item.id === row.id),
+          ),
+          ...(modernVisits ?? []).map((item) => ({
+            id: item.id,
+            reference: item.reference,
+            title: item.property_title,
+            status: item.status,
+            service_status: null,
+            start: item.starts_at,
+            end: item.ends_at,
+            owner: item.owner_name,
+            locality: item.locality,
+            payment: null,
+            created_at: appointments?.find((record) => record.id === item.id)?.created_at ?? "",
+            kind: "visit",
+            buyer: item.seeker_name,
+            stops: null,
+            seeker_phone: item.seeker_phone,
+            owner_phone: item.owner_phone,
+            image: item.property_image?.startsWith("https://")
+              ? item.property_image
+              : (visitImages[item.property_image ?? ""] ?? null),
+            ownerConfirmed: item.owner_access_confirmed,
+          })),
+        ]
+      : undefined;
+  const visits = allVisits
+    ?.filter(
+      (r) =>
+        r.kind === "visit" &&
+        r.start &&
+        r.status === "scheduled" &&
+        appointmentDay(new Date(r.start)) >= today,
+    )
+    .sort((a, b) => Date.parse(a.start!) - Date.parse(b.start!));
+  const pending = allVisits
+    ?.filter(
+      (r) =>
+        r.kind === "visit" &&
+        !["scheduled", "completed", "cancelled", "no_show", "skipped"].includes(r.status),
+    )
+    .sort((a, b) => (b.created_at || "").localeCompare(a.created_at || ""))
+    .slice(0, 5);
+  const modernById = new Map((modernVisits ?? []).map((row) => [row.id, row]));
+  function empty<T>(items: T[] | undefined, name: string, errorKey: string) {
+    return errors.includes(errorKey) ? (
+      <p role="alert" className="p-3 text-sm text-destructive">
+        Could not load {name}. Refresh to retry.
+      </p>
+    ) : !items ? (
+      <p role="status" className="p-3 text-sm text-muted-foreground">
+        Loading {name}…
+      </p>
+    ) : items.length === 0 ? (
+      <p className="rounded-lg border border-dashed p-6 text-center text-sm text-muted-foreground">
+        No {name} requiring attention.
+      </p>
+    ) : null;
+  }
   return (
-    <AdminShell>
-      <div>
-        <p className="text-xs font-semibold uppercase tracking-widest text-gold">Operations</p>
-        <h1 className="mt-1 text-3xl font-semibold text-primary">Admin overview</h1>
-        <p className="mt-2 text-sm text-muted-foreground">
-          See what needs attention, what is scheduled, and which listings are ready for review.
+    <div className="space-y-5">
+      <header>
+        <h1 className="text-3xl font-semibold text-primary">Overview</h1>
+        <p className="mt-1 text-sm text-muted-foreground">
+          Manage your next actions and appointments in one place.
         </p>
-      </div>
-      <AdminQuickIntake />
-      <section className="mt-6 rounded-xl border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
-          <Link to="/admin/notifications" className="text-sm text-primary underline">
-            All notifications
-          </Link>
-        </div>
-        <div className="mt-4 grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
-          <Link to="/admin/properties" className="rounded-lg border p-3 hover:bg-secondary">
-            <strong className="block text-2xl">{counts?.pending_count ?? "—"}</strong>
-            <span className="text-sm">Applications awaiting review</span>
-          </Link>
-          <Link to="/admin/properties" className="rounded-lg border p-3 hover:bg-secondary">
-            <strong className="block text-2xl">{operations?.revisions ?? "—"}</strong>
-            <span className="text-sm">Property updates for re-review</span>
-          </Link>
-          <Link to="/admin/enquiries" className="rounded-lg border p-3 hover:bg-secondary">
-            <strong className="block text-2xl">{operations?.newLeads ?? "—"}</strong>
-            <span className="text-sm">New enquiries and interests</span>
-          </Link>
-          <Link
-            to="/admin/visits"
-            search={{ period: "attention", from: "", to: "" }}
-            className="rounded-lg border p-3 hover:bg-secondary"
-          >
-            <strong className="block text-2xl">{operations?.visits ?? "—"}</strong>
-            <span className="text-sm">Visit requests</span>
-          </Link>
-        </div>
-      </section>
-      <AdminDailyAgenda />
-      <AppointmentFollowups />
-      {noShows.length > 0 && (
-        <section className="mt-5 rounded-xl border bg-card p-4">
-          <h2 className="font-semibold text-primary">Repeated free-visit no-shows</h2>
-          <ul className="mt-2 space-y-2">
-            {noShows.map(({ seeker, name, count }) => (
-              <li key={seeker}>
-                <Link
-                  to="/admin/buyers/$buyerId"
-                  params={{ buyerId: seeker }}
-                  className="underline"
-                >
-                  {name || "Property Seeker"}
-                </Link>{" "}
-                · {count} no-shows
-              </li>
-            ))}
-          </ul>
-        </section>
-      )}
-      <ListingUpdates compact />
-      {error && (
-        <p
-          role="alert"
-          className="mt-5 rounded-lg border border-destructive/30 bg-destructive/5 p-4 text-sm"
-        >
-          Admin data could not be loaded. Confirm the database migration is applied and this account
-          has admin access.
-        </p>
-      )}
-      <section className="mt-6 grid gap-3 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5">
-        {metrics.map(({ label, value, icon: Icon }) => (
-          <article key={label} className="rounded-xl border bg-card p-4">
-            <div className="flex items-center justify-between">
-              <p className="text-sm text-muted-foreground">{label}</p>
-              <Icon className="h-4 w-4 text-primary" />
+      </header>
+      <div className="grid items-stretch gap-5 xl:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+        <div className="min-w-0 space-y-5">
+          <AdminQuickIntake />
+          <section className="rounded-xl border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-lg font-semibold text-primary">Latest listing applications</h2>
+              <Link to="/admin/applications" className="text-sm text-primary underline">
+                View all applications
+              </Link>
             </div>
-            <p className="mt-3 text-3xl font-semibold text-primary">{value}</p>
-          </article>
-        ))}
-      </section>
-
-      <section className="mt-7 rounded-xl border bg-card p-5">
-        <div className="flex items-center justify-between gap-3">
-          <h2 className="text-lg font-semibold text-primary">Recent activity</h2>
-          <Link to="/admin/notifications" className="text-sm text-primary underline">
-            View all
-          </Link>
-        </div>
-        {notifications.length ? (
-          <ul className="mt-3 divide-y">
-            {notifications.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-wrap items-center justify-between gap-2 py-3 text-sm"
-              >
-                <a
-                  href={notificationPath(item)}
-                  className="font-medium text-primary hover:underline"
-                >
-                  {item.title}
-                </a>
-                <span className="text-xs text-muted-foreground">
-                  {new Date(item.created_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" })}
-                </span>
-              </li>
-            ))}
-          </ul>
-        ) : (
-          <p className="mt-3 text-sm text-muted-foreground">No recent notifications.</p>
-        )}
-      </section>
-      <div className="mt-7 grid gap-5 lg:grid-cols-[1.5fr_1fr]">
-        <section className="rounded-xl border bg-card p-5">
-          <div className="flex items-start justify-between gap-2">
-            <div>
-              <h2 className="text-lg font-semibold text-primary">Recent Owner submissions</h2>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Property applications that need review.
-              </p>
-            </div>
-            <Link
-              to="/admin/applications"
-              className="flex shrink-0 items-center gap-1 text-sm font-medium text-primary"
-            >
-              Review <ArrowRight className="h-4 w-4" />
-            </Link>
-          </div>
-          {recent.length ? (
-            <div className="mt-4 divide-y">
-              {recent.map((a) => (
-                <div
-                  key={a.id}
-                  className="flex flex-col justify-between gap-2 py-3 sm:flex-row sm:items-center"
-                >
-                  <div className="min-w-0">
-                    <Link
-                      to="/admin/applications/$applicationId"
-                      params={{ applicationId: a.id }}
-                      className="font-medium text-primary underline-offset-4 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                    >
-                      {a.title}
-                    </Link>
-                    <p className="text-xs text-muted-foreground">
-                      {a.owner_name} · {a.locality ?? "Pune"} · {a.ref_code ?? "Submission"}
-                    </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Recent applications needing review or follow-up.
+            </p>
+            <div className="mt-3 space-y-3">
+              {empty(applications, "listing applications", "applications")}
+              {applications?.map((item) => (
+                <article key={item.id} className="rounded-lg border p-3 space-y-2">
+                  <div className="flex flex-wrap items-start justify-between gap-2">
+                    <div className="min-w-0">
+                      <p className="text-xs text-muted-foreground">
+                        {item.ref_code || "Application"} ·{" "}
+                        {new Date(item.created_at).toLocaleDateString("en-IN", {
+                          timeZone: "Asia/Kolkata",
+                          dateStyle: "medium",
+                        })}
+                      </p>
+                      <h3 className="font-semibold text-primary break-words">{item.title}</h3>
+                      <p className="text-sm text-muted-foreground">
+                        {[item.owner_name, item.locality].filter(Boolean).join(" · ")}
+                      </p>
+                    </div>
+                    <StatusBadge status={item.status} />
                   </div>
-                  <span className="w-fit rounded-full bg-secondary px-2.5 py-1 text-xs">
-                    {a.status.replaceAll("_", " ")}
-                  </span>
-                </div>
+                  <Link
+                    to="/admin/applications/$applicationId"
+                    params={{ applicationId: item.id }}
+                    className="inline-flex min-h-10 items-center text-sm text-primary underline"
+                  >
+                    Open application
+                  </Link>
+                  <OwnerListingAcknowledgement
+                    compact
+                    recordKind="property_application"
+                    recordId={item.id}
+                    ownerUserId={item.owner_user_id}
+                    ownerContactId={item.seller_contact_id}
+                    title={item.title}
+                    reference={item.ref_code}
+                    status={item.status}
+                    linkedPropertyId={item.property_id}
+                  />
+                </article>
               ))}
             </div>
-          ) : (
-            <div className="mt-6 rounded-lg border border-dashed p-8 text-center text-sm text-muted-foreground">
-              No seller submissions yet.
+          </section>
+          <section className="rounded-xl border bg-card p-4 sm:p-5">
+            <div className="flex flex-wrap justify-between items-center gap-2">
+              <h2 className="text-lg font-semibold text-primary">Requires attention</h2>
+              <Link to="/admin/notifications" className="text-sm text-primary underline">
+                All notifications
+              </Link>
             </div>
+            <Tabs defaultValue="requirements" className="mt-3">
+              <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-secondary p-1">
+                {["Requirements", "Enquiries & Interests", "Service requests", "Photoshoots"].map(
+                  (label, i) => (
+                    <TabsTrigger
+                      className="min-h-10 whitespace-normal"
+                      key={label}
+                      value={(["requirements", "enquiries", "services", "shoots"] as const)[i]!}
+                    >
+                      {label}{" "}
+                      <span className="ml-1 rounded-md bg-background/80 px-1.5 text-xs">
+                        {[reqs?.length, enquiries?.length, lines?.length, shoots?.length][i] ?? "–"}
+                      </span>
+                    </TabsTrigger>
+                  ),
+                )}
+              </TabsList>
+              <TabsContent value="requirements" className="space-y-3">
+                {empty(reqs, "requirements", "requirements")}
+                {reqs?.slice(0, 5).map((item) => (
+                  <RequirementCard key={item.id} item={item} />
+                ))}
+                <Button variant="outline" asChild>
+                  <Link to="/admin/requirements">View all requirements</Link>
+                </Button>
+              </TabsContent>
+              <TabsContent value="enquiries" className="space-y-3">
+                {empty(enquiries, "enquiries", "enquiries")}
+                {enquiries?.slice(0, 5).map((item) => (
+                  <EnquiryCard
+                    key={item.id}
+                    item={item}
+                    property={properties[item.property_ref ?? ""]}
+                  />
+                ))}
+                <Button variant="outline" asChild>
+                  <Link to="/admin/enquiries">View all enquiries</Link>
+                </Button>
+              </TabsContent>
+              <TabsContent value="services" className="space-y-3">
+                {empty(lines, "service requests", "services")}
+                {lines?.slice(0, 5).map((item) => (
+                  <ServiceLineCard key={item.id} item={item} />
+                ))}
+                <Button variant="outline" asChild>
+                  <Link to="/admin/service-requests">View all service requests</Link>
+                </Button>
+              </TabsContent>
+              <TabsContent value="shoots" className="space-y-3">
+                {empty(shoots, "photoshoots", "appointments")}
+                {shoots?.slice(0, 5).map((item) => (
+                  <PhotoshootCard key={item.id} item={item} />
+                ))}
+                <Button variant="outline" asChild>
+                  <Link to="/admin/photoshoots">View all photoshoots</Link>
+                </Button>
+              </TabsContent>
+            </Tabs>
+          </section>
+          <AdminSharedForms />
+          <details className="rounded-xl border bg-card p-4">
+            <summary className="cursor-pointer text-sm font-semibold text-primary">
+              Listing reviews and follow-ups
+            </summary>
+            <ListingUpdates compact />
+            <AppointmentFollowups />
+          </details>
+        </div>
+        <section className="min-w-0 rounded-xl border bg-card p-4 sm:p-5 space-y-4">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-primary">Site Visits</h2>
+            <Link
+              to="/admin/visits"
+              search={{ period: "all", from: "", to: "", tab: "schedule" }}
+              className="text-sm text-primary underline"
+            >
+              View all
+            </Link>
+          </div>
+          {modernError && (
+            <p role="alert" className="text-xs text-destructive">
+              New visit records could not load; available older records are shown.
+            </p>
+          )}
+          {errors.includes("appointments") && !allVisits ? (
+            <p role="alert" className="text-destructive text-sm">
+              Visits could not load. Refresh to retry.
+            </p>
+          ) : !visits ? (
+            <p role="status">Loading visits…</p>
+          ) : (
+            <>
+              {pending && (
+                <>
+                  <h3 className="border-t pt-4 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                    Latest visit requests needing action
+                  </h3>
+                  {pending.length === 0 && (
+                    <p className="rounded-lg border border-dashed p-4 text-sm text-muted-foreground">
+                      No pending visit requests.
+                    </p>
+                  )}
+                  {pending.map((item) => (
+                    <article key={item.id} className="rounded-lg border p-3 space-y-2">
+                      <h4 className="font-semibold">{item.title || "Guided visit"}</h4>
+                      {item.start && (
+                        <p className="text-sm text-muted-foreground">
+                          {new Date(item.start).toLocaleString("en-IN", {
+                            timeZone: "Asia/Kolkata",
+                            dateStyle: "medium",
+                            timeStyle: "short",
+                          })}
+                          {item.end &&
+                            " – " +
+                              new Date(item.end).toLocaleTimeString("en-IN", {
+                                timeZone: "Asia/Kolkata",
+                                hour: "numeric",
+                                minute: "2-digit",
+                              })}{" "}
+                          IST
+                        </p>
+                      )}
+                      <p className="text-sm text-muted-foreground">
+                        {[item.reference, item.buyer, item.locality].filter(Boolean).join(" · ")}
+                      </p>
+                      <div className="flex justify-between items-center gap-2">
+                        <StatusBadge status={item.status} />
+                        <Button size="sm" asChild>
+                          <Link to="/admin/visits/$visitId" params={{ visitId: item.id }}>
+                            {item.status === "requested"
+                              ? "Review request"
+                              : item.ownerConfirmed === false
+                                ? "Confirm with Owner"
+                                : "Review schedule"}
+                          </Link>
+                        </Button>
+                      </div>
+                      {modernById.has(item.id) && (
+                        <VisitAcknowledgement compact row={modernById.get(item.id)!} />
+                      )}
+                    </article>
+                  ))}
+                </>
+              )}
+
+              <h3 className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">
+                Today and upcoming · IST
+              </h3>
+              {!visits.length && (
+                <p className="rounded-lg border border-dashed p-6 text-sm text-muted-foreground">
+                  No scheduled visits today or upcoming.
+                </p>
+              )}
+              {visits.map((item, i) => (
+                <div key={item.id} className="space-y-3">
+                  {(i === 0 ||
+                    appointmentDay(new Date(visits[i - 1]!.start!)) !==
+                      appointmentDay(new Date(item.start!))) && (
+                    <h3 className="border-t pt-3 text-sm font-semibold text-primary">
+                      {appointmentDay(new Date(item.start!)) === today ? "Today · " : ""}
+                      {new Date(item.start!).toLocaleDateString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                        dateStyle: "full",
+                      })}
+                    </h3>
+                  )}
+                  <article key={item.id} className="rounded-lg border p-3 space-y-2">
+                    <p className="text-sm font-medium text-primary">
+                      {new Date(item.start!).toLocaleTimeString("en-IN", {
+                        timeZone: "Asia/Kolkata",
+                        hour: "numeric",
+                        minute: "2-digit",
+                      })}
+                      {item.end &&
+                        " – " +
+                          new Date(item.end).toLocaleTimeString("en-IN", {
+                            timeZone: "Asia/Kolkata",
+                            hour: "numeric",
+                            minute: "2-digit",
+                          })}
+                    </p>
+                    <div className="flex items-center gap-3">
+                      {item.image && (
+                        <img
+                          alt=""
+                          src={item.image}
+                          className="size-14 rounded-md object-cover"
+                          loading="lazy"
+                        />
+                      )}
+                      <h4 className="font-semibold">{item.title || "Guided visit"}</h4>
+                    </div>
+                    <p className="text-sm text-muted-foreground">
+                      {[item.reference, item.locality].filter(Boolean).join(" · ")}
+                    </p>
+                    <div className="grid grid-cols-2 gap-2 text-sm">
+                      <div>
+                        <p className="text-xs text-muted-foreground">Seeker</p>
+                        {item.buyer || "Not recorded"}{" "}
+                        {normalizeWhatsAppRecipient(item.seeker_phone ?? "") && (
+                          <a
+                            href={"tel:" + normalizeWhatsAppRecipient(item.seeker_phone ?? "")}
+                            aria-label="Call Seeker"
+                            className="inline-flex align-middle p-1 text-primary"
+                          >
+                            <Phone className="size-4" />
+                          </a>
+                        )}
+                      </div>
+                      <div>
+                        <p className="text-xs text-muted-foreground">Owner</p>
+                        {item.owner || "See visit details"}{" "}
+                        {normalizeWhatsAppRecipient(item.owner_phone ?? "") && (
+                          <a
+                            href={"tel:" + normalizeWhatsAppRecipient(item.owner_phone ?? "")}
+                            aria-label="Call Owner"
+                            className="inline-flex align-middle p-1 text-primary"
+                          >
+                            <Phone className="size-4" />
+                          </a>
+                        )}
+                      </div>
+                    </div>
+                    <div className="flex justify-between items-center gap-2">
+                      <StatusBadge status={item.status} />
+                      <Button size="sm" variant="outline" asChild>
+                        <Link to="/admin/visits/$visitId" params={{ visitId: item.id }}>
+                          Open visit
+                        </Link>
+                      </Button>
+                    </div>
+                    {modernById.has(item.id) && (
+                      <VisitAcknowledgement compact row={modernById.get(item.id)!} />
+                    )}
+                  </article>
+                </div>
+              ))}
+            </>
           )}
         </section>
-        <section className="rounded-xl border bg-card p-5">
-          <h2 className="text-lg font-semibold text-primary">Manage records</h2>
-          <div className="mt-4 grid gap-3">
-            {actions.map(([label, to, detail]) => (
-              <Link
-                key={to}
-                to={to}
-                className="flex items-center justify-between rounded-lg border p-3 hover:bg-secondary"
-              >
-                <span>
-                  <span className="block text-sm font-medium">{label}</span>
-                  <span className="text-xs text-muted-foreground">{detail}</span>
-                </span>
-                <ArrowRight className="h-4 w-4 text-primary" />
-              </Link>
-            ))}
-          </div>
-        </section>
       </div>
-    </AdminShell>
+    </div>
   );
 }

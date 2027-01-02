@@ -76,15 +76,18 @@ it("saves a reordered seller draft separately without altering live photos or ow
         .click(),
     );
     await advance();
+    await advance();
     await act(async () => host.querySelector<HTMLButtonElement>("button[value=draft]")!.click());
     expect(Array.from(host.querySelectorAll(":invalid"), (x) => x.outerHTML.slice(0, 150))).toEqual(
       [],
     );
     expect(db.rpc).toHaveBeenCalledWith(
-      "save_revision",
+      "save_revision_with_terms",
       expect.objectContaining({
         pid: "original",
         submit_review: false,
+        accepted_terms: false,
+        terms_version: "2027-01-02-v2",
         proposed: expect.objectContaining({
           photos: ["b", "a"],
           carpet_area: 870,

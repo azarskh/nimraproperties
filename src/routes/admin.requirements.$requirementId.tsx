@@ -1,5 +1,5 @@
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
-import { createFileRoute, Link } from "@tanstack/react-router";
+import { createFileRoute, Link, useLocation } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { productionOrigin } from "@/lib/production-url";
@@ -59,7 +59,13 @@ function RequirementRecord({ requirement }: { requirement: string }) {
   const [record, setRecord] = useState<z.infer<typeof requirementSchema> | null>();
   const [matches, setMatches] = useState<z.infer<typeof matchSchema>[]>([]);
   const [selected, select] = useState<string[]>([]);
-  const [rematching, setRematching] = useState(false);
+  const hash = useLocation({ select: (location) => location.hash });
+  const [rematching, setRematching] = useState(
+    hash === "similar-matches" || hash === "#similar-matches",
+  );
+  useEffect(() => {
+    if (hash === "similar-matches" || hash === "#similar-matches") setRematching(true);
+  }, [hash]);
   const [intake, setIntake] = useState<{ id: string; url: string }>();
   const [prepared, setPrepared] = useState<z.infer<typeof collectionReceipt>>();
   const [version, reload] = useState(0);
@@ -134,9 +140,12 @@ function RequirementRecord({ requirement }: { requirement: string }) {
           `Nimra has prepared a collection for request ${record.reference}. Review the properties and request a free guided visit here: ${share}`,
         )
       : null;
-  const canCurate = ["matching", "awaiting_selection", "follow_up"].includes(record.status);
+  const canCurate = ["matching", "awaiting_selection", "follow_up", "visit_requested"].includes(
+    record.status,
+  );
   const criteria = record.criteria;
-  const showMatches = !activeCollection || rematching;
+  const canBrowseMatches = record.status !== "closed";
+  const showMatches = rematching;
   return (
     <div className="space-y-5">
       <Link to="/admin/requirements" className="text-primary underline">
@@ -365,6 +374,12 @@ function RequirementRecord({ requirement }: { requirement: string }) {
             Edit property preferences
           </summary>
           <div className="mt-3">
+            {record.status === "visit_requested" && (
+              <p className="mb-3 rounded bg-secondary p-3 text-sm">
+                Existing visits and the previously shared collection remain unchanged while you
+                refine preferences. Prepare a new collection when ready to replace the link.
+              </p>
+            )}
             <RequirementForm
               key={record.updated_at}
               staff
@@ -381,6 +396,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                 onSaved: () => {
                   select([]);
                   setPrepared(undefined);
+                  setRematching(true);
                   reload((current) => current + 1);
                 },
               }}
@@ -388,10 +404,12 @@ function RequirementRecord({ requirement }: { requirement: string }) {
           </div>
         </details>
       )}
-      {canCurate && activeCollection && !rematching && (
+      {canBrowseMatches && !rematching && (
         <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
           <p className="text-sm text-muted-foreground">
-            Need to revise the collection or find new listings?
+            {activeCollection
+              ? "Need to revise the collection or find new listings?"
+              : "Review the available properties that match this requirement."}
           </p>
           <Button
             type="button"
@@ -402,15 +420,15 @@ function RequirementRecord({ requirement }: { requirement: string }) {
               reload((current) => current + 1);
             }}
           >
-            Find matches again
+            {activeCollection ? "Find matches again" : "Check matches"}
           </Button>
         </section>
       )}
-      {canCurate && showMatches && (
-        <section className="space-y-3">
+      {canBrowseMatches && showMatches && (
+        <section id="similar-matches" className="space-y-3 scroll-mt-20">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="font-semibold text-primary">Available property matches</h2>
-            {activeCollection && (
+            {showMatches && (
               <Button
                 type="button"
                 variant="ghost"
@@ -423,10 +441,18 @@ function RequirementRecord({ requirement }: { requirement: string }) {
               </Button>
             )}
           </div>
-          {activeCollection && (
+          {!canCurate && (
+            <p className="rounded-md bg-secondary p-3 text-sm">
+              This requirement already has a visit. Review suitable alternatives here, then return
+              to the visit to record a consented cross-pitch or follow-up. This will not replace the
+              active collection.
+            </p>
+          )}
+          {canCurate && activeCollection && (
             <p className="text-sm text-muted-foreground">
-              Preparing a new version replaces the current private collection link. Only do this
-              when you are ready to share a revised collection.
+              Preparing a new version replaces the current private collection link. Existing visit
+              selections and historical collections are preserved. Only prepare a replacement when
+              you are ready to share it.
             </p>
           )}
           {matches.length === 0 ? (
@@ -445,7 +471,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                         className="mt-1"
                         type="checkbox"
                         checked={checked}
-                        disabled={!checked && selected.length >= 12}
+                        disabled={!canCurate || (!checked && selected.length >= 12)}
                         onChange={(event) =>
                           select((ids) =>
                             event.target.checked
@@ -455,7 +481,15 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                         }
                       />
                       <span>
-                        <strong>{item.title}</strong>
+                        <strong>
+                          <Link
+                            to="/admin/properties/$propertyId"
+                            params={{ propertyId: item.id }}
+                            className="underline-offset-4 hover:underline"
+                          >
+                            {item.title}
+                          </Link>
+                        </strong>
                         <span className="block text-sm text-muted-foreground">
                           {item.locality} · {item.property_type}
                           {item.price > 0 ? " · ₹" + item.price.toLocaleString("en-IN") : ""}
@@ -487,7 +521,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
             </Button>
           )}
           <Button
-            disabled={saving || !selected.length}
+            disabled={!canCurate || saving || !selected.length}
             onClick={() =>
               void mutate(async () => {
                 const result = await supabase.rpc("admin_publish_concierge_collection", {
@@ -506,20 +540,24 @@ function RequirementRecord({ requirement }: { requirement: string }) {
           >
             {activeCollection ? "Replace collection" : "Prepare collection"} ({selected.length})
           </Button>
-          {selected.length > 0 && selected.length <= 3 && (
-            <details>
-              <summary className="cursor-pointer text-primary underline">
-                Record the Seeker’s visit request from a call
-              </summary>
-              <div className="mt-2">
-                <ConciergeVisitForm
-                  requirement={requirement}
-                  ids={selected}
-                  onSaved={() => reload((current) => current + 1)}
-                />
-              </div>
-            </details>
-          )}
+          {canCurate &&
+            record.status !== "visit_requested" &&
+            selected.length > 0 &&
+            selected.length <= 3 && (
+              <details>
+                <summary className="cursor-pointer text-primary underline">
+                  Record the Seeker’s visit request from a call
+                </summary>
+                <div className="mt-2">
+                  <ConciergeVisitForm
+                    assisted
+                    requirement={requirement}
+                    ids={selected}
+                    onSaved={() => reload((current) => current + 1)}
+                  />
+                </div>
+              </details>
+            )}
         </section>
       )}
       {record.verified_at && ["phone", "whatsapp"].includes(record.contact_via) && (

@@ -1,3 +1,6 @@
+import { DealAcknowledgementDraft, dealMessageContactSchema } from "./DealAcknowledgementDraft";
+import { DealTokenFinance } from "./DealTokenFinance";
+import { tokenPartyFinanceSchema } from "@/lib/deal-brokerage";
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -16,13 +19,30 @@ const dealSchema = z.object({
   final_value_paise: z.number(),
   parties: z.string().array(),
   transaction_kind: z.enum(["rental", "resale"]),
+  brokerage_stage: z.enum(["closure", "token"]).default("closure"),
+  token_confirmed_at: z.string().nullable().optional(),
+  token_evidence_reference: z.string().nullable().optional(),
+  owner_finance: tokenPartyFinanceSchema.nullable().optional(),
+  seeker_finance: tokenPartyFinanceSchema.nullable().optional(),
+  seeker_contact: dealMessageContactSchema.nullable().optional(),
+  owner_contact: dealMessageContactSchema.nullable().optional(),
 });
 const money = new Intl.NumberFormat("en-IN", { style: "currency", currency: "INR" });
+const fullyVerified = (deal: z.infer<typeof dealSchema>) =>
+  deal.brokerage_stage !== "token" ||
+  Boolean(
+    deal.token_confirmed_at &&
+    deal.owner_finance &&
+    deal.seeker_finance &&
+    deal.owner_finance.paid === deal.owner_finance.fee &&
+    deal.seeker_finance.paid === deal.seeker_finance.fee,
+  );
 const labels: Record<string, string> = {
   awaiting_agreement: "Awaiting agreements",
   agreement_recorded: "Agreements recorded",
   closed: "Successful deal",
   lost: "Did not proceed",
+  cancelled_after_closure: "Cancelled after successful closure",
 };
 
 export function ConciergeDealWorkspace({
@@ -81,7 +101,8 @@ export function ConciergeDealWorkspace({
       <h2 className="font-semibold text-primary">Deals and brokerage</h2>
       <p className="text-sm text-muted-foreground">
         Start a deal only when the Seeker chooses to proceed. Record the agreed terms, acceptance
-        and final outcome. Brokerage is due only on successful closure.
+        and final outcome. New deals use written agreement and documented token stage; earlier
+        agreements keep their original terms.
       </p>
       {notice && (
         <p
@@ -106,8 +127,11 @@ export function ConciergeDealWorkspace({
             {money.format(deal.final_value_paise / 100)}
           </p>
           <p className="text-sm">
-            Brokerage at successful closure: Seeker {money.format(deal.seeker_fee_paise / 100)} ·
-            Owner {money.format(deal.owner_fee_paise / 100)}
+            {deal.brokerage_stage === "token"
+              ? "Brokerage at documented token stage"
+              : "Brokerage at successful closure"}
+            : Seeker {money.format(deal.seeker_fee_paise / 100)} · Owner{" "}
+            {money.format(deal.owner_fee_paise / 100)}
           </p>
           {deal.status === "awaiting_agreement" && (
             <p className="text-sm font-medium text-primary">
@@ -121,7 +145,11 @@ export function ConciergeDealWorkspace({
           )}
           {deal.status === "agreement_recorded" && (
             <p className="text-sm font-medium text-primary">
-              Next: record the outcome when the deal closes.
+              {deal.brokerage_stage === "token" && !deal.token_confirmed_at
+                ? "Next: document the direct token arrangement before recording brokerage."
+                : !fullyVerified(deal)
+                  ? "Next: verify all required brokerage payments in full. Successful closure is blocked until payment is complete."
+                  : "Next: record the deal outcome."}
             </p>
           )}
           {deal.status === "awaiting_agreement" && (
@@ -172,6 +200,41 @@ export function ConciergeDealWorkspace({
               </form>
             </details>
           )}
+          {deal.brokerage_stage === "token" && (
+            <DealTokenFinance
+              deal={deal.id}
+              status={deal.status}
+              tokenConfirmed={deal.token_confirmed_at ?? null}
+              tokenEvidence={deal.token_evidence_reference ?? null}
+              finance={[deal.owner_finance, deal.seeker_finance].flatMap((f) => (f ? [f] : []))}
+              busy={busy}
+              run={run}
+            />
+          )}
+          {deal.brokerage_stage === "token" && deal.parties.length === 2 && (
+            <div className="space-y-2">
+              {deal.seeker_contact && deal.seeker_finance && (
+                <DealAcknowledgementDraft
+                  contact={deal.seeker_contact}
+                  finance={deal.seeker_finance}
+                  reference={deal.reference}
+                  propertyReference={deal.property_reference}
+                  tokenConfirmed={deal.token_confirmed_at ?? null}
+                  status={deal.status}
+                />
+              )}{" "}
+              {deal.owner_contact && deal.owner_finance && (
+                <DealAcknowledgementDraft
+                  contact={deal.owner_contact}
+                  finance={deal.owner_finance}
+                  reference={deal.reference}
+                  propertyReference={deal.property_reference}
+                  tokenConfirmed={deal.token_confirmed_at ?? null}
+                  status={deal.status}
+                />
+              )}
+            </div>
+          )}
           {["awaiting_agreement", "agreement_recorded"].includes(deal.status) && (
             <details>
               <summary className="cursor-pointer text-primary underline">
@@ -183,6 +246,13 @@ export function ConciergeDealWorkspace({
                   event.preventDefault();
                   const values = new FormData(event.currentTarget);
                   const outcome = String(values.get("outcome"));
+                  if (outcome === "closed" && !fullyVerified(deal)) {
+                    setNotice({
+                      error: true,
+                      text: "Verify the full brokerage from every fee-bearing party before successful closure.",
+                    });
+                    return;
+                  }
                   void run(
                     () =>
                       supabase.rpc("resolve_concierge_deal", {
@@ -202,7 +272,7 @@ export function ConciergeDealWorkspace({
                   <span>Outcome</span>
                   <select className="w-full rounded-md border bg-background px-3" name="outcome">
                     <option value="lost">Did not proceed</option>
-                    {deal.status === "agreement_recorded" && (
+                    {deal.status === "agreement_recorded" && fullyVerified(deal) && (
                       <option value="closed">Successfully closed</option>
                     )}
                   </select>
@@ -240,7 +310,7 @@ export function ConciergeDealWorkspace({
                     version: String(values.get("version")),
                     terms: String(values.get("terms")),
                   }),
-                "Agreement prepared. Record the documented acceptance of both parties before closing.",
+                "Agreement prepared. Record both written acceptances before documenting the token stage.",
               );
             }}
           >
@@ -285,7 +355,7 @@ export function ConciergeDealWorkspace({
             </label>
             <label className="block space-y-1 text-sm">
               <span>Actual terms from the approved agreement</span>
-              <Textarea name="terms" minLength={10} maxLength={20000} required />
+              <Textarea name="terms" minLength={10} maxLength={17000} required />
             </label>
             <Button disabled={busy}>Start deal and record terms</Button>
           </form>

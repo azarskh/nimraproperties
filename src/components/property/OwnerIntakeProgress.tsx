@@ -12,7 +12,10 @@ export function OwnerIntakeProgress({
 }) {
   return (
     <nav aria-label="Listing progress" className="col-span-full border-b pb-4">
-      <ol className="grid grid-cols-5">
+      <ol
+        className="grid"
+        style={{ gridTemplateColumns: `repeat(${labels.length}, minmax(0, 1fr))` }}
+      >
         {labels.map((label, index) => {
           const completed = index < step;
           const current = index === step;

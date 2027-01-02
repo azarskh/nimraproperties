@@ -1,3 +1,4 @@
+import { recordSharedFormOpen } from "@/lib/shared-form-tracking";
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { z } from "zod";
@@ -30,6 +31,7 @@ function IntakeLink() {
     }
     void supabase.rpc("concierge_intake_link_available", { link: linkId, token }).then(
       ({ data }) => {
+        if (active && data) recordSharedFormOpen("seeker_intake", linkId, token);
         if (active) setInvitation(data ? { id: linkId, token } : null);
       },
       () => {

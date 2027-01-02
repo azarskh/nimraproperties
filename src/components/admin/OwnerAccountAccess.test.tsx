@@ -4,7 +4,10 @@ import { OwnerAccountAccess } from "@/components/admin/OwnerAccountAccess";
 
 const api = vi.hoisted(() => ({ rpc: vi.fn(), auth: { getSession: vi.fn() } }));
 vi.mock("@/integrations/supabase/client", () => ({ supabase: api }));
-vi.mock("@/components/admin/AdminContactActions", () => ({ AdminContactActions: () => null }));
+vi.mock("@/components/admin/AdminContactActions", () => ({
+  AdminContactActions: ({ message }: { message?: string }) =>
+    message ? <output>{message}</output> : null,
+}));
 vi.mock("@/lib/owner-activation.functions", () => ({ prepareOwnerRecovery: vi.fn() }));
 const base = {
   id: "owner-1",
@@ -84,4 +87,46 @@ it("requires typed confirmation before permanently deleting a verified empty con
       confirmation: "DELETE",
     }),
   );
+});
+
+it("combines a verified setup link with the current review without replacing the review token", async () => {
+  const draftId = crypto.randomUUID();
+  const reviewId = crypto.randomUUID();
+  const inviteId = crypto.randomUUID();
+  api.rpc.mockImplementation(async (rpc: string) => ({
+    error: null,
+    data:
+      rpc === "admin_prepare_owner_account_invite"
+        ? { id: inviteId, token: "a".repeat(64) }
+        : rpc === "admin_concierge_listing_status"
+          ? {
+              id: reviewId,
+              expires_at: "2099-01-01",
+              recoverable: true,
+              stale: false,
+              revoked: false,
+              recipient_changed: false,
+            }
+          : rpc === "admin_get_concierge_listing_review_link"
+            ? { id: reviewId, token: "b".repeat(64), version: 1 }
+            : "Linked record",
+  }));
+  render(
+    <OwnerAccountAccess {...base} user={null} drafts={[{ id: draftId, title: "Current draft" }]} />,
+  );
+  fireEvent.click(screen.getByLabelText(/verified this contact/i));
+  fireEvent.click(screen.getByRole("button", { name: /prepare one-time account setup link/i }));
+  await screen.findByText("Prepare account and property review message");
+  fireEvent.change(screen.getByLabelText("Draft with a current private review link"), {
+    target: { value: draftId },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Add existing review link" }));
+  const message = await screen.findByText(/1\. Recommended/);
+  expect(message).toHaveTextContent("/owner-account/" + inviteId);
+  expect(message).toHaveTextContent("/listing-review/" + reviewId);
+  expect(api.rpc).toHaveBeenCalledWith("admin_get_concierge_listing_review_link", {
+    property: draftId,
+    expected_review: reviewId,
+    prepare_legacy: false,
+  });
 });

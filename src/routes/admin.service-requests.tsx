@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { ConciergeServiceQueue } from "@/components/admin/ConciergeServiceQueue";
 import { OwnerServices } from "@/components/OwnerServices";
 import { supabase } from "@/integrations/supabase/client";
+import { Button } from "@/components/ui/button";
 import { StatusBadge } from "@/components/ui/status-badge";
 
 export const Route = createFileRoute("/admin/service-requests")({
@@ -83,17 +84,21 @@ function ServiceRequests() {
         ) : !rows ? (
           <p role="status">Loading earlier requests.</p>
         ) : rows.length ? (
-          <ul className="divide-y">
+          <ul className="grid gap-3 lg:grid-cols-2">
             {rows.map((row) => (
-              <li key={row.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
-                <Link
-                  to="/admin/service-appointments/$appointmentId"
-                  params={{ appointmentId: row.id }}
-                  className="text-primary underline"
-                >
-                  {row.title || "Listing assistance"}
-                </Link>
-                <StatusBadge status={row.service_status ?? row.status} />
+              <li key={row.id} className="space-y-3 rounded-xl border bg-card p-4">
+                <h3 className="font-semibold text-primary">{row.title || "Listing assistance"}</h3>
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <StatusBadge status={row.service_status ?? row.status} />
+                  <Button asChild size="sm" variant="outline">
+                    <Link
+                      to="/admin/service-appointments/$appointmentId"
+                      params={{ appointmentId: row.id }}
+                    >
+                      Open request
+                    </Link>
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>

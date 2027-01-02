@@ -8,7 +8,7 @@ export function PublicLayout({ children }: { children: ReactNode }) {
     <div className="flex min-h-screen flex-col">
       <PublicHeader />
       {visualPreview && (
-        <p className="bg-secondary px-4 py-1.5 text-center text-xs text-foreground">
+        <p className="relative z-20 bg-secondary px-4 py-1.5 text-center text-xs text-foreground">
           {visualPreviewNotice}
         </p>
       )}
