@@ -230,8 +230,8 @@ begin
  then raise exception 'Choose listings from the current collection';end if;
  if (select count(*) from public.concierge_visit_selections s join public.appointments a on a.id=s.appointment_id where s.requirement_id=requirement and a.status not in ('completed','cancelled','no_show'))+jsonb_array_length(selections)>3
  then raise exception 'This requirement already has open visits';end if;
- for item in select (x->>'property_id')::uuid pid,(x->>'date')::date day,(x->>'time')::time start_time from jsonb_array_elements(selections) x loop
-   receipt:=receipt||jsonb_build_array(public.create_guided_visit_participant(requirement,collection,item.pid,item.day,item.start_time,null));
+ for item in select (x->>'property_id')::uuid pid,(x->>'date')::date as visit_day,(x->>'time')::time start_time from jsonb_array_elements(selections) x loop
+   receipt:=receipt||jsonb_build_array(public.create_guided_visit_participant(requirement,collection,item.pid,item.visit_day,item.start_time,null));
  end loop;
  insert into public.guided_visit_batches values(request_key,requirement,selections,receipt,now());
  return receipt;
@@ -262,8 +262,8 @@ begin
  select p.purpose into strict purpose from public.properties p where p.id=(selections->0->>'property_id')::uuid;
  insert into public.concierge_requirements(contact_id,source,criteria,request_key,guest_secret_hash)
    values(contact,'website',jsonb_build_object('purpose',purpose,'notes',left(coalesce(remarks,''),1000)),gen_random_uuid(),public.concierge_token_hash(replace(gen_random_uuid()::text||gen_random_uuid()::text,'-',''))) returning id into req;
- for item in select (x->>'property_id')::uuid pid,(x->>'date')::date day,(x->>'time')::time start_time from jsonb_array_elements(selections) x loop
-   receipt:=receipt||jsonb_build_array(public.create_guided_visit_participant(req,null,item.pid,item.day,item.start_time,remarks));
+ for item in select (x->>'property_id')::uuid pid,(x->>'date')::date as visit_day,(x->>'time')::time start_time from jsonb_array_elements(selections) x loop
+   receipt:=receipt||jsonb_build_array(public.create_guided_visit_participant(req,null,item.pid,item.visit_day,item.start_time,remarks));
  end loop;
  insert into public.guided_visit_batches values(request_key,req,selections,receipt,now());
  return receipt;
