@@ -296,7 +296,8 @@ export function SellerPropertyForm({
   }
 
   const newListing = !revision && !initialApplication;
-  const consent = useOwnerListingAgreement(newListing);
+  const importingDraft = Boolean(revision && initialApplication?.status === "draft");
+  const consent = useOwnerListingAgreement(newListing || importingDraft);
   const [mediaPlan, setMediaPlan] = useState<MediaPlan>("own_photos");
   async function confirmSubmission(draft = false) {
     if (busy) return;
@@ -318,7 +319,9 @@ export function SellerPropertyForm({
         error: userError,
       } = await supabase.auth.getUser();
       if (userError || !user) throw new Error("Your session has expired. Please sign in again.");
-      await consent.recordAcceptance();
+      if (!draft) await consent.recordAcceptance();
+      if (importingDraft && !draft && order.length === 0)
+        throw new Error("Add a property photo before submitting this draft for review.");
       if (newListing && files.length === 0 && mediaPlan === "own_photos")
         throw new Error("Upload a photo or choose a Nimra photoshoot.");
       for (const { file } of files) {
@@ -390,8 +393,12 @@ export function SellerPropertyForm({
           );
         toast.success(
           draft
-            ? "Draft saved. Your live listing is unchanged."
-            : "Update sent for review. Your current listing stays live.",
+            ? importingDraft
+              ? "Draft saved. Your property stays private."
+              : "Draft saved. Your live listing is unchanged."
+            : importingDraft
+              ? "Submitted for review. Nimra will publish it after approval."
+              : "Update sent for review. Your current listing stays live.",
         );
         setConfirmOpen(false);
         changed.current = false;
@@ -654,7 +661,7 @@ export function SellerPropertyForm({
         )}
         {step === 3 && (
           <>
-            {newListing && (
+            {(newListing || importingDraft) && (
               <OwnerListingOptions
                 part="media"
                 consent={consent}
@@ -753,6 +760,12 @@ export function SellerPropertyForm({
                 mediaPlan={mediaPlan}
                 onMediaPlan={setMediaPlan}
               />
+            )}
+            {importingDraft && (
+              <p className="md:col-span-2 text-sm text-muted-foreground">
+                By submitting this draft, you authorize Nimra to publish the reviewed property
+                details and photos after approval. Saving as a draft keeps it private.
+              </p>
             )}
             {!revision && (
               <>

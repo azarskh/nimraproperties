@@ -4,7 +4,6 @@ import { supabase } from "@/integrations/supabase/client";
 import { collectionReceipt, normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
 import { productionOrigin } from "@/lib/production-url";
 import { Button } from "@/components/ui/button";
-import { Textarea } from "@/components/ui/textarea";
 
 const status = z.object({
   status: z.string(),
@@ -104,9 +103,9 @@ export function ConciergeListingReview({
           onSubmit={async (event) => {
             event.preventDefault();
             if (busy) return;
-            const verification = String(
-              new FormData(event.currentTarget).get("verification") ?? "",
-            );
+            if (!new FormData(event.currentTarget).has("verified")) return;
+            const verification =
+              "Administrator verified the Owner, contact number and authority to list.";
             setIssue("");
             setBusy(true);
             try {
@@ -128,9 +127,12 @@ export function ConciergeListingReview({
             }
           }}
         >
-          <label className="block space-y-1 text-sm">
-            <span>How did you verify the Owner, phone number and listing authority?</span>
-            <Textarea name="verification" minLength={10} maxLength={500} required />
+          <p className="text-sm text-muted-foreground">
+            Confirm the Owner’s identity, phone number and authority to list before sharing.
+          </p>
+          <label className="flex items-start gap-2 text-sm">
+            <input type="checkbox" name="verified" required />
+            <span>I have verified this contact.</span>
           </label>
           <Button disabled={busy}>{busy ? "Preparing…" : "Prepare review"}</Button>
         </form>

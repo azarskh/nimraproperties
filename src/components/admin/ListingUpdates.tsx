@@ -15,6 +15,7 @@ type Update = {
   current: Fields;
   proposal: Fields;
   stale: boolean;
+  listing_status?: string;
 };
 function show(value: unknown): string {
   if (value == null || value === "") return "—";
@@ -69,7 +70,11 @@ function Review({ row, done }: { row: Update; done: () => void }) {
     if (error)
       return void toast.error("Could not review this update. Refresh to check the latest version.");
     toast.success(
-      decision === "approved" ? "Live listing updated." : "Decision sent to the Owner.",
+      decision === "approved"
+        ? row.listing_status === "draft"
+          ? "Draft approved. You can now publish the property."
+          : "Live listing updated."
+        : "Decision sent to the Owner.",
     );
     done();
   }
@@ -79,7 +84,9 @@ function Review({ row, done }: { row: Update; done: () => void }) {
         <p className="text-sm text-muted-foreground">{row.ref}</p>
         <h1 className="text-2xl font-semibold text-primary">{row.title}</h1>
         <p className="mt-1 text-sm text-muted-foreground">
-          Compare the proposed changes before updating the published listing.
+          {row.listing_status === "draft"
+            ? "Review the Owner’s updated draft before publishing it."
+            : "Compare the proposed changes before updating the published listing."}
         </p>
       </header>
       {row.stale && (
@@ -88,7 +95,7 @@ function Review({ row, done }: { row: Update; done: () => void }) {
         </p>
       )}
       <div className="grid grid-cols-2 gap-3 text-sm">
-        <strong>Live listing</strong>
+        <strong>{row.listing_status === "draft" ? "Current draft" : "Live listing"}</strong>
         <strong>Owner proposal</strong>
         {Object.keys(row.current)
           .filter(

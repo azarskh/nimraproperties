@@ -125,7 +125,7 @@ export default {
       const handler = await getServerEntry();
       const response = await handler.fetch(request, env, ctx);
       if (
-        /^\/(collection|request-status|listing-review|service-status|visit-feedback|property-intake|deal-agreement)(\/|$)/.test(
+        /^\/(collection|request-status|listing-review|service-status|visit-feedback|property-intake|deal-agreement|owner-account)(\/|$)/.test(
           pathname,
         )
       ) {

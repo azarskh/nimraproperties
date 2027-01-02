@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import { usePublicServices } from "@/lib/public-services";
 import type { useOwnerListingAgreement } from "@/lib/owner-agreement";
 
@@ -53,22 +54,32 @@ export function OwnerListingOptions({
         <>
           {consent.loading && <p role="status">Loading the Owner agreement…</p>}
           {consent.failed && (
-            <p role="alert">Could not load the Owner agreement. Refresh before submitting.</p>
+            <div className="space-y-2">
+              <p role="alert">Could not load the Owner agreement.</p>
+              <Button type="button" variant="outline" size="sm" onClick={consent.retry}>
+                Retry loading agreement
+              </Button>
+            </div>
+          )}
+          {!consent.loading && !consent.failed && !consent.agreement && (
+            <p className="text-sm text-muted-foreground">
+              No separate Owner agreement is currently required to submit this listing for review.
+            </p>
           )}
           {consent.agreement && (
             <div className="space-y-2">
               <h3 className="font-semibold">Owner brokerage agreement</h3>
               <p className="text-sm">
-                Owner brokerage is zero for rentals and 1% of the final value on a successful
+                Owner brokerage is zero for rentals and 2% of the final value on a successful
                 resale.
               </p>
-              <p className="max-h-48 overflow-y-auto whitespace-pre-wrap break-words rounded border p-3 text-sm">
+              <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded border bg-background p-3 text-sm leading-relaxed text-foreground">
                 {consent.agreement.text}
               </p>
               <label className="flex items-start gap-2">
                 <input
                   type="checkbox"
-                  className="mt-1"
+                  className="mt-1 size-5 shrink-0 accent-primary"
                   required
                   checked={consent.accepted}
                   onChange={(event) => consent.setAccepted(event.target.checked)}

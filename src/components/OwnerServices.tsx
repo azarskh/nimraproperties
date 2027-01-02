@@ -325,7 +325,7 @@ export function OwnerServices({
             }}
           >
             <p>
-              Use approved wording for zero Owner rental brokerage and one percent on successful
+              Use approved wording for zero Owner rental brokerage and two percent on successful
               resales.
             </p>
             <label className="block">

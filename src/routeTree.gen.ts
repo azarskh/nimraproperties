@@ -37,6 +37,7 @@ import { Route as BuyerLoginRouteImport } from './routes/buyer.login'
 import { Route as CollectionCollectionIdRouteImport } from './routes/collection.$collectionId'
 import { Route as DealAgreementDealIdRouteImport } from './routes/deal-agreement.$dealId'
 import { Route as ListingReviewReviewIdRouteImport } from './routes/listing-review.$reviewId'
+import { Route as OwnerAccountInviteIdRouteImport } from './routes/owner-account.$inviteId'
 import { Route as PropertiesIndexRouteImport } from './routes/properties.index'
 import { Route as PropertiesSlugRouteImport } from './routes/properties.$slug'
 import { Route as PropertyIntakeLinkIdRouteImport } from './routes/property-intake.$linkId'
@@ -208,6 +209,11 @@ const DealAgreementDealIdRoute = DealAgreementDealIdRouteImport.update({
 const ListingReviewReviewIdRoute = ListingReviewReviewIdRouteImport.update({
   id: '/listing-review/$reviewId',
   path: '/listing-review/$reviewId',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const OwnerAccountInviteIdRoute = OwnerAccountInviteIdRouteImport.update({
+  id: '/owner-account/$inviteId',
+  path: '/owner-account/$inviteId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const PropertiesIndexRoute = PropertiesIndexRouteImport.update({
@@ -408,6 +414,7 @@ export interface FileRoutesByFullPath {
   '/collection/$collectionId': typeof CollectionCollectionIdRoute
   '/deal-agreement/$dealId': typeof DealAgreementDealIdRoute
   '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
+  '/owner-account/$inviteId': typeof OwnerAccountInviteIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
   '/request-status/$requirementId': typeof RequestStatusRequirementIdRoute
@@ -467,6 +474,7 @@ export interface FileRoutesByTo {
   '/collection/$collectionId': typeof CollectionCollectionIdRoute
   '/deal-agreement/$dealId': typeof DealAgreementDealIdRoute
   '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
+  '/owner-account/$inviteId': typeof OwnerAccountInviteIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
   '/request-status/$requirementId': typeof RequestStatusRequirementIdRoute
@@ -530,6 +538,7 @@ export interface FileRoutesById {
   '/collection/$collectionId': typeof CollectionCollectionIdRoute
   '/deal-agreement/$dealId': typeof DealAgreementDealIdRoute
   '/listing-review/$reviewId': typeof ListingReviewReviewIdRoute
+  '/owner-account/$inviteId': typeof OwnerAccountInviteIdRoute
   '/properties/$slug': typeof PropertiesSlugRoute
   '/property-intake/$linkId': typeof PropertyIntakeLinkIdRoute
   '/request-status/$requirementId': typeof RequestStatusRequirementIdRoute
@@ -594,6 +603,7 @@ export interface FileRouteTypes {
     | '/collection/$collectionId'
     | '/deal-agreement/$dealId'
     | '/listing-review/$reviewId'
+    | '/owner-account/$inviteId'
     | '/properties/$slug'
     | '/property-intake/$linkId'
     | '/request-status/$requirementId'
@@ -653,6 +663,7 @@ export interface FileRouteTypes {
     | '/collection/$collectionId'
     | '/deal-agreement/$dealId'
     | '/listing-review/$reviewId'
+    | '/owner-account/$inviteId'
     | '/properties/$slug'
     | '/property-intake/$linkId'
     | '/request-status/$requirementId'
@@ -715,6 +726,7 @@ export interface FileRouteTypes {
     | '/collection/$collectionId'
     | '/deal-agreement/$dealId'
     | '/listing-review/$reviewId'
+    | '/owner-account/$inviteId'
     | '/properties/$slug'
     | '/property-intake/$linkId'
     | '/request-status/$requirementId'
@@ -778,6 +790,7 @@ export interface RootRouteChildren {
   CollectionCollectionIdRoute: typeof CollectionCollectionIdRoute
   DealAgreementDealIdRoute: typeof DealAgreementDealIdRoute
   ListingReviewReviewIdRoute: typeof ListingReviewReviewIdRoute
+  OwnerAccountInviteIdRoute: typeof OwnerAccountInviteIdRoute
   PropertiesSlugRoute: typeof PropertiesSlugRoute
   PropertyIntakeLinkIdRoute: typeof PropertyIntakeLinkIdRoute
   RequestStatusRequirementIdRoute: typeof RequestStatusRequirementIdRoute
@@ -994,6 +1007,13 @@ declare module '@tanstack/react-router' {
       path: '/listing-review/$reviewId'
       fullPath: '/listing-review/$reviewId'
       preLoaderRoute: typeof ListingReviewReviewIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/owner-account/$inviteId': {
+      id: '/owner-account/$inviteId'
+      path: '/owner-account/$inviteId'
+      fullPath: '/owner-account/$inviteId'
+      preLoaderRoute: typeof OwnerAccountInviteIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/properties/': {
@@ -1367,6 +1387,7 @@ const rootRouteChildren: RootRouteChildren = {
   CollectionCollectionIdRoute: CollectionCollectionIdRoute,
   DealAgreementDealIdRoute: DealAgreementDealIdRoute,
   ListingReviewReviewIdRoute: ListingReviewReviewIdRoute,
+  OwnerAccountInviteIdRoute: OwnerAccountInviteIdRoute,
   PropertiesSlugRoute: PropertiesSlugRoute,
   PropertyIntakeLinkIdRoute: PropertyIntakeLinkIdRoute,
   RequestStatusRequirementIdRoute: RequestStatusRequirementIdRoute,

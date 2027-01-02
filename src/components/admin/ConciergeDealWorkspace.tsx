@@ -80,8 +80,8 @@ export function ConciergeDealWorkspace({
     <section className="space-y-3 rounded-xl border bg-card p-4">
       <h2 className="font-semibold text-primary">Deals and brokerage</h2>
       <p className="text-sm text-muted-foreground">
-        Use documented terms agreed by the parties. Brokerage is recorded only after a successful
-        deal.
+        Start a deal only when the Seeker chooses to proceed. Record the agreed terms, acceptance
+        and final outcome. Brokerage is due only on successful closure.
       </p>
       {notice && (
         <p
@@ -92,6 +92,7 @@ export function ConciergeDealWorkspace({
         </p>
       )}
       {!items && !notice && <p role="status">Loading deals…</p>}
+      {items?.length === 0 && <p className="text-sm text-muted-foreground">No deal started yet.</p>}
       {items?.map((deal) => (
         <article className="space-y-2 rounded-lg border p-3" key={deal.id}>
           <h3 className="font-semibold">
@@ -108,6 +109,21 @@ export function ConciergeDealWorkspace({
             Brokerage at successful closure: Seeker {money.format(deal.seeker_fee_paise / 100)} ·
             Owner {money.format(deal.owner_fee_paise / 100)}
           </p>
+          {deal.status === "awaiting_agreement" && (
+            <p className="text-sm font-medium text-primary">
+              Next: record acceptance from{" "}
+              {["seeker", "owner"]
+                .filter((party) => !deal.parties.includes(party))
+                .map((party) => (party === "owner" ? "Owner" : "Seeker"))
+                .join(" and ")}
+              .
+            </p>
+          )}
+          {deal.status === "agreement_recorded" && (
+            <p className="text-sm font-medium text-primary">
+              Next: record the outcome when the deal closes.
+            </p>
+          )}
           {deal.status === "awaiting_agreement" && (
             <details>
               <summary className="cursor-pointer text-primary underline">
@@ -209,9 +225,7 @@ export function ConciergeDealWorkspace({
       ))}
       {!closed && properties.length > 0 && (
         <details>
-          <summary className="cursor-pointer text-primary underline">
-            Prepare a deal agreement
-          </summary>
+          <summary className="cursor-pointer text-primary underline">Start deal</summary>
           <form
             className="mt-3 space-y-3"
             onSubmit={(event) => {
@@ -230,6 +244,15 @@ export function ConciergeDealWorkspace({
               );
             }}
           >
+            <p className="text-sm text-muted-foreground">
+              For new deals: resale brokerage is 2% each from Seeker and Owner; rental brokerage is
+              one full month’s agreed base rent from the Seeker only. Existing deals keep their
+              original terms.
+            </p>
+            <label className="flex items-start gap-2 text-sm">
+              <input className="mt-1" type="checkbox" required />
+              <span>The Seeker has confirmed they want to proceed with this property.</span>
+            </label>
             <label className="block space-y-1 text-sm">
               <span>Related property</span>
               <select
@@ -264,7 +287,7 @@ export function ConciergeDealWorkspace({
               <span>Actual terms from the approved agreement</span>
               <Textarea name="terms" minLength={10} maxLength={20000} required />
             </label>
-            <Button disabled={busy}>Prepare agreement</Button>
+            <Button disabled={busy}>Start deal and record terms</Button>
           </form>
         </details>
       )}

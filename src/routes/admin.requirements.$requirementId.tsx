@@ -59,6 +59,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
   const [record, setRecord] = useState<z.infer<typeof requirementSchema> | null>();
   const [matches, setMatches] = useState<z.infer<typeof matchSchema>[]>([]);
   const [selected, select] = useState<string[]>([]);
+  const [rematching, setRematching] = useState(false);
   const [intake, setIntake] = useState<{ id: string; url: string }>();
   const [prepared, setPrepared] = useState<z.infer<typeof collectionReceipt>>();
   const [version, reload] = useState(0);
@@ -135,6 +136,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
       : null;
   const canCurate = ["matching", "awaiting_selection", "follow_up"].includes(record.status);
   const criteria = record.criteria;
+  const showMatches = !activeCollection || rematching;
   return (
     <div className="space-y-5">
       <Link to="/admin/requirements" className="text-primary underline">
@@ -176,7 +178,9 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                 className="mt-2 space-y-2"
                 onSubmit={(event) => {
                   event.preventDefault();
-                  const checks = String(new FormData(event.currentTarget).get("checks"));
+                  if (!new FormData(event.currentTarget).has("verified")) return;
+                  const checks =
+                    "Administrator verified the contact and confirmed permission to share.";
                   void mutate(
                     () =>
                       supabase.rpc("admin_verify_concierge_contact", {
@@ -187,9 +191,9 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                   );
                 }}
               >
-                <label className="block space-y-1 text-sm">
-                  <span>How did you verify this contact?</span>
-                  <Textarea name="checks" minLength={10} maxLength={500} required />
+                <label className="flex items-start gap-2 text-sm">
+                  <input type="checkbox" name="verified" required />
+                  <span>I have verified this contact.</span>
                 </label>
                 <Button disabled={saving}>Record verification</Button>
               </form>
@@ -384,9 +388,47 @@ function RequirementRecord({ requirement }: { requirement: string }) {
           </div>
         </details>
       )}
-      {canCurate && (
+      {canCurate && activeCollection && !rematching && (
+        <section className="flex flex-wrap items-center justify-between gap-3 rounded-lg border bg-card p-4">
+          <p className="text-sm text-muted-foreground">
+            Need to revise the collection or find new listings?
+          </p>
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => {
+              select([]);
+              setRematching(true);
+              reload((current) => current + 1);
+            }}
+          >
+            Find matches again
+          </Button>
+        </section>
+      )}
+      {canCurate && showMatches && (
         <section className="space-y-3">
-          <h2 className="font-semibold text-primary">Available property matches</h2>
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="font-semibold text-primary">Available property matches</h2>
+            {activeCollection && (
+              <Button
+                type="button"
+                variant="ghost"
+                onClick={() => {
+                  select([]);
+                  setRematching(false);
+                }}
+              >
+                Close matches
+              </Button>
+            )}
+          </div>
+          {activeCollection && (
+            <p className="text-sm text-muted-foreground">
+              Preparing a new version replaces the current private collection link. Only do this
+              when you are ready to share a revised collection.
+            </p>
+          )}
           {matches.length === 0 ? (
             <p>
               No currently available properties match the requested transaction type.
@@ -420,8 +462,8 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                         </span>
                         <span className="block text-sm">
                           {item.reasons.length
-                            ? item.reasons.join(" · ")
-                            : "Matches the selected criteria"}
+                            ? "Alternative — " + item.reasons.join(" · ")
+                            : "Exact match — matches the selected criteria"}
                         </span>
                       </span>
                     </label>
@@ -453,12 +495,16 @@ function RequirementRecord({ requirement }: { requirement: string }) {
                   properties: selected,
                 });
                 const parsed = collectionReceipt.safeParse(result.data);
-                if (parsed.success) setPrepared(parsed.data);
+                if (parsed.success) {
+                  setPrepared(parsed.data);
+                  select([]);
+                  setRematching(false);
+                }
                 return { error: result.error ?? (!parsed.success ? "Invalid collection" : null) };
               }, "Private collection prepared.")
             }
           >
-            Prepare collection ({selected.length})
+            {activeCollection ? "Replace collection" : "Prepare collection"} ({selected.length})
           </Button>
           {selected.length > 0 && selected.length <= 3 && (
             <details>
@@ -557,6 +603,7 @@ function RequirementRecord({ requirement }: { requirement: string }) {
               onSubmitted={({ id }) => {
                 setPrepared(undefined);
                 select([]);
+                setRematching(false);
                 void navigate({
                   to: "/admin/requirements/$requirementId",
                   params: { requirementId: id },

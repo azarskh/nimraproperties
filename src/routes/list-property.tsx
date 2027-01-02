@@ -676,7 +676,9 @@ function ListProperty() {
                     const result = schema.safeParse(f);
                     if (!result.success)
                       return setStepError(result.error.issues[0]?.message ?? "Check your details.");
-                    if (!consent.accepted)
+                    if (consent.loading || consent.failed)
+                      return setStepError("Load the current Owner agreement before continuing.");
+                    if (consent.agreement && !consent.accepted)
                       return setStepError("Read and accept the Owner agreement before submitting.");
                     setAccountEmail(f.owner_email);
                     void submitAsCurrentOwner();
@@ -724,8 +726,10 @@ function ListProperty() {
                 <div className="rounded-lg bg-secondary/60 p-4 text-sm md:col-span-2">
                   <p className="font-medium text-primary">Your property details are ready</p>
                   <p className="mt-1 text-muted-foreground">
-                    Create your Owner account to send the listing for review. You will be signed in
-                    and taken to your dashboard afterward.
+                    Create or sign in to your Owner account to submit a new property. If Nimra has
+                    already listed this property for you, ask the team for your private Owner
+                    account setup link instead of submitting a duplicate. Your entries stay here
+                    while this tab remains open.
                   </p>
                 </div>
                 <div className="space-y-1.5 md:col-span-2">

@@ -264,7 +264,7 @@ function SellerDashboard() {
     if (!key || handledEdit.current === key || loading || !profile) return;
     if (edit) {
       const property = properties.find((item) => item.id === edit);
-      if (!property || !["published", "archived"].includes(property.status)) return;
+      if (!property || !["published", "draft"].includes(property.status)) return;
       handledEdit.current = key;
       editLive(property);
       setEditingApplication(listingInput(property, true));
@@ -380,7 +380,7 @@ function SellerDashboard() {
     );
 
   function actions(p?: Property) {
-    if (!p || !["published", "archived"].includes(p.status)) return null;
+    if (!p || !["published", "draft", "archived"].includes(p.status)) return null;
     const r = p.revision;
     return (
       <div className="mt-4 space-y-2 text-sm">
@@ -395,7 +395,7 @@ function SellerDashboard() {
             )}
           </p>
         )}
-        {r?.status !== "pending_review" && (
+        {p.status !== "archived" && r?.status !== "pending_review" && (
           <Button
             size="sm"
             onClick={() => {

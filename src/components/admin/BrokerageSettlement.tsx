@@ -196,8 +196,8 @@ export function BrokerageSettlement({ appointment }: { appointment: string }) {
                   Monthly base rent excluding separate charges (₹)
                   <Input name="base" type="number" min="0.01" step="0.01" required />
                   <span className="mt-1 block text-sm text-muted-foreground">
-                    The Seeker receives a 10% brokerage discount before eligible visit payments are
-                    credited. Owner brokerage is zero.
+                    Historical paid-visit terms apply to this settlement before eligible visit
+                    payments are credited. Owner brokerage is zero.
                   </span>
                 </label>
               )}

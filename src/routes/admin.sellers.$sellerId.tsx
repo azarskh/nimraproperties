@@ -1,5 +1,5 @@
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
-import { CustomerReset } from "@/components/admin/CustomerReset";
+import { OwnerAccountAccess } from "@/components/admin/OwnerAccountAccess";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useCallback, useEffect, useState } from "react";
 import { ArrowLeft } from "lucide-react";
@@ -245,17 +245,16 @@ function SellerDetail() {
             )}
           </div>
         </section>
-        {seller.auth_user_id ? (
-          <CustomerReset id={seller.auth_user_id} email={seller.email ?? seller.full_name} />
-        ) : (
-          <aside className="h-fit rounded-xl border bg-secondary/40 p-5">
-            <h2 className="text-lg font-semibold text-primary">Seller portal access</h2>
-            <p className="mt-2 text-sm text-muted-foreground">
-              This contact record has no login or password. It keeps the owner’s details and
-              listings together for the Nimra team.
-            </p>
-          </aside>
-        )}
+        <div className="h-fit">
+          <OwnerAccountAccess
+            id={seller.id}
+            user={seller.auth_user_id}
+            name={seller.full_name}
+            email={seller.email}
+            phone={seller.phone}
+            reload={load}
+          />
+        </div>
       </div>
     </AdminShell>
   );

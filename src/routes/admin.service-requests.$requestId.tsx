@@ -249,7 +249,9 @@ function RequestWorkspace({ request }: { request: string }) {
                     className="mt-2 space-y-2"
                     onSubmit={(event) => {
                       event.preventDefault();
-                      const checks = String(new FormData(event.currentTarget).get("checks"));
+                      if (!new FormData(event.currentTarget).has("verified")) return;
+                      const checks =
+                        "Administrator verified the contact and confirmed permission to share.";
                       void mutation(
                         () =>
                           supabase.rpc("admin_verify_concierge_contact", {
@@ -260,9 +262,9 @@ function RequestWorkspace({ request }: { request: string }) {
                       );
                     }}
                   >
-                    <label className="block space-y-1 text-sm">
-                      <span>How did you verify the contact?</span>
-                      <Textarea name="checks" minLength={10} maxLength={500} required />
+                    <label className="flex items-start gap-2 text-sm">
+                      <input type="checkbox" name="verified" required />
+                      <span>I have verified this contact.</span>
                     </label>
                     <Button disabled={busy}>Record verification</Button>
                   </form>

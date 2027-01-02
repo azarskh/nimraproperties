@@ -959,6 +959,20 @@ export type Database = {
         Returns: number;
       };
       listing_photo_used: { Args: { object_path: string }; Returns: boolean };
+      admin_prepare_owner_account_invite: {
+        Args: { contact: string; verified: boolean };
+        Returns: Json;
+      };
+      admin_revoke_owner_account_invite: { Args: { contact: string }; Returns: undefined };
+      admin_edit_owner_contact: {
+        Args: { contact: string; owner_name: string; owner_email: string; owner_phone: string };
+        Returns: undefined;
+      };
+      owner_account_invite_available: {
+        Args: { invite: string; token: string; email: string };
+        Returns: boolean;
+      };
+      claim_owner_account_invite: { Args: { invite: string; token: string }; Returns: undefined };
       open_concierge_listing_review: {
         Args: { review: string; token?: string | null };
         Returns: Json;
