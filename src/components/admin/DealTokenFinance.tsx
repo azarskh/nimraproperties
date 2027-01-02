@@ -22,6 +22,8 @@ export function DealTokenFinance({
   status,
   tokenConfirmed,
   tokenEvidence,
+  policyVersion,
+  responsibleParty,
   finance,
   busy,
   run,
@@ -30,11 +32,14 @@ export function DealTokenFinance({
   status: string;
   tokenConfirmed: string | null;
   tokenEvidence: string | null;
+  policyVersion: string | null;
+  responsibleParty: string | null;
   finance: Finance[];
   busy: boolean;
   run: Run;
 }) {
   const cancelled = status === "lost" || status === "cancelled_after_closure";
+  const v3 = policyVersion === "2027-01-03-v3";
   return (
     <section className="space-y-3 rounded-lg border bg-secondary/20 p-3">
       <h4 className="font-semibold text-primary">Token-stage brokerage</h4>
@@ -132,6 +137,73 @@ export function DealTokenFinance({
           actual payments below.
         </p>
       )}
+      {v3 &&
+        cancelled &&
+        (responsibleParty ? (
+          <p className="text-sm font-medium">
+            Reviewed cancellation responsibility:{" "}
+            {responsibleParty === "exception"
+              ? "Valid reason / statutory exception"
+              : responsibleParty}
+            . Only a responsible paying party may have up to 15% of actual brokerage retained;
+            innocent parties get full refund.
+          </p>
+        ) : (
+          <details>
+            <summary className="cursor-pointer font-medium text-primary">
+              Review who was responsible for cancellation
+            </summary>
+            <form
+              className="mt-2 space-y-2"
+              onSubmit={(e) => {
+                e.preventDefault();
+                const f = new FormData(e.currentTarget);
+                void run(
+                  () =>
+                    supabase.rpc("admin_record_deal_cancellation_responsibility", {
+                      deal,
+                      responsible_party: String(f.get("responsible")),
+                      evidence: String(f.get("evidence")),
+                    }),
+                  "Cancellation responsibility recorded. Review each actual payment separately.",
+                );
+              }}
+            >
+              <p className="text-sm">
+                Only record an unjustified responsible party after reviewing evidence. Choose valid
+                reason / statutory exception where the cancellation is justified or retention is not
+                appropriate.
+              </p>
+              <label className="block text-sm">
+                Reviewed responsibility
+                <select
+                  name="responsible"
+                  className="w-full rounded border bg-background p-2"
+                  defaultValue=""
+                  required
+                >
+                  <option value="" disabled>
+                    Choose after review
+                  </option>
+                  <option value="owner">Owner cancelled without valid reason</option>
+                  <option value="seeker">Seeker cancelled without valid reason</option>
+                  <option value="nimra">Nimra responsible</option>
+                  <option value="exception">Valid reason / statutory exception</option>
+                </select>
+              </label>
+              <label className="block text-sm">
+                Evidence and reasoning
+                <Textarea name="evidence" minLength={8} maxLength={1000} required />
+              </label>
+              <label className="flex gap-2 text-sm">
+                <input type="checkbox" required />I reviewed the reason, supporting evidence and
+                statutory exceptions before recording responsibility. This is not an automatic
+                deduction or account suspension.
+              </label>
+              <Button disabled={busy}>Record reviewed responsibility</Button>
+            </form>
+          </details>
+        ))}
       <div className="grid gap-2 sm:grid-cols-2">
         {finance.map((item) => (
           <div key={item.party} className="space-y-2 rounded-md border bg-card p-3">
@@ -198,7 +270,7 @@ export function DealTokenFinance({
             {cancelled && item.paid === 0 && (
               <p className="text-sm">No brokerage paid. No refund to process.</p>
             )}
-            {cancelled && item.paid > 0 && !item.review && (
+            {cancelled && item.paid > 0 && !item.review && (!v3 || responsibleParty) && (
               <details>
                 <summary className="cursor-pointer text-sm font-medium text-primary">
                   Review cancellation and refund
@@ -223,7 +295,9 @@ export function DealTokenFinance({
                   }}
                 >
                   <p className="text-xs">
-                    Normal maximum proposed retention{" "}
+                    {v3
+                      ? "Reviewed cap, up to 15% of the responsible party’s actual paid brokerage"
+                      : "Normal maximum proposed retention"}{" "}
                     {format(Math.min(item.paid, item.retention_cap))}. Exceptions require separate
                     review and no automatic retention. Verify statutory rights and legal advice
                     before approving.

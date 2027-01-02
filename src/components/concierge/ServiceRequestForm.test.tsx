@@ -50,7 +50,7 @@ it("submits both services from the WhatsApp-linked public form with website sour
   expect(rpc).toHaveBeenCalledWith(
     "submit_concierge_services_with_terms",
     expect.objectContaining({
-      terms_version: "2027-01-02-v2",
+      terms_version: "2027-01-03-v3",
       accepted_terms: true,
       assisted: false,
       form: expect.objectContaining({

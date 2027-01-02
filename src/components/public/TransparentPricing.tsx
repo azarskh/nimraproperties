@@ -46,17 +46,18 @@ export function TransparentPricing() {
               <h3 className="font-semibold">Buying or selling</h3>
             </div>
             <p className="text-3xl font-semibold tracking-tight text-primary">
-              {NIMRA_BROKERAGE.salePercentEach}%{" "}
+              {NIMRA_BROKERAGE.salePercentEach}% /{" "}
+              {NIMRA_BROKERAGE.salePercentEachAtOrAboveThreshold}%{" "}
               <span className="text-base font-medium">from each party</span>
             </p>
             <p className="text-sm text-muted-foreground">
-              2% from the Owner and 2% from the Seeker on the final agreed sale value, payable at
-              the agreed token-payment stage.
+              Below ₹1 crore, 2% from each party; at ₹1 crore or above, 1% from each party, on the
+              final agreed sale value. Payable at the agreed token-payment stage.
             </p>
             <p className="rounded-lg border bg-card p-3 text-sm">
               Example: {inr(NIMRA_BROKERAGE.exampleSale)} sale → Owner{" "}
               {inr(NIMRA_BROKERAGE.exampleSaleEach)} + Seeker {inr(NIMRA_BROKERAGE.exampleSaleEach)}{" "}
-              brokerage.
+              brokerage. At ₹1 crore, each party pays ₹1 lakh.
             </p>
           </article>
           <article className="rounded-xl border bg-background p-5 space-y-3">

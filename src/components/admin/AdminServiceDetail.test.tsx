@@ -151,10 +151,12 @@ describe("service detail progressive disclosure", () => {
     render(<Page />);
     expect(await screen.findByRole("heading", { name: "Fixture Property" })).toBeTruthy();
     expect(screen.getByText("Owner: Fixture Owner")).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Requested" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Scheduled" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Completed" })).toBeTruthy();
-    expect(screen.getByRole("region", { name: "Cancelled / closed" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "All 6" }).getAttribute("aria-selected")).toBe("true");
+    expect(screen.getAllByRole("article")).toHaveLength(6);
+    expect(screen.getByRole("tab", { name: "Requested 3" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Scheduled 1" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Completed 1" })).toBeTruthy();
+    expect(screen.getByRole("tab", { name: "Cancelled / closed 1" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Plan inspection" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Share quote" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Verify advance" })).toBeTruthy();
@@ -171,6 +173,26 @@ describe("service detail progressive disclosure", () => {
     expect(within(drawer).getByRole("button", { name: "Share quote on WhatsApp" })).toBeTruthy();
     expect(within(drawer).getByRole("button", { name: "Download quotation" })).toBeTruthy();
     expect(within(drawer).queryByText("Appointment actions loaded")).toBeNull();
+  });
+  it("filters cards by lifecycle tab and keeps independent actions reachable", async () => {
+    const Page = Route.options.component!;
+    render(<Page />);
+    await screen.findByRole("heading", { name: "Fixture Property" });
+    const select = (name: string) =>
+      fireEvent.mouseDown(screen.getByRole("tab", { name }), { button: 0, ctrlKey: false });
+    select("Scheduled 1");
+    expect(screen.getAllByRole("article")).toHaveLength(1);
+    expect(screen.getByRole("heading", { name: "Plumbing" })).toBeTruthy();
+    expect(screen.queryByRole("heading", { name: "Painting" })).toBeNull();
+    select("Completed 1");
+    expect(screen.getByRole("button", { name: "View receipts & documents" })).toBeTruthy();
+    select("Cancelled / closed 1");
+    expect(await screen.findByRole("button", { name: "Record refund" })).toBeTruthy();
+    select("Requested 3");
+    expect(screen.getAllByRole("article")).toHaveLength(3);
+    expect(screen.getByRole("button", { name: "Verify advance" })).toBeTruthy();
+    select("All 6");
+    expect(screen.getAllByRole("article")).toHaveLength(6);
   });
   it("opens request-wide consent only through request details and current payment only through its service action", async () => {
     const Page = Route.options.component!;

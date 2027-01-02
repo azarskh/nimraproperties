@@ -19,17 +19,17 @@ afterEach(() => vi.clearAllMocks());
 
 describe("Public Nimra terms and explicit consent", () => {
   it("provides the complete current version and exact confirmed brokerage examples", () => {
-    expect(NIMRA_TERMS_VERSION).toBe("2027-01-02-v2");
+    expect(NIMRA_TERMS_VERSION).toBe("2027-01-03-v3");
     expect(NIMRA_BROKERAGE.exampleSaleEach).toBe(
       (NIMRA_BROKERAGE.exampleSale * NIMRA_BROKERAGE.salePercentEach) / 100,
     );
-    expect(NIMRA_TERMS_TEXT).toContain("Property Owner 2% and the Property Seeker 2%");
+    expect(NIMRA_TERMS_TEXT).toContain("Property Owner pays 2% and the Property Seeker pays 2%");
     expect(NIMRA_TERMS_TEXT).toContain("first month's agreed base rent");
     expect(NIMRA_TERMS_TEXT).toContain("rental Property Owner pays ₹0 brokerage");
     expect(NIMRA_TERMS_TEXT).toContain("A quotation is not proof of payment");
     expect(NIMRA_TERMS_TEXT).toContain("payable at the token-payment stage");
-    expect(NIMRA_TERMS_TEXT).toContain("1.70% of the agreed sale consideration");
-    expect(NIMRA_TERMS_TEXT).toContain("two-thirds of the brokerage paid by the Seeker");
+    expect(NIMRA_TERMS_TEXT).toContain("15% of that responsible party");
+    expect(NIMRA_TERMS_TEXT).toContain("remaining 85% or more");
     expect(NIMRA_TERMS_TEXT).toContain("at least 24 hours");
     expect(NIMRA_TERMS_TEXT).toContain("not automatic forfeitures");
     expect(NIMRA_TERMS_SECTIONS.map((section) => section.id)).toContain("documents");

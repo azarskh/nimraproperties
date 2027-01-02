@@ -24,6 +24,7 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
 } from "@/components/ui/dropdown-menu";
+import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { StatusBadge } from "@/components/ui/status-badge";
 import type { ServiceQuoteLine } from "@/lib/service-quotes";
 import { ServiceCancellationReview } from "@/components/concierge/ServiceCancellationReview";
@@ -433,17 +434,48 @@ function RequestWorkspace({ request }: { request: string }) {
               All quotations
             </Button>
           </div>
-          {(["requested", "scheduled", "completed", "closed"] as const).map((group) => {
-            const items = record.lines.filter((line) => serviceGroup(line) === group);
-            return (
-              items.length > 0 && (
-                <section key={group} aria-label={groupLabel[group]} className="space-y-2">
-                  <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">
-                    {groupLabel[group]}{" "}
-                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
-                      {items.length}
-                    </span>
-                  </h3>
+          <Tabs defaultValue="all" className="min-w-0">
+            <div className="max-w-full overflow-x-auto pb-1">
+              <TabsList
+                aria-label="Filter services by status"
+                className="h-11 min-w-max w-full justify-start gap-1"
+              >
+                {(["all", "requested", "scheduled", "completed", "closed"] as const).map(
+                  (group) => {
+                    const count =
+                      group === "all"
+                        ? record.lines.length
+                        : record.lines.filter((line) => serviceGroup(line) === group).length;
+                    return (
+                      <TabsTrigger
+                        key={group}
+                        value={group}
+                        className="h-9 gap-2 whitespace-nowrap"
+                      >
+                        {group === "all" ? "All" : groupLabel[group]}
+                        <span className="rounded-full bg-secondary px-1.5 py-0.5 text-xs tabular-nums text-muted-foreground">
+                          {count}
+                        </span>
+                      </TabsTrigger>
+                    );
+                  },
+                )}
+              </TabsList>
+            </div>
+            {(["all", "requested", "scheduled", "completed", "closed"] as const).map((group) => {
+              const items =
+                group === "all"
+                  ? record.lines
+                  : record.lines.filter((line) => serviceGroup(line) === group);
+              return (
+                <TabsContent key={group} value={group} className="mt-3">
+                  {items.length === 0 && (
+                    <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+                      {group === "all"
+                        ? "No service items are recorded."
+                        : "No services in this status."}
+                    </p>
+                  )}
                   <div className="grid gap-3 xl:grid-cols-2 items-start">
                     {items.map((line) => {
                       const next = nextServiceAction(
@@ -582,15 +614,10 @@ function RequestWorkspace({ request }: { request: string }) {
                       );
                     })}
                   </div>
-                </section>
-              )
-            );
-          })}
-          {record.lines.length === 0 && (
-            <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
-              No service items are recorded.
-            </p>
-          )}
+                </TabsContent>
+              );
+            })}
+          </Tabs>
         </>
       )}
       <Sheet

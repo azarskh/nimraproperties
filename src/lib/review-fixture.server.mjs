@@ -13,7 +13,7 @@ const uid = "00000000-0000-4000-8000-000000000001",
   visit1 = "00000000-0000-4000-8000-000000000401",
   visit2 = "00000000-0000-4000-8000-000000000402",
   visit3 = "00000000-0000-4000-8000-000000000403";
-const version = "2027-01-02-v2",
+const version = "2027-01-03-v3",
   fakeToken = "a".repeat(64),
   fakePass = "nimra-review-only",
   now = new Date().toISOString();
@@ -391,11 +391,11 @@ const reqDemo = {
   collection: null,
   visits: [],
 };
-const finance = (party, paid, review = null) => ({
+const finance = (party, paid, review = null, retentionCap = 0) => ({
   party,
   fee: 10000000,
   paid,
-  retention_cap: 1500000,
+  retention_cap: retentionCap,
   review,
 });
 let dealsDemo = [
@@ -405,6 +405,7 @@ let dealsDemo = [
     property_reference: "PR-QA-01",
     status: "agreement_recorded",
     agreement_version: version,
+    brokerage_policy_version: version,
     owner_fee_paise: 10000000,
     seeker_fee_paise: 10000000,
     final_value_paise: 500000000,
@@ -432,22 +433,29 @@ let dealsDemo = [
     property_reference: "PR-QA-01",
     status: "cancelled_after_closure",
     cancelled_after_closure_at: now,
-    post_closure_cancellation_reason: "LOCAL ONLY - both parties agreed cancellation",
+    post_closure_cancellation_reason: "LOCAL ONLY - Owner cancelled without valid reason",
+    cancellation_responsibility: "owner",
     agreement_version: version,
+    brokerage_policy_version: version,
     owner_fee_paise: 10000000,
     seeker_fee_paise: 10000000,
-    final_value_paise: 500000000,
+    final_value_paise: 1000000000,
     parties: ["owner", "seeker"],
     transaction_kind: "resale",
     brokerage_stage: "token",
     token_confirmed_at: now,
     token_evidence_reference: "LOCAL SAMPLE - token record",
-    owner_finance: finance("owner", 10000000, {
-      retain: 1500000,
-      refund: 8500000,
-      refunded_at: null,
-      category: "customer_cancelled",
-    }),
+    owner_finance: finance(
+      "owner",
+      10000000,
+      {
+        retain: 1500000,
+        refund: 8500000,
+        refunded_at: null,
+        category: "customer_cancelled",
+      },
+      1500000,
+    ),
     seeker_finance: finance("seeker", 10000000, null),
     owner_contact: {
       name: "Demo Owner",
@@ -1108,15 +1116,16 @@ export async function reviewFixtureFetch(request) {
         reference: d.reference,
         property_reference: d.property_reference,
         kind: d.transaction_kind,
-        fee: 10000000,
-        value: 500000000,
+        fee: role === "owner" ? d.owner_fee_paise : d.seeker_fee_paise,
+        value: d.final_value_paise,
         version,
         terms:
-          "SYNTHETIC ONLY. Both parties agree to the property transaction before separate token and brokerage payment. Sale brokerage is 2% per party. Qualifying post-payment cancellation refunds 1.70% of agreed sale value; retention capped at 0.30% per party and subject to applicable law and individual review.",
+          "SYNTHETIC ONLY. Both parties agree before separate token and brokerage payment. Sale brokerage is 2% each below INR 1 crore, and 1% each at INR 1 crore or above. For unjustified cancellation, retention is capped at 15% of actual brokerage paid by the responsible party only, subject to review and applicable law. Innocent parties receive a full refund.",
         status: d.status,
         role,
         accepted: true,
         brokerage_stage: "token",
+        brokerage_policy_version: version,
         token_confirmed_at: d.token_confirmed_at,
         finance: role === "owner" ? d.owner_finance : d.seeker_finance,
       });

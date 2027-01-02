@@ -20,6 +20,8 @@ const dealSchema = z.object({
   parties: z.string().array(),
   transaction_kind: z.enum(["rental", "resale"]),
   brokerage_stage: z.enum(["closure", "token"]).default("closure"),
+  brokerage_policy_version: z.string().nullable().optional(),
+  cancellation_responsibility: z.string().nullable().optional(),
   token_confirmed_at: z.string().nullable().optional(),
   token_evidence_reference: z.string().nullable().optional(),
   owner_finance: tokenPartyFinanceSchema.nullable().optional(),
@@ -229,6 +231,8 @@ export function ConciergeDealWorkspace({
                   status={deal.status}
                   tokenConfirmed={deal.token_confirmed_at ?? null}
                   tokenEvidence={deal.token_evidence_reference ?? null}
+                  policyVersion={deal.brokerage_policy_version ?? null}
+                  responsibleParty={deal.cancellation_responsibility ?? null}
                   finance={[deal.owner_finance, deal.seeker_finance].flatMap((f) => (f ? [f] : []))}
                   busy={busy}
                   run={run}
@@ -352,9 +356,9 @@ export function ConciergeDealWorkspace({
             }}
           >
             <p className="text-sm text-muted-foreground">
-              For new deals: resale brokerage is 2% each from Seeker and Owner; rental brokerage is
-              one full month’s agreed base rent from the Seeker only. Existing deals keep their
-              original terms.
+              For new deals: sale brokerage is 2% each below ₹1 crore, or 1% each at ₹1 crore and
+              above, from Seeker and Owner; rental brokerage is one full month’s agreed base rent
+              from the Seeker only. Existing deals keep their original terms.
             </p>
             <label className="flex items-start gap-2 text-sm">
               <input className="mt-1" type="checkbox" required />

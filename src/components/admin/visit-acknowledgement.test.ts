@@ -42,8 +42,9 @@ describe("Seeker visit acknowledgement", () => {
     expect(confirmed.body).toContain("11:30");
     expect(confirmed.body).toContain("Guided visits are completely free");
     expect(confirmed.body).toContain("token-payment stage");
-    expect(confirmed.body).toContain("1.70%");
-    expect(confirmed.body).toContain("two-thirds");
+    expect(confirmed.body).toContain("15%");
+    expect(confirmed.body).toContain("1% from each party at ₹1 crore or above");
+    expect(confirmed.body).toContain("85%");
     expect(confirmed.body).toContain("https://nimraproperties.vercel.app/terms");
     expect(visitAcknowledgementDraft({ ...row, status: "completed" }, [])!.body).toContain(
       "visit is completed",

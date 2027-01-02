@@ -70,9 +70,10 @@ export function OwnerListingOptions({
             <div className="space-y-2">
               <h3 className="font-semibold">Owner brokerage agreement</h3>
               <p className="text-sm">
-                Owner brokerage is zero for rentals and 2% of the agreed sale consideration at the
-                token stage for new deals. Review the separate agreement below and the current Terms
-                & Conditions; a prior accepted agreement retains its own terms.
+                Owner brokerage is zero for rentals; for sale it is 2% below ₹1 crore and 1% at ₹1
+                crore or above, on the agreed sale consideration at the token stage for new deals.
+                Review the separate agreement below and the current Terms & Conditions; a prior
+                accepted agreement retains its own terms.
               </p>
               <p className="max-h-56 overflow-y-auto whitespace-pre-wrap break-words rounded border bg-background p-3 text-sm leading-relaxed text-foreground">
                 {consent.agreement.text}

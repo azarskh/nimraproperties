@@ -63,7 +63,7 @@ const operationsColumns = {
   concierge_token_brokerage_receipts: "id,deal_id,payer,amount_paise",
   concierge_token_refund_reviews: "deal_id,party,approved_refund_paise,refunded_at",
   concierge_deals:
-    "id,reference,requirement_id,property_id,property_reference,transaction_kind,final_value_paise,owner_fee_paise,seeker_fee_paise,status,created_at,updated_at,brokerage_stage,token_confirmed_at,post_closure_cancelled_at",
+    "id,reference,requirement_id,property_id,property_reference,transaction_kind,final_value_paise,owner_fee_paise,seeker_fee_paise,status,created_at,updated_at,brokerage_stage,token_confirmed_at,post_closure_cancelled_at,brokerage_policy_version,cancellation_responsibility",
   concierge_listing_reviews:
     "id,property_id,owner_contact_id,version,status,expires_at,revoked_at,responded_at,created_at",
   concierge_service_requests:
