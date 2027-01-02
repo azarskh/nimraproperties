@@ -143,21 +143,19 @@ describe("Owner acknowledgement draft", () => {
       actualConsent(staleReview, { ...context, verifiedOwnerReviewId: "review-a" }),
     ).toBeUndefined();
   });
-  it("generates addressed Gmail/WhatsApp drafts only for valid recipients, and preserves exact text", () => {
+  it("generates addressed email app/WhatsApp drafts only for valid recipients, and preserves exact text", () => {
     const draft = ownerAcknowledgementDraft(context, []);
     const links = ownerAcknowledgementLinks("owner@example.com", "+919999999999", draft);
-    const gmail = new URL(links.gmail!);
-    expect(gmail.origin).toBe("https://mail.google.com");
-    expect(gmail.searchParams.get("to")).toBe("owner@example.com");
-    expect(gmail.searchParams.get("authuser")).toBe("nimra.properties09@gmail.com");
-    expect(gmail.searchParams.get("body")).toBe(draft.body);
-    expect(gmail.searchParams.get("su")).toBe(draft.subject);
+    const mail = new URL(links.mailto!);
+    expect(mail.protocol).toBe("mailto:");
+    expect(mail.pathname).toBe("owner@example.com");
+    expect(mail.searchParams.get("body")).toBe(draft.body);
+    expect(mail.searchParams.get("subject")).toBe(draft.subject);
     const wa = new URL(links.whatsapp!);
     expect(wa.pathname).toBe("/919999999999");
     expect(wa.searchParams.get("text")).toBe(draft.body);
     expect(links.mailto).toMatch(/^mailto:/);
     expect(ownerAcknowledgementLinks("bad\nemail", "invalid", draft)).toEqual({
-      gmail: null,
       mailto: null,
       whatsapp: null,
     });

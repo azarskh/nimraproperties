@@ -26,9 +26,9 @@ describe("deal acknowledgement draft", () => {
         status="lost"
       />,
     );
-    expect(screen.queryByRole("link", { name: "Open Gmail draft" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open email draft" })).toBeNull();
     fireEvent.click(screen.getByLabelText(/verified this recipient/));
-    const href = screen.getByRole("link", { name: "Open Gmail draft" }).getAttribute("href")!;
+    const href = screen.getByRole("link", { name: "Open email draft" }).getAttribute("href")!;
     const body = new URL(href).searchParams.get("body");
     expect(body).toContain("Approved refund");
     expect(body).toContain("Refund payment is pending");
@@ -46,6 +46,6 @@ describe("deal acknowledgement draft", () => {
         status="lost"
       />,
     );
-    expect(screen.queryByRole("link", { name: "Open Gmail draft" })).toBeNull();
+    expect(screen.queryByRole("link", { name: "Open email draft" })).toBeNull();
   });
 });

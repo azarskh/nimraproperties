@@ -1,8 +1,7 @@
 import { z } from "zod";
-import { CONTACT } from "@/lib/constants";
 import { NIMRA_BROKERAGE, NIMRA_TERMS_PATH, NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
 import { productionOrigin } from "@/lib/production-url";
-import { normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
+import { customerAcknowledgementLinks } from "@/lib/customer-acknowledgement";
 
 export const acknowledgementLedgerSchema = z.array(
   z.object({
@@ -144,24 +143,5 @@ export function ownerAcknowledgementLinks(
   phone: string | null,
   draft: { subject: string; body: string },
 ) {
-  const checkedEmail = z.string().email().safeParse(email?.trim());
-  const validEmail = checkedEmail.success ? checkedEmail.data : null;
-  const validPhone = normalizeWhatsAppRecipient(phone ?? "");
-  const gmail = validEmail ? new URL("https://mail.google.com/mail/") : null;
-  if (gmail)
-    gmail.search = new URLSearchParams({
-      view: "cm",
-      fs: "1",
-      authuser: CONTACT.email,
-      to: validEmail!,
-      su: draft.subject,
-      body: draft.body,
-    }).toString();
-  return {
-    gmail: gmail?.href ?? null,
-    mailto: validEmail
-      ? `mailto:${encodeURIComponent(validEmail)}?subject=${encodeURIComponent(draft.subject)}&body=${encodeURIComponent(draft.body)}`
-      : null,
-    whatsapp: validPhone ? whatsappDraft(validPhone, draft.body) : null,
-  };
+  return customerAcknowledgementLinks(email, phone, draft);
 }

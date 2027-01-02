@@ -1,8 +1,9 @@
+import { customerWhatsAppRecipient } from "@/lib/customer-acknowledgement";
 import { useEffect, useState } from "react";
 import { Eye, RefreshCw, Copy, Link2 } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
-import { collectionReceipt, normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
+import { collectionReceipt, whatsappDraft } from "@/lib/concierge";
 import { productionOrigin } from "@/lib/production-url";
 import { Button } from "@/components/ui/button";
 
@@ -73,7 +74,7 @@ export function ConciergeListingReview({
     (!review || Date.parse(review.expires_at) > Date.now())
       ? `${productionOrigin}/listing-review/${prepared.id}#${prepared.token}`
       : "";
-  const recipient = normalizeWhatsAppRecipient(phone ?? "");
+  const recipient = customerWhatsAppRecipient(phone ?? "");
   const whatsApp =
     link && recipient
       ? whatsappDraft(

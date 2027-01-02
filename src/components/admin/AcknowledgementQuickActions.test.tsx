@@ -82,7 +82,12 @@ describe("Overview acknowledgement actions", () => {
     expect(screen.queryByText(/prepare private listing link/i)).not.toBeInTheDocument();
     const href = screen.getByRole("link", { name: "Email acknowledgement" }).getAttribute("href")!;
     const draft = new URL(href);
-    expect(draft.searchParams.get("to")).toBe("owner@example.com");
+    expect(draft.protocol).toBe("mailto:");
+    expect(draft.pathname).toBe("owner@example.com");
+    expect(screen.getByRole("link", { name: "Email acknowledgement" })).not.toHaveAttribute(
+      "target",
+    );
+    expect(screen.getAllByRole("link", { name: "WhatsApp acknowledgement" })).toHaveLength(1);
     expect(draft.searchParams.get("body")).toContain(NIMRA_TERMS_VERSION);
     expect(draft.searchParams.get("body")).not.toContain(
       "We can share a secure prefilled listing review link",
