@@ -105,6 +105,9 @@ export const serviceRecord = z.object({
       contact_id: z.string(),
       contact_via: z.string(),
       email: z.string().nullable().optional(),
+      application_id: z.string().nullable().optional(),
+      application_reference: z.string().nullable().optional(),
+      application_title: z.string().nullable().optional(),
     })
     .nullable()
     .optional(),
@@ -157,4 +160,7 @@ export const serviceQueueEntry = z.object({
   contact_id: z.string(),
   contact_via: z.string(),
   email: z.string().nullable().optional(),
+  application_id: z.string().nullable().optional(),
+  application_reference: z.string().nullable().optional(),
+  application_title: z.string().nullable().optional(),
 });

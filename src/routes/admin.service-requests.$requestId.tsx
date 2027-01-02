@@ -336,7 +336,10 @@ function RequestWorkspace({ request }: { request: string }) {
               <h1 className="mt-1 text-3xl font-semibold tracking-tight text-primary">
                 {activeProperties.length === 1
                   ? activeProperties[0]!.title
-                  : (customer?.full_name ?? record.requester?.name ?? "Service request")}
+                  : (customer?.application_title ??
+                    customer?.full_name ??
+                    record.requester?.name ??
+                    "Service request")}
               </h1>
               <p className="mt-1 text-sm text-muted-foreground">{record.location}</p>
             </div>
@@ -381,6 +384,20 @@ function RequestWorkspace({ request }: { request: string }) {
                         )}
                       </div>
                     ))
+                  ) : customer?.application_id ? (
+                    <div>
+                      <Link
+                        to="/admin/applications/$applicationId"
+                        params={{ applicationId: customer.application_id }}
+                        className="font-medium text-primary underline"
+                      >
+                        {customer.application_title ?? "Pending property submission"}
+                      </Link>
+                      <p className="text-xs text-muted-foreground">
+                        {customer.application_reference ?? "Private application"} · Property
+                        submission
+                      </p>
+                    </div>
                   ) : (
                     <p>
                       {propertyResolution === "loading"

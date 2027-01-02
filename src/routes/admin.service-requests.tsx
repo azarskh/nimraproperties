@@ -427,6 +427,14 @@ function ServiceGroupCard({ group }: { group: ServiceRequestGroup }) {
               >
                 {heading}
               </Link>
+            ) : group.applicationId ? (
+              <Link
+                to="/admin/applications/$applicationId"
+                params={{ applicationId: group.applicationId }}
+                className="underline-offset-4 hover:underline"
+              >
+                {heading}
+              </Link>
             ) : (
               heading
             )}
@@ -435,7 +443,9 @@ function ServiceGroupCard({ group }: { group: ServiceRequestGroup }) {
             <p className="text-xs text-muted-foreground">{group.location}</p>
           )}
           {!group.propertyId && (
-            <p className="text-xs text-muted-foreground">Property not linked</p>
+            <p className="text-xs text-muted-foreground">
+              {group.applicationId ? "Private property submission" : "Property not linked"}
+            </p>
           )}
           {name && (
             <p className="mt-1 text-sm">
