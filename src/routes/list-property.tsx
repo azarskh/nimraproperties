@@ -652,8 +652,9 @@ function ListProperty() {
           alt=""
           aria-hidden="true"
           fetchPriority="high"
-          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-left xl:object-center"
+          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-[77%_50%] md:object-left xl:object-center"
         />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/20 to-transparent md:hidden" />
         <div className="relative px-5 py-10 md:px-12 md:py-16">
           <p className="home-hero-enter text-xs font-semibold uppercase tracking-widest text-[#f4da9c]">
             List your property

@@ -149,8 +149,9 @@ function Index() {
           alt=""
           aria-hidden="true"
           fetchPriority="high"
-          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-left xl:object-center"
+          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-[77%_50%] md:object-left xl:object-center"
         />
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 bg-gradient-to-r from-black/20 to-transparent md:hidden" />
         <div className="mx-auto w-full max-w-7xl">
           <div className="mb-6 flex flex-col gap-5 lg:mb-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
