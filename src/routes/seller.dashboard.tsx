@@ -4,6 +4,7 @@ import {
   ownerPortfolioActivity,
   type OwnerPortfolioActivity,
 } from "@/lib/owner-portfolio";
+import { PwaCustomerMenuItems } from "@/components/public/PwaInstallProvider";
 import { OwnerNavigation } from "@/components/seller/OwnerNavigation";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { CustomerNotifications } from "@/components/CustomerNotifications";
@@ -522,6 +523,7 @@ function SellerDashboard() {
                 <DropdownMenuItem asChild>
                   <Link to="/seller/change-password">Change Password</Link>
                 </DropdownMenuItem>
+                <PwaCustomerMenuItems />
                 <DropdownMenuItem onSelect={() => void signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign out

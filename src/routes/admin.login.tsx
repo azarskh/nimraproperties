@@ -1,3 +1,4 @@
+import { rememberAdminActivity } from "@/lib/admin-inactivity";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { authMessage } from "@/lib/seller-auth";
 import { callback, recovery } from "@/lib/admin-recovery";
@@ -56,7 +57,7 @@ function AdminLogin() {
     e.preventDefault();
     setBusy(true);
     try {
-      const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
+      const { data: login, error } = await supabase.auth.signInWithPassword({ email: email.trim(), password });
       if (error) throw error;
       const { data: allowed, error: roleError } = await supabase.rpc("is_admin");
       if (roleError || !allowed) {
@@ -64,6 +65,7 @@ function AdminLogin() {
         toast.error("This account does not have administrator access.");
         return;
       }
+      if (login.user) rememberAdminActivity(login.user.id);
       await navigate({ to: "/admin/dashboard" });
     } catch (error) {
       toast.error(authMessage(error));

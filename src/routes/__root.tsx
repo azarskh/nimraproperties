@@ -1,4 +1,5 @@
 import { isolatedReview } from "@/lib/visual-preview";
+import { PwaInstallProvider, isAdminAppPath } from "@/components/public/PwaInstallProvider";
 import { Analytics } from "@vercel/analytics/react";
 import { publicPage } from "../lib/public-page";
 import { SavedProvider } from "@/components/public/Saved";
@@ -8,6 +9,7 @@ import {
   Link,
   createRootRouteWithContext,
   useRouter,
+  useLocation,
   HeadContent,
   Scripts,
   type ErrorComponentProps,
@@ -100,7 +102,6 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
-      { rel: "manifest", href: "/manifest.webmanifest", crossOrigin: "use-credentials" },
       { rel: "apple-touch-icon", href: "/icons/nimra-192.png" },
     ],
   }),
@@ -111,10 +112,14 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 });
 
 function RootShell({ children }: { children: ReactNode }) {
+  const pathname = useLocation({ select: (location) => location.pathname });
+  const admin = isAdminAppPath(pathname);
   return (
     <html lang="en">
       <head>
         <HeadContent />
+        <link rel="manifest" href={admin ? "/admin-manifest.webmanifest" : "/manifest.webmanifest"} crossOrigin="use-credentials" />
+        <meta name="apple-mobile-web-app-title" content={admin ? "Nimra Admin" : "Nimra Properties"} />
       </head>
       <body>
         {children}
@@ -177,6 +182,7 @@ function RootComponent() {
 
   return (
     <QueryClientProvider client={queryClient}>
+      <PwaInstallProvider>
       <SavedProvider>
         {isolatedReview && (
           <div
@@ -189,6 +195,7 @@ function RootComponent() {
         )}
         <Outlet />
       </SavedProvider>
+      </PwaInstallProvider>
       {!isolatedReview && <Analytics beforeSend={publicPage} />}
       <Toaster richColors position="top-center" />
     </QueryClientProvider>

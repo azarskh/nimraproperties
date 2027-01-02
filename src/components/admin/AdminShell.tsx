@@ -1,3 +1,5 @@
+import { PwaAdminInstallButton } from "@/components/public/PwaInstallProvider";
+import { adminIdleExpired, lastAdminActivity, rememberAdminActivity } from "@/lib/admin-inactivity";
 import { AccountDock, dockLinkClass } from "@/components/ui/account-dock";
 import type { ReactNode } from "react";
 import { Link, useNavigate } from "@tanstack/react-router";
@@ -103,31 +105,76 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     let active = true;
+    let userId: string | null = null;
+    let expiring = false;
+    let cleanup = () => {};
+    async function expire() {
+      if (!active || expiring) return;
+      expiring = true;
+      setReady(false);
+      try { await supabase.auth.signOut({ scope: "local" }); } finally {
+        if (active) {
+          toast.info("For your security, sign in again after 24 hours of inactivity.");
+          await navigate({ to: "/admin/login", replace: true });
+        }
+      }
+    }
+    function check(touch = false) {
+      if (!active || !userId || expiring) return;
+      const last = lastAdminActivity(userId);
+      const now = Date.now();
+      if (adminIdleExpired(last, now)) { void expire(); return; }
+      if (touch && (last === null || now - last >= 15000)) rememberAdminActivity(userId, now);
+    }
     void (async () => {
-      const {
-        data: { user },
-      } = await supabase.auth.getUser();
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!active) return;
       if (!user) {
-        await navigate({ to: "/admin/login" });
+        await navigate({ to: "/admin/login", replace: true });
         return;
       }
       const { data: allowed, error } = await supabase.rpc("is_admin");
+      if (!active) return;
       if (error || !allowed) {
-        await supabase.auth.signOut();
+        await supabase.auth.signOut({ scope: "local" });
         toast.error("Administrator access required.");
-        await navigate({ to: "/admin/login" });
+        await navigate({ to: "/admin/login", replace: true });
         return;
       }
-      if (active) setReady(true);
+      userId = user.id;
+      if (adminIdleExpired(lastAdminActivity(user.id))) { await expire(); return; }
+      rememberAdminActivity(user.id);
+      setReady(true);
+
+      const onInput = () => check(true);
+      const onVisible = () => { if (document.visibilityState === "visible") check(true); };
+      const timer = window.setInterval(() => check(), 60000);
+      window.addEventListener("pointerdown", onInput, { passive: true });
+      window.addEventListener("keydown", onInput);
+      window.addEventListener("focus", onVisible);
+      document.addEventListener("visibilitychange", onVisible);
+      const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+        if (event === "SIGNED_OUT" && active && !expiring) {
+          setReady(false);
+          void navigate({ to: "/admin/login", replace: true });
+        }
+      });
+      cleanup = () => {
+        window.clearInterval(timer);
+        window.removeEventListener("pointerdown", onInput);
+        window.removeEventListener("keydown", onInput);
+        window.removeEventListener("focus", onVisible);
+        document.removeEventListener("visibilitychange", onVisible);
+        listener.subscription.unsubscribe();
+      };
     })();
-    return () => {
-      active = false;
-    };
+    return () => { active = false; cleanup(); };
   }, [navigate]);
 
   async function signOut() {
-    await supabase.auth.signOut();
-    await navigate({ to: "/admin/login" });
+    setReady(false);
+    await supabase.auth.signOut({ scope: "local" });
+    await navigate({ to: "/admin/login", replace: true });
   }
 
   if (!ready)
@@ -179,6 +226,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
           <NavigationLinks collapsed={collapsed} />
         </div>
         <div className="border-t p-3">
+          <PwaAdminInstallButton compact={collapsed} />
           <Button
             variant="ghost"
             className="w-full justify-start"
@@ -233,6 +281,7 @@ export function AdminShell({ children }: { children: ReactNode }) {
               <Icon className="size-4" aria-hidden="true" /> {label}
             </Link>
           )),
+          <PwaAdminInstallButton key="install-admin" />,
           <Button key="sign-out" variant="ghost" className="justify-start" onClick={signOut}>
             Sign out
           </Button>,

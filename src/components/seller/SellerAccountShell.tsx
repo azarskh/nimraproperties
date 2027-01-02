@@ -1,3 +1,4 @@
+import { PwaCustomerMenuItems } from "@/components/public/PwaInstallProvider";
 import { OwnerNavigation } from "@/components/seller/OwnerNavigation";
 import type { ReactNode } from "react";
 import { OwnerDock } from "@/components/ui/customer-dock";
@@ -92,6 +93,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
                   <Link to="/seller/change-password">Change Password</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <PwaCustomerMenuItems />
                 <DropdownMenuItem onSelect={() => void signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />
                   Sign Out
