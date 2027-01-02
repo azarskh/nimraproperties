@@ -1,3 +1,7 @@
+import {
+  AdminCustomerContact,
+  type AdminOwnerContact,
+} from "@/components/admin/AdminCustomerContact";
 import { useRecordPreference } from "@/lib/admin-record-filters";
 import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
@@ -20,7 +24,7 @@ export const Route = createFileRoute("/admin/applications/")({
   component: Applications,
 });
 
-type Application = Tables<"seller_applications">;
+type Application = Tables<"seller_applications"> & { owner: AdminOwnerContact | null };
 
 export function Applications() {
   const dates = useAdminRecordFilters("applications");
@@ -33,7 +37,9 @@ export function Applications() {
     void (async () => {
       const { data, error } = await supabase
         .from("seller_applications")
-        .select("*")
+        .select(
+          "*,owner:seller_contacts!seller_applications_seller_contact_id_fkey(full_name,phone,email)",
+        )
         .order("created_at", { ascending: false });
       if (error) toast.error("Could not load seller applications.");
       setApplications(data ?? []);
@@ -51,7 +57,7 @@ export function Applications() {
             item.status !== "rejected" &&
             item.status !== "converted") ||
           item.status === status) &&
-        `${item.ref_code} ${item.title} ${item.owner_name} ${item.locality}`
+        `${item.ref_code} ${item.title} ${item.owner?.full_name ?? item.owner_name} ${item.owner?.phone ?? ""} ${item.locality}`
           .toLowerCase()
           .includes(query.toLowerCase()),
     )
@@ -146,22 +152,17 @@ export function Applications() {
       ) : (
         <div className="mt-6 overflow-hidden rounded-xl border bg-card">
           <div className="overflow-x-auto">
-            <RecordTable
-              labels={["Reference", "Property", "Owner", "Location", "Received", "Status"]}
-            >
+            <RecordTable labels={["Property", "Owner contact", "Location", "Received", "Status"]}>
               <thead
                 role="rowgroup"
                 className="bg-secondary/60 text-xs uppercase tracking-wide text-muted-foreground"
               >
                 <tr role="row">
                   <th role="columnheader" className="px-4 py-3 font-medium">
-                    Reference
-                  </th>
-                  <th role="columnheader" className="px-4 py-3 font-medium">
                     Property
                   </th>
                   <th role="columnheader" className="px-4 py-3 font-medium">
-                    Seller
+                    Owner contact
                   </th>
                   <th role="columnheader" className="px-4 py-3 font-medium">
                     Location
@@ -177,22 +178,26 @@ export function Applications() {
               <tbody role="rowgroup" className="divide-y">
                 {page.items.map((item) => (
                   <tr role="row" key={item.id} className="transition-colors hover:bg-secondary/30">
-                    <td role="cell" className="whitespace-nowrap px-4 py-4">
-                      <div className="min-w-0">
+                    <td role="cell" className="px-4 py-4">
+                      <div className="min-w-0 break-words">
                         <Link
                           to="/admin/applications/$applicationId"
                           params={{ applicationId: item.id }}
                           className="font-medium text-primary underline-offset-4 hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
-                          {item.ref_code || item.id.slice(0, 8).toUpperCase()}
+                          {item.title}
                         </Link>
+                        <span className="block text-xs text-muted-foreground">
+                          {item.ref_code || item.id.slice(0, 8).toUpperCase()}
+                        </span>
                       </div>
                     </td>
-                    <td role="cell" className="px-4 py-4 font-medium text-foreground">
-                      <div className="min-w-0">{item.title}</div>
-                    </td>
                     <td role="cell" className="px-4 py-4">
-                      <div className="min-w-0">{item.owner_name}</div>
+                      <AdminCustomerContact
+                        name={item.owner?.full_name || item.owner_name}
+                        phone={item.owner?.phone}
+                        email={item.owner?.email}
+                      />
                     </td>
                     <td role="cell" className="px-4 py-4 text-muted-foreground">
                       <div className="min-w-0">

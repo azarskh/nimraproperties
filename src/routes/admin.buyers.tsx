@@ -1,3 +1,4 @@
+import { AdminCustomerContact } from "@/components/admin/AdminCustomerContact";
 import { useRecordPreference } from "@/lib/admin-record-filters";
 import { RecordTable } from "@/components/ui/record-table";
 import { AdminRecordFilters } from "@/components/admin/RecordFilters";
@@ -168,7 +169,7 @@ function Buyers() {
                   <div className="min-w-0">{r.email}</div>
                 </td>
                 <td role="cell" className="p-3">
-                  <div className="min-w-0">{r.phone}</div>
+                  <AdminCustomerContact name={r.full_name} phone={r.phone} showName={false} />
                 </td>
                 <td role="cell" className="p-3">
                   <div className="min-w-0">
@@ -213,7 +214,11 @@ function Buyers() {
                   <div className="min-w-0">{contact.email || "—"}</div>
                 </td>
                 <td role="cell" className="p-3">
-                  <div className="min-w-0">{contact.phone || "—"}</div>
+                  <AdminCustomerContact
+                    name={contact.name}
+                    phone={contact.phone}
+                    showName={false}
+                  />
                 </td>
                 <td role="cell" className="p-3">
                   <div className="min-w-0">{contact.count}</div>

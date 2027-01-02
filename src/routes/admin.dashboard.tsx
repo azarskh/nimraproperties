@@ -1,3 +1,7 @@
+import {
+  AdminCustomerContact,
+  type AdminOwnerContact,
+} from "@/components/admin/AdminCustomerContact";
 import { OwnerListingAcknowledgement } from "@/components/admin/OwnerListingAcknowledgement";
 import { VisitAcknowledgement } from "@/components/admin/VisitAcknowledgement";
 import { AdminSharedForms } from "@/components/admin/AdminSharedForms";
@@ -42,7 +46,7 @@ type ListingApplication = Pick<
   | "property_id"
   | "created_at"
   | "locality"
->;
+> & { owner: AdminOwnerContact | null };
 type Visit = Shoot & {
   kind: string;
   buyer: string | null;
@@ -108,7 +112,7 @@ function Overview() {
     void supabase
       .from("seller_applications")
       .select(
-        "id,title,ref_code,owner_name,owner_user_id,seller_contact_id,status,property_id,created_at,locality",
+        "id,title,ref_code,owner_name,owner_user_id,seller_contact_id,status,property_id,created_at,locality,owner:seller_contacts!seller_applications_seller_contact_id_fkey(full_name,phone,email)",
       )
       .in("status", [
         "pending_review",
@@ -141,7 +145,7 @@ function Overview() {
         .select("*")
         .is("property_id", null)
         .is("property_ref", null)
-        .eq("kind","enquiry")
+        .eq("kind", "enquiry")
         .in("status", ["new", "contacted", "qualified"])
         .order("created_at", { ascending: false })
         .limit(100),
@@ -287,12 +291,15 @@ function Overview() {
                         })}
                       </p>
                       <h3 className="font-semibold text-primary break-words">{item.title}</h3>
-                      <p className="text-sm text-muted-foreground">
-                        {[item.owner_name, item.locality].filter(Boolean).join(" · ")}
-                      </p>
+                      <p className="text-sm text-muted-foreground">{item.locality}</p>
                     </div>
                     <StatusBadge status={item.status} />
                   </div>
+                  <AdminCustomerContact
+                    name={item.owner?.full_name || item.owner_name}
+                    phone={item.owner?.phone}
+                    email={item.owner?.email}
+                  />
                   <Link
                     to="/admin/applications/$applicationId"
                     params={{ applicationId: item.id }}
