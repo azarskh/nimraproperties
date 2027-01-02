@@ -5,6 +5,7 @@ import { RecordPagination } from "@/components/admin/RecordPagination";
 import { useAdminRecordFilters, useRecordPage } from "@/lib/admin-record-filters";
 import { createFileRoute, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { supabase } from "@/integrations/supabase/client";
 import type { Tables } from "@/integrations/supabase/types";
@@ -25,24 +26,39 @@ function Enquiries() {
     [properties, setProperties] = useState<Record<string, string>>({}),
     [loading, setLoading] = useState(true),
     [failed, setFailed] = useState(false);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
+    let active = true;
     void Promise.all([
       supabase.from("enquiries").select("*").order("created_at", { ascending: false }),
       supabase.from("properties").select("ref_code,title,locality"),
-    ]).then(([leads, listings]) => {
-      setLoading(false);
-      setFailed(!!leads.error || !!listings.error);
-      set(leads.data ?? []);
-      setProperties(
-        Object.fromEntries(
-          (listings.data ?? []).map((item) => [
-            item.ref_code,
-            [item.title, item.locality].filter(Boolean).join(" · "),
-          ]),
-        ),
-      );
-    });
-  }, []);
+    ]).then(
+      ([leads, listings]) => {
+        if (!active) return;
+        setLoading(false);
+        setFailed(!!leads.error || !!listings.error);
+        if (!leads.error) set(leads.data ?? []);
+        if (!listings.error)
+          setProperties(
+            Object.fromEntries(
+              (listings.data ?? []).map((item) => [
+                item.ref_code,
+                [item.title, item.locality].filter(Boolean).join(" · "),
+              ]),
+            ),
+          );
+      },
+      () => {
+        if (active) {
+          setLoading(false);
+          setFailed(true);
+        }
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [refreshTick]);
   const visible = rows
     .filter(
       (r) =>

@@ -6,8 +6,7 @@ import {
   Check,
   CircleCheck,
   CircleX,
-  ExternalLink,
-  Info,
+  Eye,
   Download,
   MapPin,
   Phone,
@@ -32,6 +31,7 @@ import {
 } from "@/components/ui/dialog";
 import { AppointmentCalendar } from "./AppointmentCalendar";
 import { useRecordPage } from "@/lib/admin-record-filters";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import { RecordPagination } from "@/components/admin/RecordPagination";
 
 const nullable = z.string().nullable().optional().default(null);
@@ -159,11 +159,15 @@ function CallContact({
         </p>
       </div>
       {recipient && (
-        <Button asChild size="icon" variant="outline" className="shrink-0 min-h-11 min-w-11">
-          <a href={"tel:" + recipient} aria-label={"Call " + role.toLowerCase()}>
-            <Phone className="size-4" aria-hidden="true" />
-          </a>
-        </Button>
+        <a
+          href={"tel:" + recipient}
+          aria-label={"Call " + role.toLowerCase()}
+          className="relative z-10 inline-flex size-11 shrink-0 items-center justify-center rounded-md hover:bg-secondary focus-visible:ring-2 focus-visible:ring-ring"
+        >
+          <span className="grid size-7 place-items-center rounded-md border text-primary">
+            <Phone className="size-3.5" aria-hidden="true" />
+          </span>
+        </a>
       )}
     </div>
   );
@@ -230,50 +234,26 @@ function PropertyImage({ path, title }: { path: string | null; title: string }) 
     </div>
   );
 }
-function PropertySummary({ row }: { row: VisitOperation }) {
-  const photo = <PropertyImage path={row.property_image} title={row.property_title} />;
-  const title = (
-    <h3 className="break-words text-base font-semibold text-primary">{row.property_title}</h3>
-  );
+function PropertySummary({ row, detail }: { row: VisitOperation; detail: boolean }) {
   return (
     <div className="flex items-start gap-3">
-      <div className="shrink-0">
-        {row.property_slug ? (
-          <Link
-            to="/properties/$slug"
-            params={{ slug: row.property_slug }}
-            target="_blank"
-            rel="noreferrer"
-            aria-label={`Open public property photo and listing: ${row.property_title}`}
-            tabIndex={-1}
-            className="block rounded-lg"
-          >
-            {photo}
-          </Link>
-        ) : (
-          photo
-        )}
-      </div>
+      <PropertyImage path={row.property_image} title={row.property_title} />
       <div className="min-w-0 flex-1 space-y-2">
         <div>
-          {row.property_slug ? (
-            <Link
-              to="/properties/$slug"
-              params={{ slug: row.property_slug }}
-              target="_blank"
-              rel="noreferrer"
-              aria-label={`Open public property listing: ${row.property_title}`}
-              className="flex min-w-0 items-center gap-1 rounded-sm outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              {title}
-              <ExternalLink
-                className="size-3.5 shrink-0 text-muted-foreground"
-                aria-hidden="true"
-              />
-            </Link>
-          ) : (
-            title
-          )}
+          <h3 className="break-words text-base font-semibold text-primary">
+            {detail ? (
+              <Link
+                to="/admin/properties/$propertyId"
+                params={{ propertyId: row.property_id }}
+                className="underline-offset-4 hover:underline focus-visible:ring-2 focus-visible:ring-ring"
+                aria-label={`View Admin property details: ${row.property_title}`}
+              >
+                {row.property_title}
+              </Link>
+            ) : (
+              row.property_title
+            )}
+          </h3>
           <p className="text-sm text-muted-foreground">
             {row.locality || "Location not specified"}
           </p>
@@ -688,7 +668,9 @@ export function VisitOperationsCard({
   const closed = terminal.has(row.status);
   const started = !!row.starts_at && Date.parse(row.starts_at) <= Date.now();
   return (
-    <article className="rounded-xl border bg-card p-4 space-y-4">
+    <article
+      className={`relative isolate rounded-xl border bg-card p-4 space-y-4 ${!detail ? "transition-colors hover:border-primary/60" : ""}`}
+    >
       <header className="flex flex-wrap items-start justify-between gap-2">
         <div className="min-w-0">
           <p className="font-semibold text-primary">Visit request</p>
@@ -697,21 +679,22 @@ export function VisitOperationsCard({
         <div className="flex flex-wrap items-center gap-2">
           <StatusBadge status={row.status} />
           {!detail && (
-            <Button size="icon" variant="ghost" asChild className="min-h-11 min-w-11">
+            <Button size="sm" variant="ghost" asChild className="min-h-11 px-2">
               <Link
                 to="/admin/visits/$visitId"
                 params={{ visitId: row.id }}
                 search={true}
                 aria-label={`Visit details: ${row.reference || row.id}`}
-                title="Visit details"
+                title="View visit request"
+                className="after:absolute after:inset-0 after:rounded-xl focus-visible:after:ring-2 focus-visible:after:ring-ring"
               >
-                <Info className="size-5" aria-hidden="true" />
+                <Eye className="size-4" aria-hidden="true" /> <span>View request</span>
               </Link>
             </Button>
           )}
         </div>
       </header>
-      <PropertySummary row={row} />
+      <PropertySummary row={row} detail={detail} />
       <div className="flex min-h-11 items-center gap-2 rounded-lg bg-secondary px-3 py-2 text-sm font-medium text-primary">
         <CalendarDays className="size-4 shrink-0" aria-hidden="true" /> {when(row)}
       </div>
@@ -732,7 +715,7 @@ export function VisitOperationsCard({
                 Owner confirmation pending. Open visit details to confirm.
               </p>
             ))}
-          <div aria-label="Visit actions" className="grid grid-cols-3 gap-2">
+          <div aria-label="Visit actions" className="relative z-10 grid grid-cols-3 gap-2">
             <Button
               size="sm"
               className="flex h-auto min-h-14 min-w-0 flex-col justify-center gap-1 whitespace-normal px-1.5 py-2 text-center text-[11px] sm:min-h-11 sm:flex-row sm:gap-2 sm:px-2 sm:text-xs"
@@ -781,7 +764,7 @@ export function VisitOperationsCard({
               Seeker response: {pretty(row.actual_response)}
             </span>
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="relative z-10 flex flex-wrap gap-2">
             <WhatsAppLink row={row} kind="feedback" />
             <Button size="sm" variant="outline" onClick={() => setMode("response")}>
               Record seeker response
@@ -859,6 +842,7 @@ export function useVisitOperations(appointment?: string) {
   const [rows, setRows] = useState<VisitOperation[] | null>(null);
   const [error, setError] = useState(false);
   const [revision, setRevision] = useState(0);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
     let alive = true;
     setError(false);
@@ -875,7 +859,7 @@ export function useVisitOperations(appointment?: string) {
     return () => {
       alive = false;
     };
-  }, [appointment, revision]);
+  }, [appointment, revision, refreshTick]);
   return { rows, error, refresh: () => setRevision((r) => r + 1) };
 }
 export function VisitOperationsWorkspace({
@@ -895,18 +879,19 @@ export function VisitOperationsWorkspace({
   const [legacy, setLegacy] = useState<Legacy[]>([]);
   const [legacyError, setLegacyError] = useState(false);
   const [editing, setEditing] = useState<VisitOperation | null>(null);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
     let active = true;
     void supabase.rpc("admin_appointment_register").then(({ data, error }) => {
       if (!active) return;
       const parsed = legacySchema.safeParse(data);
-      if (error || !parsed.success) setLegacyError(true);
-      else setLegacy(parsed.data.filter((r) => r.kind === "visit"));
+      setLegacyError(Boolean(error) || !parsed.success);
+      if (!error && parsed.success) setLegacy(parsed.data.filter((r) => r.kind === "visit"));
     });
     return () => {
       active = false;
     };
-  }, []);
+  }, [refreshTick]);
   const matches = (row: VisitOperation) =>
     [row.reference, row.property_title, row.locality, row.seeker_name, row.owner_name].some((v) =>
       (v ?? "").toLowerCase().includes(query.trim().toLowerCase()),

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import { Bell } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -33,11 +34,10 @@ export function AdminNotifications() {
     if (!recent.error) setItems(recent.data ?? []);
     if (!count.error) setUnread(count.count ?? 0);
   }, []);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
     void load();
-    const interval = window.setInterval(() => void load(), 30_000);
-    return () => window.clearInterval(interval);
-  }, [load]);
+  }, [load, refreshTick]);
   return (
     <DropdownMenu
       onOpenChange={(open) => {

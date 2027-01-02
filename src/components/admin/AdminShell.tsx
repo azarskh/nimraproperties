@@ -74,7 +74,8 @@ function NavigationLinks({ collapsed = false }: { collapsed?: boolean }) {
                     "flex min-h-10 items-center gap-3 rounded-lg bg-primary px-3 py-2 text-sm font-medium text-primary-foreground shadow-sm hover:bg-primary",
                   "aria-current": "page",
                 }}
-                className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors hover:bg-secondary"
+                inactiveProps={{ className: "hover:bg-secondary" }}
+                className="flex min-h-10 items-center gap-3 rounded-lg px-3 py-2 text-sm font-medium text-foreground transition-colors"
               >
                 <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
                 {!collapsed && label}
@@ -202,6 +203,12 @@ export function AdminShell({ children }: { children: ReactNode }) {
 
       <header className="sticky top-0 z-20 hidden min-h-14 items-center justify-end border-b bg-card px-6 py-2 md:flex">
         <div className="flex items-center gap-4">
+          <span
+            className="flex items-center gap-1.5 text-xs text-muted-foreground"
+            title="The overview and request queues refresh while this tab is active"
+          >
+            <span className="size-2 rounded-full bg-emerald-600" aria-hidden="true" /> Auto-refresh
+          </span>
           <time className="text-sm text-muted-foreground">
             {new Date().toLocaleDateString("en-IN", {
               timeZone: "Asia/Kolkata",

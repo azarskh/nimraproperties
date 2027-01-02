@@ -1,6 +1,7 @@
 import { RequirementCard } from "@/components/admin/QueueCards";
 import { createFileRoute, Outlet, useChildMatches } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
+import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { RequirementForm } from "@/components/concierge/RequirementForm";
 import { Button } from "@/components/ui/button";
@@ -36,6 +37,7 @@ function RequirementQueue() {
   const [status, setStatus] = useState("");
   const [items, setItems] = useState<z.infer<typeof requirementSummary>[]>();
   const [failed, setFailed] = useState(false);
+  const refreshTick = useAdminRefreshTick();
   useEffect(() => {
     let mounted = true;
     void supabase.rpc("admin_concierge_queue").then(
@@ -52,7 +54,7 @@ function RequirementQueue() {
     return () => {
       mounted = false;
     };
-  }, []);
+  }, [refreshTick]);
   const eligible = items?.filter(
     (item) =>
       (!status || item.status === status) &&
