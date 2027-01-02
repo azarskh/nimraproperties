@@ -1,3 +1,8 @@
+import {
+  listingApplicationOrigins,
+  listingOriginLabel,
+  type ListingOrigin,
+} from "@/lib/admin-listing-workflow";
 import { OwnerListingAcknowledgement } from "@/components/admin/OwnerListingAcknowledgement";
 import { AdminTermsAudit } from "@/components/admin/AdminTermsAudit";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
@@ -36,6 +41,7 @@ function ApplicationDetail() {
   const { applicationId } = Route.useParams();
   const navigate = useNavigate();
   const [application, setApplication] = useState<Application | null>(null);
+  const [origin, setOrigin] = useState<ListingOrigin>();
   const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
   const [photoCategories, setPhotoCategories] = useState<Record<string, PhotoCategory>>({});
   const [removedPhotoPaths, setRemovedPhotoPaths] = useState<string[]>([]);
@@ -53,6 +59,8 @@ function ApplicationDetail() {
     if (error) toast.error("Could not load this application.");
     setRemovedPhotoPaths([]);
     setApplication(data);
+    setOrigin(undefined);
+    if (data) setOrigin((await listingApplicationOrigins([data.id]))[data.id]);
     setNote(data?.admin_notes ?? "");
     if (data?.photo_paths?.length) {
       const { data: signed, error: photoError } = await supabase.storage
@@ -296,6 +304,14 @@ function ApplicationDetail() {
         </div>
         <StatusBadge status={application.status} />
       </header>
+      <div className="mt-4 rounded-xl border bg-card p-4 text-sm">
+        <p className="font-semibold text-primary">{listingOriginLabel(origin)}</p>
+        <p className="mt-1 text-muted-foreground">
+          {origin === "owner_submitted"
+            ? "The Owner submitted this application themselves. Verify their details and photos, approve the application, create a property draft and publish. No second private review is required if recorded terms consent is valid."
+            : "Verify this application and the Owner’s authority to list. A private draft review is optional; genuine terms consent is required before publication."}
+        </p>
+      </div>
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_340px]">
         <section className="space-y-6">
           <div className="rounded-xl border bg-card p-5">

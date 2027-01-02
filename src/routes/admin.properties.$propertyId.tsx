@@ -1,3 +1,9 @@
+import {
+  listingPublicationWorkflow,
+  listingOriginLabel,
+  publicationBlocker,
+  type ListingWorkflow,
+} from "@/lib/admin-listing-workflow";
 import { AdminListingTermsAttestation } from "@/components/admin/AdminListingTermsAttestation";
 import { OwnerListingAcknowledgement } from "@/components/admin/OwnerListingAcknowledgement";
 import { AdminTermsAudit } from "@/components/admin/AdminTermsAudit";
@@ -27,7 +33,8 @@ export const Route = createFileRoute("/admin/properties/$propertyId")({
 function PropertyDetail() {
   const { propertyId } = Route.useParams();
   const [termsRefresh, setTermsRefresh] = useState(0);
-  const [termsReady, setTermsReady] = useState<boolean | null>(null);
+  const [workflow, setWorkflow] = useState<ListingWorkflow | null>(null);
+  const termsReady = workflow?.terms_ready ?? null;
   const [property, setProperty] = useState<Tables<"properties"> | null>(null);
   const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
   const [distance, setDistance] = useState<{
@@ -50,13 +57,8 @@ function PropertyDetail() {
       .maybeSingle();
     if (error) toast.error("Could not load property details.");
     setProperty(data);
-    setTermsReady(null);
-    if (data && !data.deleted_at) {
-      const consent = await supabase.rpc("admin_listing_publication_consent", {
-        property: propertyId,
-      });
-      if (!consent.error) setTermsReady(consent.data === true);
-    }
+    setWorkflow(null);
+    if (data && !data.deleted_at) setWorkflow(await listingPublicationWorkflow(propertyId));
     const verified = await supabase
       .from("verified_property_distances" as never)
       .select("distance_km,invalidated_at,verified_at")
@@ -98,9 +100,14 @@ function PropertyDetail() {
   }, [load]);
   async function change(status: string, trash = false) {
     if (!property || busy) return;
-    if (status === "published" && property.status !== "published" && termsReady !== true) {
+    if (
+      status === "published" &&
+      property.status !== "published" &&
+      publicationBlocker(workflow, Number(property.price))
+    ) {
       toast.error(
-        "Current Owner consent is required before publication. Send the private review link or record their actual explicit consent.",
+        publicationBlocker(workflow, Number(property.price)) ??
+          "Publication readiness unavailable.",
       );
       return;
     }
@@ -108,7 +115,9 @@ function PropertyDetail() {
       !window.confirm(
         trash
           ? "Move this property to trash? It will be hidden from buyers. You can restore it as a draft."
-          : "Change this listing to " + status + "?",
+          : status === "published" && workflow?.review_has_changes
+            ? "Confirm you have reviewed the Owner’s before/after changes, current saved details and media. Publish this property now?"
+            : "Change this listing to " + status + "?",
       )
     )
       return;
@@ -122,7 +131,9 @@ function PropertyDetail() {
       .single();
     if (error)
       toast.error(
-        error.message.startsWith("Obtain approval")
+        error.message.startsWith("Obtain approval") ||
+          error.message.startsWith("Review the Owner correction") ||
+          error.message.startsWith("Set an asking price")
           ? error.message
           : "Status change failed. Refresh and try again.",
       );
@@ -220,47 +231,65 @@ function PropertyDetail() {
         </div>
       </header>
       {property.status === "draft" && !property.deleted_at && (
-        <p className="mt-3 rounded-lg bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">
-          Check the details and media, then use the Owner review panel before publishing.
-        </p>
-      )}
-      {property.status === "draft" && !property.deleted_at && (
-        <div className="mt-3 rounded-xl border bg-card p-4 text-sm">
-          <p className="font-semibold text-primary">
-            {termsReady === true
-              ? "Owner consent received"
-              : termsReady === false
-                ? "Owner consent required before publication"
-                : "Checking Owner consent"}
+        <section className="mt-4 space-y-3 rounded-xl border bg-card p-4">
+          <p className="text-xs font-medium text-muted-foreground">
+            {workflow ? listingOriginLabel(workflow.origin) : "Checking listing source"}
           </p>
-          <p className="mt-1 text-muted-foreground">
-            {termsReady === true
-              ? "Current terms are recorded for this Owner. Review the listing and photos before publishing."
-              : "Share the property-specific private review link to let the Owner read and accept the terms. Publishing stays disabled until genuine consent is recorded."}
+          <h2 className="font-semibold text-primary">Review and publish</h2>
+          <p className="text-sm text-muted-foreground">
+            {workflow?.origin === "owner_submitted"
+              ? "The Owner submitted this application themselves. Verify the details and media, then publish when ready. No second Owner review is required."
+              : "Check the listing details and media. The private Owner review link is optional if genuine terms consent is already recorded."}
+          </p>
+          {workflow?.review_has_changes && (
+            <p className="text-sm text-muted-foreground">
+              Owner updates are saved in this draft.{" "}
+              <a className="font-medium text-primary underline" href="#owner-review">
+                Review the before/after changes
+              </a>{" "}
+              before publishing.
+            </p>
+          )}
+          <p role="status" className="text-sm">
+            {publicationBlocker(workflow, Number(property.price)) ||
+              "Ready for your final review. Owner consent is recorded."}
           </p>
           <Button
             type="button"
-            size="sm"
-            variant="outline"
-            className="mt-2"
-            onClick={() => void load()}
+            disabled={busy || Boolean(publicationBlocker(workflow, Number(property.price)))}
+            onClick={() => void change("published")}
           >
-            Refresh consent status
+            {busy ? "Publishing…" : "Publish property"}
           </Button>
-        </div>
+          <Button type="button" variant="ghost" size="sm" onClick={() => void load()}>
+            Refresh publication status
+          </Button>
+        </section>
       )}
-      {property.status === "draft" && !property.deleted_at && property.seller_contact_id && (
-        <ConciergeListingReview
-          key={property.id}
-          property={property.id}
-          phone={property.owner_phone}
-          onPublish={() => void change("published")}
-          onRefresh={load}
-          canPublish={Number(property.price) > 0 && termsReady === true}
-          termsReady={termsReady}
-          publishing={busy}
-        />
-      )}
+      {property.status === "draft" &&
+        !property.deleted_at &&
+        workflow &&
+        (!termsReady || workflow.review_unresolved) && (
+          <AdminListingTermsAttestation
+            property={propertyId}
+            onRecorded={() => {
+              void load();
+              setTermsRefresh((n) => n + 1);
+            }}
+          />
+        )}
+      {property.status === "draft" &&
+        !property.deleted_at &&
+        property.seller_contact_id &&
+        workflow &&
+        (workflow.origin !== "owner_submitted" || workflow.review_has_changes || !termsReady) && (
+          <ConciergeListingReview
+            key={property.id}
+            property={property.id}
+            phone={property.owner_phone}
+            onRefresh={load}
+          />
+        )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]">
         <section className="space-y-6 rounded-xl border bg-card p-5">
           <div className="flex items-center justify-between gap-3">
@@ -390,11 +419,7 @@ function PropertyDetail() {
                       .filter(
                         ([status]) =>
                           status !== property.status &&
-                          !(
-                            status === "published" &&
-                            property.status === "draft" &&
-                            property.seller_contact_id
-                          ) &&
+                          !(status === "published" && property.status === "draft") &&
                           (property.status !== "archived" || status === "draft") &&
                           (status !== "rented" || property.purpose !== "sell") &&
                           (status !== "sold" || property.purpose === "sell"),
@@ -402,7 +427,11 @@ function PropertyDetail() {
                       .map(([status, label]) => (
                         <Button
                           variant="outline"
-                          disabled={busy || (status === "published" && termsReady !== true)}
+                          disabled={
+                            busy ||
+                            (status === "published" &&
+                              Boolean(publicationBlocker(workflow, Number(property.price))))
+                          }
                           key={status}
                           onClick={() => change(status)}
                         >
@@ -443,15 +472,7 @@ function PropertyDetail() {
           </div>
         </aside>
       </div>
-      {property.status === "draft" && !property.deleted_at && (
-        <AdminListingTermsAttestation
-          property={propertyId}
-          onRecorded={() => {
-            void load();
-            setTermsRefresh((n) => n + 1);
-          }}
-        />
-      )}
+
       <AdminTermsAudit key={termsRefresh} recordKind="property" recordId={propertyId} />
       <OwnerListingAcknowledgement
         recordKind="property"

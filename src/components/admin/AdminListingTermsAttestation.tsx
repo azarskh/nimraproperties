@@ -27,7 +27,7 @@ export function AdminListingTermsAttestation({
       });
       if (error) throw error;
       setNotice(
-        "Owner terms consent recorded. This does not replace approval of the current draft.",
+        "Explicit Owner consent and permission to publish the current draft recorded. You can review and publish it now.",
       );
       setChecked(false);
       window.dispatchEvent(new Event("nimra-listing-terms-updated"));
@@ -45,9 +45,10 @@ export function AdminListingTermsAttestation({
       </summary>
       <div className="mt-3 space-y-3 text-sm">
         <p>
-          Use this only if the Owner has actually agreed to the current Terms &amp; Conditions. It
-          records your confirmation as an administrator; it does not publish the property or approve
-          the draft.
+          Use this only after the Owner has actually agreed to the current Terms &amp; Conditions
+          and explicitly authorised publication of the saved details. If corrections were requested,
+          confirm the Owner agreed they are resolved. Your confirmation is recorded; this does not
+          automatically publish the property.
         </p>
         <label className="block">
           How did the Owner agree?
@@ -70,7 +71,7 @@ export function AdminListingTermsAttestation({
           disabled={!checked || busy}
           onClick={() => void save()}
         >
-          Record explicit Owner consent
+          Record consent and permission to publish
         </Button>
         {notice && <p role="status">{notice}</p>}
       </div>

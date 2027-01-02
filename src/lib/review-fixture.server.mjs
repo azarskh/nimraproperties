@@ -7,6 +7,12 @@ const sign = (value) =>
 const uid = "00000000-0000-4000-8000-000000000001",
   owner = "00000000-0000-4000-8000-000000000002",
   seeker = "00000000-0000-4000-8000-000000000003",
+  dual = "00000000-0000-4000-8000-000000000004",
+  dualPid = "00000000-0000-4000-8000-000000000104",
+  draftPid = "00000000-0000-4000-8000-000000000105",
+  dualReq = "00000000-0000-4000-8000-000000000204",
+  dualOwnerVisit = "00000000-0000-4000-8000-000000000414",
+  dualSeekerVisit = "00000000-0000-4000-8000-000000000415",
   pid = "00000000-0000-4000-8000-000000000101",
   reqid = "00000000-0000-4000-8000-000000000201",
   appId = "00000000-0000-4000-8000-000000000301",
@@ -469,10 +475,45 @@ let dealsDemo = [
     },
   },
 ];
+// Deliberately distinct Owner and Seeker records tied to one synthetic login.
+const dualListing = {
+  ...listings[0], id: dualPid, ref_code: "PR-DUAL-OWNER-01", slug: "local-review-dual-home",
+  title: "Synthetic Dual Account Owner Apartment", project_name: "Dual Owner Demo Residency",
+  locality: "Viman Nagar", description: "Synthetic Owner listing belonging only to the dual review identity.",
+};
+const adminDraftReviewListing={...listings[0],id:draftPid,ref_code:"PR-REVIEW-DRAFT-01",slug:"local-review-assisted-draft",title:"Synthetic Assisted Listing (Corrections Requested)",status:"draft",featured:false,published_at:null,seller_user_id:owner,seller_contact_id:"00000000-0000-4000-8000-000000000501"};
+const draftReview={id:"00000000-0000-4000-8000-000000000805",status:"changes_requested",version:1,revision:2,expires_at:at(14,"10:00"),revoked:false,recipient_changed:false,corrections:"Synthetic Owner requested the corrected carpet area before publication.",responded_at:now,stale:false,recoverable:false,owner_changes:{carpet_area:{before:700,after:750}}};
+const dualOwnerRow = {
+  ...base, id:dualOwnerVisit, reference:"VIS-DUAL-OWNER-01",property_id:dualPid,
+  property_title:dualListing.title,property_reference:dualListing.ref_code,
+  property_slug:dualListing.slug,locality:dualListing.locality,starts_at:at(2,"11:00"),ends_at:at(2,"11:30"),
+  seeker_name:"Synthetic visiting Seeker",owner_name:"Dual Review Owner", requirement_id:null,
+};
+const dualSeekerRow = {
+  ...base,id:dualSeekerVisit,reference:"VIS-DUAL-SEEKER-01",starts_at:at(3,"14:00"),ends_at:at(3,"14:30"),
+  seeker_name:"Dual Review Seeker",owner_name:"Synthetic independent Owner",requirement_id:dualReq,
+};
+const dualOwnedRows = [dualOwnerRow];
+const dualSoughtRows = [dualSeekerRow];
+const dualNotices = {
+  owner:[{id:"00000000-0000-4000-8000-000000000904",recipient_id:dual,entity_type:"owner_visit",entity_id:dualOwnerVisit,title:"Owner: visit scheduled for your dual account listing",read_at:null,created_at:now}],
+  seeker:[{id:"00000000-0000-4000-8000-000000000905",recipient_id:dual,entity_type:"seeker_visit",entity_id:dualSeekerVisit,title:"Seeker: visit scheduled for your selected property",read_at:null,created_at:now}],
+};
+const membership = (actor, role) => !!actor && (actor.id === dual || actor.role === role);
+const dualCalendarRows = (actor,role) => !actor || actor.id!==dual ? [] : role==="owner" ? dualOwnedRows : role==="seeker" ? dualSoughtRows : [];
+const calendarRow = (r) => ({
+ id:r.id,version:r.id,kind:"visit",reference:r.reference,title:r.property_title,status:r.status,start:r.starts_at,finish:r.ends_at,
+ property:{reference:r.property_reference,title:r.property_title,locality:r.locality},
+ buyerConfirmed:"confirmed",sellerConfirmed:"confirmed",payment:null,preferences:null,
+});
+const dualStop=(r)=>({appointment_id:r.id,position:1,reference:r.property_reference,title:r.property_title,locality:r.locality,
+ admin_access:null,start:r.starts_at,finish:r.ends_at,access_status:"confirmed",access_version:r.id,status:r.status,
+ duration_minutes:30,grouping_approved:true,free_guided_visit:true,meeting_point:"Synthetic public meeting point",meeting_map:null,fee_paise:0});
 const users = {
   admin: { id: uid, email: "review.admin@nimra.test", role: "admin" },
   owner: { id: owner, email: "review.owner@nimra.test", role: "seller" },
   seeker: { id: seeker, email: "review.seeker@nimra.test", role: "buyer" },
+  dual: {id:dual,email:"review.dual@nimra.test",role:"seller"},
 };
 const userObj = (u) => ({
   id: u.id,
@@ -688,11 +729,20 @@ const demoAdditionalAppointments = [
 const readRpcs = new Set([
   "is_admin",
   "customer_kind",
+  "customer_access",
+  "calendar_items_for_role",
+  "managed_visit_itinerary_for_role",
+  "customer_notifications_for_role",
+  "my_concierge_requirements",
+  "concierge_requirement_status",
   "admin_appointment_register",
   "admin_visit_operations",
   "admin_guided_visit_capacity",
   "admin_shared_forms",
   "admin_listing_publication_consent",
+  "admin_listing_application_origins",
+  "admin_listing_publication_workflow",
+  "admin_concierge_listing_status",
   "admin_nimra_terms",
   "admin_nimra_email_acknowledgements",
   "current_owner_review",
@@ -812,7 +862,11 @@ export async function reviewFixtureFetch(request) {
   if (p.startsWith("/rest/v1/rpc/admin_") && actor?.role !== "admin")
     return json({ message: "Synthetic administrator sign-in required" }, 403);
   if (p === "/rest/v1/properties") {
-    let list = listings;
+    let list = [...listings,dualListing,...(actor?.role==="admin"?[adminDraftReviewListing]:[])];
+    const statusFilter=u.searchParams.get("status");if(statusFilter?.startsWith("eq."))list=list.filter(x=>x.status===statusFilter.slice(3));
+    const ids=u.searchParams.get("id");
+    if(ids?.startsWith("eq."))list=list.filter(x=>x.id===ids.slice(3));
+    if(ids?.startsWith("in.(")){const wanted=ids.slice(4,-1).split(",").map(x=>x.replaceAll('"',''));list=list.filter(x=>wanted.includes(x.id));}
     if (u.searchParams.get("slug")?.startsWith("eq."))
       list = list.filter((x) => x.slug === u.searchParams.get("slug").slice(3));
     if (actor?.role === "admin") list = list.map((x) => ({ ...x, owner_name: "Demo Owner" }));
@@ -827,10 +881,13 @@ export async function reviewFixtureFetch(request) {
     !(actor?.role === "admin" || actor?.role === "seller")
   )
     return json([]);
-  if (p === "/rest/v1/seller_applications")
+  if (p === "/rest/v1/seller_applications") {
+    if(actor?.id===dual) return json(req.headers.accept?.includes("vnd.pgrst.object")?null:[]);
     return json(req.headers.accept?.includes("vnd.pgrst.object") ? application : [application]);
+  }
   if (p.endsWith("/seller_contacts") && !(actor?.role === "admin" || actor?.role === "seller"))
     return json(null);
+  if (p.endsWith("/seller_contacts") && actor?.id===dual) return json(null);
   if (p.endsWith("/seller_contacts"))
     return json({
       auth_user_id: owner,
@@ -841,42 +898,25 @@ export async function reviewFixtureFetch(request) {
     });
   if (p.endsWith("/buyer_profiles") || p.endsWith("/seller_profiles")) {
     const userFilter = u.searchParams.get("user_id");
-    if (userFilter?.startsWith("in.(")) {
-      const requested = userFilter
-        .slice(4, -1)
-        .split(",")
-        .map((id) => id.replaceAll('"', ""));
-      const role = p.endsWith("/seller_profiles") ? "seller" : "buyer";
-      const selected = Object.values(users).filter(
-        (user) =>
-          user.role === role &&
-          requested.includes(user.id) &&
-          (actor?.role === "admin" || actor?.id === user.id),
-      );
-      return json(
-        selected.map((recipient) => ({
-          user_id: recipient.id,
-          full_name: recipient.role === "buyer" ? "Demo Seeker" : "Demo Owner",
-          email: recipient.email,
-          phone: recipient.role === "seller" ? "+12025550102" : "+12025550101",
-          must_change_password: false,
-          created_at: now,
-        })),
-      );
-    }
-    const queried = userFilter?.replace(/^eq\./, "");
-    const recipient =
-      actor?.role === "admin" ? Object.values(users).find((x) => x.id === queried) || actor : actor;
-    if (!recipient) return json(null);
-    return json({
-      user_id: recipient.id,
-      full_name: recipient.role === "buyer" ? "Demo Seeker" : "Demo Owner",
-      email: recipient.email,
-      phone: "+12025550102",
-      must_change_password: false,
-      created_at: now,
+    const role = p.endsWith("/seller_profiles") ? "seller" : "buyer";
+    const allowed = (user) => membership(user,role) && (actor?.role==="admin" || actor?.id===user.id);
+    const profile = (recipient) => ({
+      user_id:recipient.id,
+      full_name:recipient.id===dual?(role==="seller"?"Dual Review Owner":"Dual Review Seeker"):(role==="buyer"?"Demo Seeker":"Demo Owner"),
+      email:recipient.email,
+      phone:recipient.id===dual?(role==="seller"?"+12025550114":"+12025550115"):(role==="seller"?"+12025550102":"+12025550101"),
+      must_change_password:false,created_at:now,
     });
+    if(userFilter?.startsWith("in.(")){
+      const requested=userFilter.slice(4,-1).split(",").map(id=>id.replaceAll('"',""));
+      return json(Object.values(users).filter(user=>requested.includes(user.id)&&allowed(user)).map(profile));
+    }
+    const queried=userFilter?.replace(/^eq\./,"");
+    const recipient=queried?Object.values(users).find(user=>user.id===queried):actor;
+    if(!recipient || !allowed(recipient))return json(null);
+    return json(profile(recipient));
   }
+  if(p.endsWith("/buyer_favourites")) return json(actor?.id===dual?[{property_id:pid}]:[]);
   if (p.endsWith("/user_roles"))
     return json(actor?.role === "admin" ? [{ user_id: uid, role: "admin" }] : []);
   switch (last) {
@@ -884,6 +924,8 @@ export async function reviewFixtureFetch(request) {
       return json(actor?.role === "admin");
     case "customer_kind":
       return json(actor?.role || "guest");
+    case "customer_access":
+      return json({owner:membership(actor,"seller"),seeker:membership(actor,"buyer"),admin:actor?.role==="admin",locked:false,dual_enabled:actor?.id===dual});
     case "admin_appointment_register":
       return json([
         ...rows.map((r) => ({
@@ -913,7 +955,16 @@ export async function reviewFixtureFetch(request) {
     case "admin_shared_forms":
       return json([invited]);
     case "admin_listing_publication_consent":
-      return json(actor?.role === "admin" && body.property === pid);
+      return json(actor?.role === "admin" && [pid,dualPid].includes(body.property));
+    case "admin_listing_application_origins":
+      return json(Array.isArray(body.applications)&&body.applications.includes(appId)?{[appId]:"owner_submitted"}:{});
+    case "admin_listing_publication_workflow":
+      if(body.property===pid)return json({terms_ready:true,review_unresolved:false,has_review:false,review_has_changes:false,origin:"owner_submitted"});
+      if(body.property===dualPid)return json({terms_ready:true,review_unresolved:false,has_review:true,review_has_changes:false,origin:"admin_assisted"});
+      if(body.property===draftPid)return json({terms_ready:false,review_unresolved:true,has_review:true,review_has_changes:true,origin:"admin_assisted"});
+      return json(null);
+    case "admin_concierge_listing_status":
+      return json(body.property===draftPid?draftReview:null);
     case "admin_nimra_terms":
       return json(actor?.role === "admin" ? audit(body.record_id, body.record_kind) : []);
     case "admin_nimra_email_acknowledgements":
@@ -925,8 +976,22 @@ export async function reviewFixtureFetch(request) {
     case "current_owner_review":
       return json(null);
     case "my_listings":
-      return json(actor?.role === "seller" || actor?.role === "admin" ? listings : []);
+      return json(actor?.id===dual?[dualListing]:actor?.role === "seller" || actor?.role === "admin" ? listings : []);
+    case "calendar_items_for_role":
+      if(actor?.id!==dual || !["owner","seeker"].includes(body.p_role))return json({message:"Synthetic portal membership required"},403);
+      return json(dualCalendarRows(actor,body.p_role).map(calendarRow));
+    case "managed_visit_itinerary_for_role":
+      if(actor?.id!==dual || !["owner","seeker"].includes(body.p_role))return json({message:"Synthetic portal membership required"},403);
+      return json(dualCalendarRows(actor,body.p_role).filter(row=>!body.appointment||body.appointment===row.id).map(dualStop));
+    case "customer_notifications_for_role":
+      if(actor?.id!==dual || !["owner","seeker"].includes(body.p_role))return json({message:"Synthetic portal membership required"},403);
+      return json(dualNotices[body.p_role]);
+    case "my_concierge_requirements":
+      return json(actor?.id===dual?[{id:dualReq,reference:"RQ-DUAL-SEEKER-01",status:"visit_requested"}]:[]);
+    case "concierge_requirement_status":
+      return json(actor?.id===dual&&body.requirement===dualReq?{id:dualReq,reference:"RQ-DUAL-SEEKER-01",status:"visit_requested",collection_id:null,visits:[{id:dualSeekerVisit,reference:dualSeekerRow.reference,status:"scheduled",starts_at:dualSeekerRow.starts_at}]}:null);
     case "calendar_items":
+      if(actor?.id===dual)return json(dualOwnedRows.map(calendarRow));
       return json([
         ...(actor?.role === "admin" || actor?.role === "seller"
           ? rows
@@ -989,6 +1054,7 @@ export async function reviewFixtureFetch(request) {
       );
 
     case "service_cancellation_status":
+      if(actor?.id===dual)return json(null);
       return actor?.role === "admin" ||
         actor?.role === "seller" ||
         (knownTokens.has(body.token) && service.lines.some((line) => line.id === body.line))
@@ -1012,6 +1078,7 @@ export async function reviewFixtureFetch(request) {
           })
         : json(null);
     case "open_concierge_service": {
+      if(actor?.id===dual)return json(null);
       const selected =
         body.request === reqid ? service : body.request === secondServiceId ? secondService : null;
       const authorized =
@@ -1050,6 +1117,7 @@ export async function reviewFixtureFetch(request) {
     case "managed_visit_itinerary":
       return json([]);
     case "owner_service_records": {
+      if(actor?.id===dual)return json([]);
       const records =
         actor?.role === "admin"
           ? [...demoServiceRecords, legacyService]
@@ -1061,6 +1129,7 @@ export async function reviewFixtureFetch(request) {
     case "owner_service_catalogue":
       return json(actor?.role === "admin" || actor?.role === "seller" ? demoCatalogue : []);
     case "owner_workspace_agenda":
+      if(actor?.id===dual)return json(dualOwnedRows.filter(r=>!body.property||body.property===r.property_id).map(r=>({id:r.id,kind:"visit",status:r.status,starts_at:r.starts_at,property_id:r.property_id,title:r.property_title})));
       return json(
         actor?.role === "seller"
           ? rows
@@ -1098,7 +1167,7 @@ export async function reviewFixtureFetch(request) {
       );
     }
     case "owner_portfolio_activity":
-      return json(actor?.role === "seller" ? { [pid]: { views: 12, completed_visits: 1 } } : {});
+      return json(actor?.id===dual?{[dualPid]:{views:5,completed_visits:0}}:actor?.role === "seller" ? { [pid]: { views: 12, completed_visits: 1 } } : {});
     case "my_current_property_review":
     case "owner_listing_terms":
       return json(null);
@@ -1111,7 +1180,7 @@ export async function reviewFixtureFetch(request) {
     case "concierge_deal_terms": {
       const d = dealsDemo.find((x) => x.id === body.deal);
       const role = actor?.role === "seller" ? "owner" : actor?.role === "buyer" ? "seeker" : null;
-      if (!d || !role) return json(null);
+      if (!d || !role || actor?.id===dual) return json(null);
       return json({
         reference: d.reference,
         property_reference: d.property_reference,

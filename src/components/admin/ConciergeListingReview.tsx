@@ -27,19 +27,11 @@ const status = z.object({
 export function ConciergeListingReview({
   property,
   phone,
-  onPublish,
   onRefresh,
-  canPublish,
-  termsReady,
-  publishing,
 }: {
   property: string;
   phone: string | null;
-  onPublish: () => void;
   onRefresh: () => Promise<void>;
-  canPublish: boolean;
-  termsReady?: boolean | null;
-  publishing: boolean;
 }) {
   const [review, setReview] = useState<z.infer<typeof status>>();
   const [prepared, setPrepared] = useState<z.infer<typeof collectionReceipt>>();
@@ -86,12 +78,6 @@ export function ConciergeListingReview({
   const replacementNeeded = Boolean(
     review && (expired || review.revoked || review.recipient_changed),
   );
-  const approved =
-    loaded &&
-    review?.status === "approved" &&
-    !review.stale &&
-    !review.revoked &&
-    !review.recipient_changed;
   async function retrieveLink() {
     if (!review || review.stale || replacementNeeded || busy || !loaded) return;
     const legacy = !review.recoverable;
@@ -141,6 +127,13 @@ export function ConciergeListingReview({
       busy
     )
       return;
+    if (
+      review.status === "changes_requested" &&
+      !window.confirm(
+        "Have you reviewed and resolved the Owner’s requested corrections in the saved draft? This updates the optional review link; no further reply is required if genuine consent is recorded.",
+      )
+    )
+      return;
     setBusy(true);
     setIssue("");
     setCopied(false);
@@ -148,6 +141,7 @@ export function ConciergeListingReview({
       const result = await supabase.rpc("admin_refresh_concierge_listing_review", { property });
       if (result.error) throw result.error;
       reload((current) => current + 1);
+      await onRefresh();
     } catch {
       setIssue(
         "Unable to update the existing review. If the link has expired or its recipient changed, prepare a replacement.",
@@ -161,10 +155,11 @@ export function ConciergeListingReview({
       id="owner-review"
       className="my-4 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4"
     >
-      <h2 className="text-lg font-semibold text-primary">Owner review</h2>
+      <h2 className="text-lg font-semibold text-primary">Optional Owner review</h2>
       <p className="text-sm text-muted-foreground">
         This property-specific private link opens the saved draft for the Owner to verify, request
-        corrections or approve. It is separate from their optional account setup link.
+        corrections or approve. It is separate from their optional account setup link. If actual
+        terms consent is already recorded, publication does not require a new response.
       </p>
       {recipient && loaded && !review && (
         <Button asChild variant="outline" size="sm">
@@ -204,7 +199,7 @@ export function ConciergeListingReview({
                   ? "Owner submitted this draft for Admin review"
                   : review.status === "changes_requested"
                     ? "Owner requested changes"
-                    : "Awaiting Owner response"}
+                    : "Awaiting optional Owner response"}
           </p>
           {review.responded_at && (
             <p className="text-xs text-muted-foreground">
@@ -321,7 +316,7 @@ export function ConciergeListingReview({
       )}
       <details
         className="rounded-lg border bg-background p-3"
-        open={!review || replacementNeeded ? true : undefined}
+        open={replacementNeeded ? true : undefined}
       >
         <summary className="cursor-pointer font-medium text-primary">
           {review
@@ -413,23 +408,14 @@ export function ConciergeListingReview({
           )}
         </div>
       )}
-      <div className="space-y-2 border-t pt-4">
-        <h3 className="font-semibold text-primary">Final approval and publication</h3>
+      {review?.status === "changes_requested" && (
         <p className="text-sm text-muted-foreground">
-          {approved
-            ? canPublish
-              ? "Owner approved the current draft. Confirm the details and photos, then publish when ready."
-              : termsReady === false || termsReady === null
-                ? "Owner approved the draft, but current Terms & Conditions acceptance is still required. Ask the Owner to review and accept them using the private link."
-                : "Owner approved the draft, but an asking price is still required. Editing the draft requires a fresh review."
-            : review?.status === "changes_requested"
-              ? "Review requested corrections, edit and save the draft, then update the existing review draft. The Owner can reopen their same link."
-              : "Wait for approval of this exact saved draft before publishing. Check for an Owner response when they reply."}
+          Review the requested changes before publication. Save corrections, then update the
+          existing review draft; you may publish without waiting for a new response when genuine
+          terms consent is recorded. Alternatively record explicit Owner approval by phone or
+          WhatsApp.
         </p>
-        <Button type="button" disabled={!approved || !canPublish || publishing} onClick={onPublish}>
-          {publishing ? "Publishing…" : "Publish approved property"}
-        </Button>
-      </div>
+      )}
     </section>
   );
 }
