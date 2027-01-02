@@ -179,6 +179,52 @@ function PropertyDetail() {
         </div>
         <StatusBadge status={property.deleted_at ? "archived" : property.status} />
       </header>
+      {property.status === "draft" && !property.deleted_at && (
+        <section className="mt-6 space-y-3 rounded-xl border bg-card p-4">
+          <h2 className="text-lg font-semibold text-primary">Listing preparation and review</h2>
+          <div className="grid gap-3 sm:grid-cols-2">
+            <div className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">1. Owner access (optional)</h3>
+              <p className="text-sm text-muted-foreground">
+                Set up or reset the Owner’s account to give them dashboard access. This is not
+                required for their private draft review.
+              </p>
+              {property.seller_contact_id ? (
+                <Button asChild type="button" variant="outline">
+                  <Link
+                    to="/admin/sellers/$sellerId"
+                    params={{ sellerId: property.seller_contact_id }}
+                  >
+                    Manage Owner account access
+                  </Link>
+                </Button>
+              ) : (
+                <p className="text-sm">No Owner contact has been linked.</p>
+              )}
+            </div>
+            <div className="space-y-2 rounded-lg border p-3">
+              <h3 className="font-semibold">2. Review and save the draft</h3>
+              <p className="text-sm text-muted-foreground">
+                Check listing details, asking price and actual photos before sending it to the
+                Owner.
+              </p>
+              <Button variant="outline" type="button" onClick={() => setEditing(true)}>
+                Edit saved draft
+              </Button>
+            </div>
+          </div>
+        </section>
+      )}
+      {property.status === "draft" && !property.deleted_at && property.seller_contact_id && (
+        <ConciergeListingReview
+          key={property.id}
+          property={property.id}
+          phone={property.owner_phone}
+          onPublish={() => void change("published")}
+          canPublish={Number(property.price) > 0}
+          publishing={busy}
+        />
+      )}
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]">
         <section className="space-y-6 rounded-xl border bg-card p-5">
           <div className="flex items-center justify-between gap-3">
@@ -300,6 +346,11 @@ function PropertyDetail() {
                       .filter(
                         ([status]) =>
                           status !== property.status &&
+                          !(
+                            status === "published" &&
+                            property.status === "draft" &&
+                            property.seller_contact_id
+                          ) &&
                           (property.status !== "archived" || status === "draft") &&
                           (status !== "rented" || property.purpose !== "sell") &&
                           (status !== "sold" || property.purpose === "sell"),
@@ -331,7 +382,7 @@ function PropertyDetail() {
                   to="/admin/sellers/$sellerId"
                   params={{ sellerId: property.seller_contact_id }}
                 >
-                  View seller contact
+                  View Owner contact
                 </Link>
               </Button>
             )}
@@ -348,13 +399,6 @@ function PropertyDetail() {
           </div>
         </aside>
       </div>
-      {property.status === "draft" && (
-        <ConciergeListingReview
-          key={property.id}
-          property={property.id}
-          phone={property.owner_phone}
-        />
-      )}
     </AdminShell>
   );
 }

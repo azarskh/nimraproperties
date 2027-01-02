@@ -34,6 +34,13 @@ export function OwnerAccountAccess({
 
   async function prepare() {
     if (!verified || busy) return;
+    if (
+      link &&
+      !window.confirm(
+        "Prepare a replacement account link? Share the new link only with the intended verified Owner.",
+      )
+    )
+      return;
     setNotice(undefined);
     setBusy(true);
     try {
@@ -81,7 +88,9 @@ export function OwnerAccountAccess({
 
   return (
     <section className="space-y-3 rounded-xl border bg-card p-4 sm:p-5">
-      <h2 className="text-lg font-semibold text-primary">Owner account access</h2>
+      <h2 className="text-lg font-semibold text-primary">
+        Owner account access (optional for draft review)
+      </h2>
       <p className="text-sm">{user ? "Active Owner account" : "Contact only · no login"}</p>
       {id !== user && (
         <details className="rounded-lg border p-3">
@@ -143,7 +152,8 @@ export function OwnerAccountAccess({
       )}
       <p className="text-sm text-muted-foreground">
         Check the Owner’s identity and confirm which number and email they control before sharing a
-        private link.
+        private account link. This one-time link sets or resets a password; the property-specific
+        review link is prepared separately from the saved draft.
       </p>
       <label className="flex items-start gap-2 text-sm">
         <input
@@ -161,7 +171,13 @@ export function OwnerAccountAccess({
           disabled={!verified || busy || (!user && (!email || !phone))}
           onClick={() => void prepare()}
         >
-          {user ? "Prepare password reset link" : "Invite Owner"}
+          {user
+            ? link
+              ? "Replace password reset link"
+              : "Prepare password reset link"
+            : link
+              ? "Replace setup link"
+              : "Prepare one-time account setup link"}
         </Button>
         {!user && (
           <Button
@@ -198,7 +214,7 @@ export function OwnerAccountAccess({
       {link && (
         <div className="space-y-2">
           <label className="block space-y-1 text-sm">
-            <span>Private Owner link</span>
+            <span>{user ? "Private password reset link" : "Private account setup link"}</span>
             <Input value={link} readOnly onFocus={(event) => event.target.select()} />
           </label>
           <div className="flex flex-wrap gap-2">

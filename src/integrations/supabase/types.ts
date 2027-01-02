@@ -958,6 +958,16 @@ export type Database = {
         Args: { review: string; token: string; object_path: string };
         Returns: number;
       };
+      authenticated_concierge_review_photo_paths: { Args: { review: string }; Returns: Json };
+      concierge_review_photo_paths: { Args: { review: string; token: string }; Returns: Json };
+      set_concierge_review_photo_category: {
+        Args: { review: string; token: string; object_path: string; photo_category: string };
+        Returns: undefined;
+      };
+      attach_categorized_concierge_review_photo: {
+        Args: { review: string; token: string; object_path: string; photo_category: string };
+        Returns: number;
+      };
       listing_photo_used: { Args: { object_path: string }; Returns: boolean };
       admin_prepare_owner_account_invite: {
         Args: { contact: string; verified: boolean };

@@ -1,4 +1,4 @@
-import { uploadOwnerReviewPhoto } from "@/lib/owner-review.functions";
+import { OwnerReviewMedia } from "@/components/property/OwnerReviewMedia";
 import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -48,7 +48,7 @@ function ListingReview() {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [uploading, setUploading] = useState(false);
-  const [photoStatus, setPhotoStatus] = useState<{ error: boolean; text: string }>();
+  const [responseChoice, setResponseChoice] = useState<"approved" | "changes_requested" | "">("");
   useEffect(() => {
     if (visualPreview || !z.string().uuid().safeParse(reviewId).success) return;
     let relevant = true;
@@ -74,6 +74,11 @@ function ListingReview() {
     <PublicLayout>
       <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
         <h1 className="text-3xl font-semibold text-primary">Review your listing draft</h1>
+        <p className="text-sm text-muted-foreground">
+          This is your private property review link, not your account setup link. Check the details
+          and photos, then choose whether to approve or request corrections. Nimra will review your
+          response before publishing.
+        </p>
         {visualPreview ? (
           <p>{visualPreviewNotice}</p>
         ) : review === null || !z.string().uuid().safeParse(reviewId).success ? (
@@ -85,6 +90,9 @@ function ListingReview() {
         ) : (
           <>
             <section className="space-y-2 rounded-lg border bg-card p-4">
+              <p className="text-xs font-medium text-muted-foreground">
+                1. Check your property details
+              </p>
               <h2 className="text-xl font-semibold text-primary">{listing.title}</h2>
               <p>
                 {[listing.locality, listing.property_type, listing.bhk].filter(Boolean).join(" · ")}
@@ -117,57 +125,18 @@ function ListingReview() {
                 <p className="text-sm">{listing.amenities.join(", ")}</p>
               )}
             </section>
-            {review.status === "awaiting_owner" && secret && (
-              <form
-                className="space-y-3 rounded-lg border bg-card p-4"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  if (uploading || busy) return;
-                  const form = event.currentTarget;
-                  const data = new FormData(form);
-                  data.set("review", reviewId);
-                  data.set("token", secret);
-                  setUploading(true);
-                  setPhotoStatus(undefined);
-                  try {
-                    const result = await uploadOwnerReviewPhoto({ data });
-                    form.reset();
-                    setPhotoStatus({
-                      error: false,
-                      text: `Photo added privately to this draft (${result.count} of 8).`,
-                    });
-                  } catch {
-                    setPhotoStatus({
-                      error: true,
-                      text: "Could not add this photo. Use a JPEG, PNG or WebP up to 4 MB and check that this is the latest review.",
-                    });
-                  } finally {
-                    setUploading(false);
-                  }
-                }}
-              >
-                <h2 className="font-semibold text-primary">Add a photo to your draft</h2>
-                <label className="block space-y-1 text-sm">
-                  <span>Property photo</span>
-                  <Input
-                    name="photo"
-                    type="file"
-                    accept="image/jpeg,image/png,image/webp"
-                    required
-                    disabled={uploading || busy}
-                  />
-                </label>
-                {photoStatus && (
-                  <p role={photoStatus.error ? "alert" : "status"} className="text-sm">
-                    {photoStatus.text}
-                  </p>
-                )}
-                <Button type="submit" variant="outline" disabled={uploading || busy}>
-                  {uploading ? "Adding photo…" : "Add photo"}
-                </Button>
-              </form>
-            )}
-            {review.status !== "awaiting_owner" ? (
+            <OwnerReviewMedia
+              review={reviewId}
+              token={secret}
+              editable={Boolean(secret) && review.status === "awaiting_owner" && !busy}
+              onBusy={setUploading}
+            />
+            {!secret && review.status === "awaiting_owner" ? (
+              <p className="rounded-lg border bg-card p-4 text-sm">
+                Read-only preview. The Owner uses their private draft link to send an approval or
+                corrections.
+              </p>
+            ) : review.status !== "awaiting_owner" ? (
               <p role="status">
                 {review.status === "approved"
                   ? "Permission recorded. Nimra will review the listing before publishing."
@@ -211,7 +180,25 @@ function ListingReview() {
                   if (JSON.stringify(amenities) !== JSON.stringify(listing.amenities))
                     edits["amenities"] = amenities;
                   const changed = Object.keys(edits).length > 0;
-                  const response = changed ? "changes_requested" : String(data.get("response"));
+                  if (changed && responseChoice === "approved") {
+                    setError(
+                      "You have changed property details. Choose Request corrections so Nimra can review the updated draft.",
+                    );
+                    return;
+                  }
+                  const response = changed ? "changes_requested" : responseChoice;
+                  if (!response) {
+                    setError("Choose whether to approve the draft or request corrections.");
+                    return;
+                  }
+                  if (
+                    !changed &&
+                    response === "changes_requested" &&
+                    String(data.get("corrections") ?? "").trim().length < 5
+                  ) {
+                    setError("Please tell us what needs correcting.");
+                    return;
+                  }
                   if (response === "approved" && !data.has("permission")) {
                     setError("Confirm permission for Nimra to publish this draft.");
                     return;
@@ -252,7 +239,7 @@ function ListingReview() {
                 }}
               >
                 <h2 className="font-semibold text-primary">
-                  Review and correct your saved details
+                  3. Confirm details and send your response
                 </h2>
                 <p className="text-sm text-muted-foreground">
                   These are the details Nimra saved for you. Any edits are saved to the same private
@@ -320,30 +307,68 @@ function ListingReview() {
                   />
                 </label>
                 <p className="text-xs text-muted-foreground">
-                  If you edit a field, Nimra will review it before requesting final approval.
+                  If you edit a field, choose Request corrections so Nimra can review it and send
+                  you an updated draft.
                 </p>
-                <label className="block space-y-1 text-sm">
-                  <span>Your response</span>
-                  <select name="response" className="w-full rounded-md border bg-background px-3">
-                    <option value="changes_requested">Request corrections</option>
-                    <option value="approved">Approve this draft</option>
-                  </select>
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span>Corrections (if requested)</span>
-                  <Textarea rows={3} maxLength={1000} name="corrections" />
-                </label>
-                <label className="flex items-start gap-2 text-sm">
-                  <input name="permission" type="checkbox" className="mt-1" />
-                  If approving, I confirm I have authority to list this property and give Nimra
-                  permission to publish the details shown.
-                </label>
+                <fieldset className="space-y-2 rounded-lg border p-3">
+                  <legend className="px-1 font-medium text-primary">
+                    What would you like to do?
+                  </legend>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="radio"
+                      name="response"
+                      value="approved"
+                      checked={responseChoice === "approved"}
+                      onChange={() => setResponseChoice("approved")}
+                      className="mt-1"
+                    />{" "}
+                    <span>
+                      Approve the listing as shown{" "}
+                      <small className="block text-muted-foreground">
+                        The details and photos are correct. Nimra may review and publish them.
+                      </small>
+                    </span>
+                  </label>
+                  <label className="flex items-start gap-2">
+                    <input
+                      type="radio"
+                      name="response"
+                      value="changes_requested"
+                      checked={responseChoice === "changes_requested"}
+                      onChange={() => setResponseChoice("changes_requested")}
+                      className="mt-1"
+                    />{" "}
+                    <span>
+                      Request corrections{" "}
+                      <small className="block text-muted-foreground">
+                        Edit the fields above or tell Nimra what needs changing. A revised draft
+                        will be reviewed again.
+                      </small>
+                    </span>
+                  </label>
+                </fieldset>
+                {responseChoice === "changes_requested" && (
+                  <label className="block space-y-1 text-sm">
+                    <span>What needs correcting?</span>
+                    <Textarea rows={3} maxLength={1000} name="corrections" />
+                  </label>
+                )}
+                {responseChoice === "approved" && (
+                  <label className="flex items-start gap-2 text-sm">
+                    <input name="permission" type="checkbox" className="mt-1" />I have authority to
+                    list this property and give Nimra permission to publish the details and photos
+                    shown.
+                  </label>
+                )}
                 {error && (
                   <p role="alert" className="text-sm text-destructive">
                     {error}
                   </p>
                 )}
-                <Button disabled={busy || uploading}>{busy ? "Saving…" : "Save response"}</Button>
+                <Button disabled={busy || uploading || !responseChoice}>
+                  {busy ? "Saving…" : "Save response"}
+                </Button>
               </form>
             )}
           </>

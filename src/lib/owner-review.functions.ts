@@ -1,5 +1,6 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
+import { PROPERTY_PHOTO_CATEGORIES } from "@/lib/constants";
 import { visualPreview } from "@/lib/visual-preview";
 
 const capability = z.object({
@@ -18,6 +19,7 @@ export const uploadOwnerReviewPhoto = createServerFn({ method: "POST" })
       review: data.get("review"),
       token: data.get("token"),
     });
+    const category = z.enum(PROPERTY_PHOTO_CATEGORIES).parse(data.get("category") ?? "Other");
     const file = data.get("photo");
     if (!(file instanceof File) || file.size < 16 || file.size > 4 * 1024 * 1024)
       throw new Error("Choose a JPEG, PNG or WebP up to 4 MB.");
@@ -41,10 +43,11 @@ export const uploadOwnerReviewPhoto = createServerFn({ method: "POST" })
     const uploaded = await bucket.upload(path, file, { contentType: format[1], upsert: false });
     if (uploaded.error) throw new Error("Could not upload the photo. Please try again.");
 
-    const attached = await supabaseAdmin.rpc("attach_concierge_review_photo", {
+    const attached = await supabaseAdmin.rpc("attach_categorized_concierge_review_photo", {
       review,
       token,
       object_path: path,
+      photo_category: category,
     });
     if (attached.error || typeof attached.data !== "number") {
       // Preserve a linked object if the RPC completed but its response was lost.
@@ -53,4 +56,42 @@ export const uploadOwnerReviewPhoto = createServerFn({ method: "POST" })
       throw new Error("Could not attach the photo. Check the current review and try again.");
     }
     return { count: attached.data };
+  });
+
+const mediaRows = z.array(
+  z.object({ path: z.string(), category: z.enum(PROPERTY_PHOTO_CATEGORIES).catch("Other") }),
+);
+
+export const getOwnerReviewPhotos = createServerFn({ method: "POST" })
+  .validator((data: unknown) => capability.parse(data))
+  .handler(async ({ data }) => {
+    if (visualPreview) throw Error("Private photos are not available in preview.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("concierge_review_photo_paths", data);
+    const parsed = mediaRows.safeParse(result.data);
+    if (result.error || !parsed.success) throw Error("This review is no longer available.");
+    const bucket = supabaseAdmin.storage.from("property-photos");
+    return Promise.all(
+      parsed.data.map(async (photo) => {
+        const signed = await bucket.createSignedUrl(photo.path, 600);
+        return { ...photo, url: signed.data?.signedUrl ?? "" };
+      }),
+    );
+  });
+
+export const categorizeOwnerReviewPhoto = createServerFn({ method: "POST" })
+  .validator((data: unknown) =>
+    capability
+      .extend({
+        object_path: z.string().min(1).max(500),
+        photo_category: z.enum(PROPERTY_PHOTO_CATEGORIES),
+      })
+      .parse(data),
+  )
+  .handler(async ({ data }) => {
+    if (visualPreview) throw Error("Private photos are not available in preview.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("set_concierge_review_photo_category", data);
+    if (result.error) throw Error("Could not update the category. Open the latest review.");
+    return { saved: true };
   });

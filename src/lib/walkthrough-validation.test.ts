@@ -43,6 +43,12 @@ describe("walkthrough validation", () => {
   it("accepts a structurally valid MP4 sample exactly at 120 seconds", () => {
     expect(walkthroughDuration(sampleFile(120, 120))).toBe(120000);
   });
+  it("accepts an MP4 structurally valid above 20 MB, up to the 50 MB cap", () => {
+    const sample = new Uint8Array(sampleFile(60, 60));
+    const padded = block(sample, box("free", new Uint8Array(24 * 1024 * 1024)));
+    expect(walkthroughDuration(padded.buffer)).toBe(60000);
+    expect(() => walkthroughDuration(new ArrayBuffer(50 * 1024 * 1024 + 1))).toThrow("50 MB");
+  });
   it("checks the actual sample timeline, not just the declared movie duration", () => {
     expect(() => walkthroughDuration(sampleFile(90, 121))).toThrow("two minutes");
   });

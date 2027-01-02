@@ -29,6 +29,7 @@ export function WalkthroughPanel({
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
+  const [stage, setStage] = useState<"uploading" | "checking" | null>(null);
   const [error, setError] = useState(false);
   const [revision, reload] = useState(0);
 
@@ -76,16 +77,26 @@ export function WalkthroughPanel({
     let uploaded = "";
     try {
       const {
-        data: { user },
-      } = await supabase.auth.getUser();
-      if (!user) throw Error("Sign in again before uploading.");
+        data: { session },
+        error: authError,
+      } = await supabase.auth.getSession();
+      if (!session || authError) throw Error("Sign in again before uploading.");
+      const user = session.user;
+      setStage("uploading");
       const path = `${user.id}/${crypto.randomUUID()}.mp4`;
       const result = await supabase.storage
         .from("property-walkthroughs")
         .upload(path, file, { contentType: "video/mp4" });
-      if (result.error) throw Error("Could not upload the video.");
+      if (result.error)
+        throw Error(
+          "Could not upload the video. Confirm it is an MP4 under 50 MB and retry on a stable connection.",
+        );
       uploaded = path;
-      await verifyWalkthroughUpload({ data: { property, path } });
+      setStage("checking");
+      await verifyWalkthroughUpload({
+        data: { property, path },
+        headers: { Authorization: `Bearer ${session.access_token}` },
+      });
       form.reset();
       toast.success("Walkthrough sent for review");
       reload((value) => value + 1);
@@ -93,6 +104,7 @@ export function WalkthroughPanel({
       if (uploaded) await supabase.storage.from("property-walkthroughs").remove([uploaded]);
       toast.error(cause instanceof Error ? cause.message : "Could not submit the walkthrough.");
     } finally {
+      setStage(null);
       setBusy(false);
     }
   }
@@ -111,7 +123,13 @@ export function WalkthroughPanel({
             Walkthrough MP4
             <Input type="file" name="video" accept="video/mp4,.mp4" required />
           </label>
-          <Button disabled={busy}>{busy ? "Checking…" : "Upload for review"}</Button>
+          <Button disabled={busy}>
+            {stage === "uploading"
+              ? "Uploading video…"
+              : stage === "checking"
+                ? "Checking video…"
+                : "Upload for review"}
+          </Button>
         </form>
       )}
       {rows.map((row) => (

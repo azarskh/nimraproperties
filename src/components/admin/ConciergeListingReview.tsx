@@ -6,6 +6,7 @@ import { productionOrigin } from "@/lib/production-url";
 import { Button } from "@/components/ui/button";
 
 const status = z.object({
+  id: z.string().uuid(),
   status: z.string(),
   version: z.number(),
   corrections: z.string().nullable(),
@@ -16,13 +17,21 @@ const status = z.object({
 export function ConciergeListingReview({
   property,
   phone,
+  onPublish,
+  canPublish,
+  publishing,
 }: {
   property: string;
   phone: string | null;
+  onPublish: () => void;
+  canPublish: boolean;
+  publishing: boolean;
 }) {
   const [review, setReview] = useState<z.infer<typeof status>>();
   const [prepared, setPrepared] = useState<z.infer<typeof collectionReceipt>>();
   const [issue, setIssue] = useState("");
+  const [copied, setCopied] = useState(false);
+  const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [version, reload] = useState(0);
   useEffect(() => {
@@ -31,15 +40,17 @@ export function ConciergeListingReview({
       if (!active) return;
       const parsed = status.safeParse(data);
       setReview(parsed.success ? parsed.data : undefined);
+      setLoaded(!error);
       if (error) setIssue("Could not load the Owner review.");
     });
     return () => {
       active = false;
     };
   }, [property, version]);
-  const link = prepared
-    ? `${productionOrigin}/listing-review/${prepared.id}#${prepared.token}`
-    : "";
+  const link =
+    prepared && (!review || prepared.id === review.id) && !review?.stale
+      ? `${productionOrigin}/listing-review/${prepared.id}#${prepared.token}`
+      : "";
   const recipient = normalizeWhatsAppRecipient(phone ?? "");
   const whatsApp =
     link && recipient
@@ -48,15 +59,16 @@ export function ConciergeListingReview({
           `Please review your draft listing and confirm permission to publish it: ${link}`,
         )
       : null;
+  const approved = loaded && review?.status === "approved" && !review.stale;
   return (
     <section
       id="owner-review"
       className="my-4 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4"
     >
-      <h2 className="font-semibold text-primary">Share saved draft with Owner</h2>
+      <h2 className="font-semibold text-primary">3. Send saved draft for Owner review</h2>
       <p className="text-sm text-muted-foreground">
-        This private link opens the saved property details for the Owner to review, correct and
-        confirm.
+        This property-specific private link opens the saved draft for the Owner to verify, request
+        corrections or approve. It is separate from their optional account setup link.
       </p>
       {recipient && (
         <Button asChild variant="outline">
@@ -74,6 +86,14 @@ export function ConciergeListingReview({
           </a>
         </Button>
       )}
+      {!loaded && !issue && (
+        <p role="status" className="text-sm">
+          Checking review status…
+        </p>
+      )}
+      {loaded && !review && (
+        <p className="text-sm text-muted-foreground">No review prepared yet.</p>
+      )}
       {review && (
         <p className="text-sm">
           Version {review.version} ·{" "}
@@ -86,6 +106,28 @@ export function ConciergeListingReview({
                 : "Awaiting Owner response"}
         </p>
       )}
+      {review && (
+        <div className="flex flex-wrap gap-2">
+          {!review.stale && (
+            <Button asChild type="button" size="sm" variant="outline">
+              <a href={`/listing-review/${review.id}`} target="_blank" rel="noreferrer">
+                Preview current review
+              </a>
+            </Button>
+          )}
+          <Button
+            type="button"
+            size="sm"
+            variant="outline"
+            onClick={() => {
+              setIssue("");
+              reload((value) => value + 1);
+            }}
+          >
+            Refresh response status
+          </Button>
+        </div>
+      )}
       {review?.corrections && (
         <p className="whitespace-pre-wrap break-words text-sm">{review.corrections}</p>
       )}
@@ -96,7 +138,7 @@ export function ConciergeListingReview({
       )}
       <details>
         <summary className="cursor-pointer text-primary underline">
-          Prepare private review link
+          {review ? "Prepare replacement review link" : "Prepare private review link"}
         </summary>
         <form
           className="mt-2 space-y-2"
@@ -104,6 +146,13 @@ export function ConciergeListingReview({
             event.preventDefault();
             if (busy) return;
             if (!new FormData(event.currentTarget).has("verified")) return;
+            if (
+              review &&
+              !window.confirm(
+                "Preparing a new review link invalidates the previous link and requires a fresh Owner response. Continue?",
+              )
+            )
+              return;
             const verification =
               "Administrator verified the Owner, contact number and authority to list.";
             setIssue("");
@@ -134,7 +183,9 @@ export function ConciergeListingReview({
             <input type="checkbox" name="verified" required />
             <span>I have verified this contact.</span>
           </label>
-          <Button disabled={busy}>{busy ? "Preparing…" : "Prepare review"}</Button>
+          <Button disabled={busy || !loaded}>
+            {busy ? "Preparing…" : review ? "Replace review link" : "Prepare review link"}
+          </Button>
         </form>
       </details>
       {link && (
@@ -145,22 +196,45 @@ export function ConciergeListingReview({
             variant="outline"
             onClick={() =>
               void navigator.clipboard.writeText(link).then(
-                () => setIssue("Private review link copied."),
+                () => {
+                  setCopied(true);
+                  setIssue("");
+                },
                 () => setIssue("Select and copy the private link above."),
               )
             }
           >
             Copy saved draft link
           </Button>
+          {copied && (
+            <p role="status" className="text-sm">
+              Private review link copied.
+            </p>
+          )}
           {whatsApp && (
             <Button asChild variant="outline">
               <a href={whatsApp} target="_blank" rel="noreferrer">
-                Share saved draft on WhatsApp
+                Open WhatsApp draft
               </a>
             </Button>
           )}
         </div>
       )}
+      <div className="space-y-2 border-t pt-4">
+        <h3 className="font-semibold text-primary">4. Verify response and publish</h3>
+        <p className="text-sm text-muted-foreground">
+          {approved
+            ? canPublish
+              ? "Owner approved the current draft. Confirm the details and photos, then publish when ready."
+              : "Owner approved the draft, but an asking price is still required. Editing the draft requires a fresh review."
+            : review?.status === "changes_requested"
+              ? "Review requested corrections, edit and save the draft, then send a revised review link."
+              : "Wait for approval of this exact saved draft before publishing. Refresh the response status when the Owner replies."}
+        </p>
+        <Button type="button" disabled={!approved || !canPublish || publishing} onClick={onPublish}>
+          {publishing ? "Publishing…" : "Publish approved property"}
+        </Button>
+      </div>
     </section>
   );
 }
