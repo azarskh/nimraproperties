@@ -1,9 +1,9 @@
 {
   "id": "/",
   "name": "Nimra Properties",
-  "short_name": "Nimra",
+  "short_name": "Nimra Properties",
   "description": "Find, list and manage properties with Nimra Properties.",
-  "start_url": "/",
+  "start_url": "/?app=1",
   "scope": "/",
   "display": "standalone",
   "background_color": "#123b34",

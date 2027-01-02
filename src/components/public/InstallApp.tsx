@@ -1,10 +1,6 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
+import { usePwaInstall } from "./PwaInstallProvider";
 import { Download, EllipsisVertical, Smartphone, ArrowRight } from "lucide-react";
-
-interface InstallPrompt extends Event {
-  prompt(): Promise<void>;
-  userChoice: Promise<{ outcome: "accepted" | "dismissed" }>;
-}
 
 const steps = [
   { icon: EllipsisVertical, title: "Open your browser menu", text: "In Chrome on Android, tap the three dots (⋮)." },
@@ -13,46 +9,10 @@ const steps = [
 ];
 
 export function InstallApp() {
-  const [installed, setInstalled] = useState(false);
-  const [ready, setReady] = useState(false);
-  const [prompt, setPrompt] = useState<InstallPrompt | null>(null);
+  const { ready, installed, requestInstall } = usePwaInstall();
   const [help, setHelp] = useState(false);
-
-  useEffect(() => {
-    setInstalled(window.matchMedia("(display-mode: standalone)").matches ||
-      Boolean((navigator as Navigator & { standalone?: boolean }).standalone));
-    setReady(true);
-    const capture = (event: Event) => {
-      event.preventDefault();
-      setPrompt(event as InstallPrompt);
-    };
-    const complete = () => {
-      setInstalled(true);
-      setPrompt(null);
-      setHelp(false);
-    };
-    window.addEventListener("beforeinstallprompt", capture);
-    window.addEventListener("appinstalled", complete);
-    return () => {
-      window.removeEventListener("beforeinstallprompt", capture);
-      window.removeEventListener("appinstalled", complete);
-    };
-  }, []);
-
   async function install() {
-    if (prompt) {
-      const event = prompt;
-      setPrompt(null);
-      try {
-        await event.prompt();
-        const result = await event.userChoice;
-        if (result.outcome === "accepted") setInstalled(true);
-      } catch {
-        setHelp(true);
-      }
-    } else {
-      setHelp((value) => !value);
-    }
+    if (!(await requestInstall())) setHelp((value) => !value);
   }
 
   return (
@@ -66,9 +26,9 @@ export function InstallApp() {
           </p>
           <p className="mt-2 text-sm text-muted-foreground">Same account. Same website. No Play Store download needed. Internet connection required.</p>
           {ready && (installed ? <p className="mt-4 font-medium text-primary">You have Nimra open as an app.</p> :
-            <button type="button" onClick={() => void install()} aria-expanded={!prompt ? help : undefined}
+            <button type="button" onClick={() => void install()} aria-expanded={help}
               className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-md bg-primary px-4 py-2.5 text-sm font-semibold text-primary-foreground hover:bg-primary/90 focus-visible:outline-2 focus-visible:outline-primary focus-visible:outline-offset-2">
-              <Download className="size-4" aria-hidden="true" /> Install Nimra app <ArrowRight className="size-4" aria-hidden="true" />
+              <Download className="size-4" aria-hidden="true" /> Install Nimra Properties <ArrowRight className="size-4" aria-hidden="true" />
             </button>)}
           {help && <p role="status" className="mt-2 text-sm text-muted-foreground">
             On Android or desktop, use your browser’s Install app or Add to Home screen option.

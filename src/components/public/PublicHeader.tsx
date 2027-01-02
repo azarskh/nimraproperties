@@ -7,6 +7,7 @@ import {
   DialogTrigger,
 } from "@/components/ui/dialog";
 import { SearchBar } from "./SearchBar";
+import { usePwaInstall, shareNimraApp, showInstallHelp, PwaCustomerMenuItems } from "./PwaInstallProvider";
 import { useSaved } from "@/components/public/saved-context";
 import { supabase } from "@/integrations/supabase/client";
 import {
@@ -17,7 +18,7 @@ import {
   DropdownMenuLabel,
 } from "@/components/ui/dropdown-menu";
 import { Link, useLocation } from "@tanstack/react-router";
-import { ArrowRight, Menu, ChevronDown, Search } from "lucide-react";
+import { ArrowRight, Menu, ChevronDown, Search, Download, Share2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { Logo } from "@/components/brand/Logo";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -35,6 +36,7 @@ const NAV = [
 
 export function PublicHeader() {
   const { name } = useSaved();
+  const { ready: installReady, installed, requestInstall } = usePwaInstall();
   const returnTo = useLocation({ select: (l) => l.href });
   const auth = (
     <>
@@ -218,6 +220,7 @@ export function PublicHeader() {
                       )}
                     </DropdownMenuItem>
                   ))}
+                  <PwaCustomerMenuItems />
                   <DropdownMenuItem onSelect={() => void supabase.auth.signOut({ scope: "local" })}>
                     Sign Out
                   </DropdownMenuItem>
@@ -290,6 +293,16 @@ export function PublicHeader() {
                 >
                   My Shortlist
                 </Link>
+                {installReady && !installed && (
+                  <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-left hover:bg-secondary"
+                    onClick={() => { void requestInstall().then((shown) => { if (!shown) showInstallHelp(); }); setOpen(false); }}>
+                    <Download className="size-4" aria-hidden="true" /> Install Nimra Properties
+                  </button>
+                )}
+                <button type="button" className="flex min-h-11 items-center gap-2 rounded-md px-3 py-2.5 text-sm font-medium text-left hover:bg-secondary"
+                  onClick={() => { void shareNimraApp(); setOpen(false); }}>
+                  <Share2 className="size-4" aria-hidden="true" /> Share application
+                </button>
               </nav>
               {!name && (
                 <div
