@@ -79,6 +79,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
     meta: [
       { charSet: "utf-8" },
       { name: "viewport", content: "width=device-width, initial-scale=1" },
+      { name: "theme-color", content: "#123b34" },
+      { name: "apple-mobile-web-app-capable", content: "yes" },
       { title: "Nimra Properties — Verified properties in Pune" },
       {
         name: "description",
@@ -97,6 +99,8 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
       },
       { rel: "stylesheet", href: appCss },
       { rel: "icon", type: "image/png", href: "/favicon.png" },
+      { rel: "manifest", href: "/manifest.webmanifest" },
+      { rel: "apple-touch-icon", href: "/icons/nimra-192.png" },
     ],
   }),
   shellComponent: RootShell,
@@ -120,6 +124,13 @@ function RootShell({ children }: { children: ReactNode }) {
 }
 
 function RootComponent() {
+  useEffect(() => {
+    if (window.isSecureContext && "serviceWorker" in navigator) {
+      void navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {
+        // The online website remains usable if installation is unavailable.
+      });
+    }
+  }, []);
   const { queryClient } = Route.useRouteContext();
   const router = useRouter();
   useEffect(() => {
