@@ -83,7 +83,7 @@ export function SearchBar({ hero = false, onSearch }: { hero?: boolean; onSearch
       className={cn(
         "grid gap-2 rounded-xl",
         hero &&
-          "gap-3 rounded-2xl border border-white/80 bg-card/95 p-3 shadow-card backdrop-blur-md sm:p-4",
+          "hero-frosted-surface gap-3 rounded-2xl border border-white/35 p-3 shadow-card sm:p-4",
       )}
     >
       {hero && (
@@ -102,17 +102,17 @@ export function SearchBar({ hero = false, onSearch }: { hero?: boolean; onSearch
                 aria-pressed={purpose === value}
                 onClick={() => setPurpose(value)}
                 className={cn(
-                  "min-h-11 rounded-full px-3.5 text-sm font-semibold sm:px-5 motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-primary",
+                  "min-h-11 rounded-full px-3.5 text-sm font-semibold sm:px-5 motion-safe:transition-colors focus-visible:ring-2 focus-visible:ring-white",
                   purpose === value
-                    ? "bg-primary text-primary-foreground shadow-sm"
-                    : "text-primary hover:bg-card/80",
+                    ? "bg-white text-primary shadow-sm"
+                    : "text-white hover:bg-white/20",
                 )}
               >
                 {label}
               </button>
             ))}
           </div>
-          <p className="hidden text-sm font-medium text-primary md:block">
+          <p className="hidden text-sm font-medium text-white md:block">
             Find your next home, plot or commercial space
           </p>
         </div>
@@ -120,7 +120,7 @@ export function SearchBar({ hero = false, onSearch }: { hero?: boolean; onSearch
       <div
         className={cn(
           hero
-            ? "grid gap-2 rounded-xl border border-white bg-card p-2 lg:flex lg:items-center"
+            ? "grid gap-2 rounded-xl border border-white/70 bg-white/95 p-2 lg:flex lg:items-center"
             : "grid gap-2",
         )}
       >

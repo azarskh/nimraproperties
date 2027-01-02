@@ -311,3 +311,17 @@ select:not([multiple]) {
     scale: 1;
   }
 }
+
+/* Translucent glass only over the branded hero. Solid white is used away from it. */
+.hero-frosted-surface {
+  background-color: rgb(255 255 255 / 0.18);
+  background-image: linear-gradient(rgb(6 36 30 / 0.31), rgb(6 36 30 / 0.31));
+  -webkit-backdrop-filter: blur(18px) saturate(115%);
+  backdrop-filter: blur(18px) saturate(115%);
+}
+@supports not ((backdrop-filter: blur(1px)) or (-webkit-backdrop-filter: blur(1px))) {
+  .hero-frosted-surface {
+    background-color: #345c52;
+    background-image: none;
+  }
+}
