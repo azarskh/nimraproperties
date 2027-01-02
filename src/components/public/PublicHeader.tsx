@@ -98,7 +98,7 @@ export function PublicHeader() {
         className={
           "mx-auto flex h-16 max-w-[88rem] items-center gap-2 px-3 sm:gap-4 sm:px-4 md:h-[72px] md:px-6 " +
           (pathname === "/" && heroVisible
-            ? "rounded-full border border-white/70 bg-card/65 shadow-sm backdrop-blur-md"
+            ? "rounded-full border border-white/70 bg-card/95 shadow-sm backdrop-blur-md"
             : "")
         }
       >

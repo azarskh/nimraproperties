@@ -472,7 +472,7 @@ function PropertiesPage() {
   return (
     <PublicLayout>
       <section className="mx-auto max-w-7xl px-4 pt-8 md:pt-10">
-        <h1 className="text-3xl font-semibold tracking-tight text-primary md:text-4xl">
+        <h1 className="home-hero-enter text-3xl font-semibold tracking-tight text-primary md:text-4xl">
           Explore properties in Pune
         </h1>
       </section>

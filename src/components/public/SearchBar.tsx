@@ -83,7 +83,7 @@ export function SearchBar({ hero = false, onSearch }: { hero?: boolean; onSearch
       className={cn(
         "grid gap-2 rounded-xl",
         hero &&
-          "gap-3 rounded-2xl border border-white/80 bg-card/45 p-3 shadow-card backdrop-blur-md sm:p-4",
+          "gap-3 rounded-2xl border border-white/80 bg-card/95 p-3 shadow-card backdrop-blur-md sm:p-4",
       )}
     >
       {hero && (

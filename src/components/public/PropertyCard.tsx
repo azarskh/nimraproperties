@@ -60,7 +60,7 @@ export function PropertyCard({
     .filter(Boolean)
     .join(" · ");
   return (
-    <div className="relative min-w-0">
+    <div className="relative min-w-0" data-public-reveal="card">
       <div className="absolute top-2 right-2 z-10">
         <SaveHeart id={p.id} />
       </div>
