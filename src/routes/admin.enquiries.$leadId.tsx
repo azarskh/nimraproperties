@@ -30,7 +30,7 @@ function LeadDetail() {
   return (
     <AdminShell>
       <Link to="/admin/enquiries" className="text-primary underline">
-        All leads
+        Contact messages & history
       </Link>
       {lead ? (
         <>
@@ -52,17 +52,17 @@ function LeadDetail() {
               {lead.email} · {lead.phone}
             </p>
             <p>Property {lead.property_ref || "General enquiry"}</p>
-            <div className="mt-3">
+            {!lead.property_id && !lead.property_ref && lead.kind !== "interest" && <div className="mt-3">
               <AdminContactActions
                 phone={lead.phone}
                 showNumber={false}
                 path="/property-help"
                 message={`Hello ${lead.name}, Nimra Properties received your ${lead.kind} (${lead.ref_code}). We will be happy to help.`}
               />
-            </div>
+            </div>}
             <p className="mt-4 whitespace-pre-wrap">{lead.message}</p>
           </section>
-          <form
+          {lead.property_id || lead.property_ref || lead.kind === "interest" ? <section className="mt-6 rounded-xl border bg-card p-5"><h2 className="font-semibold text-primary">Past follow-up (read only)</h2><p className="mt-2 text-sm whitespace-pre-wrap">{lead.notes || "No notes recorded."}</p></section> : <form
             className="mt-6 space-y-3 rounded-xl border bg-card p-5"
             onSubmit={async (e) => {
               e.preventDefault();
@@ -102,7 +102,7 @@ function LeadDetail() {
               <Textarea name="notes" defaultValue={lead.notes ?? ""} />
             </label>
             <Button disabled={busy}>{busy ? "Saving…" : "Save follow-up"}</Button>
-          </form>
+          </form>}
         </>
       ) : (
         <p className="mt-6" role={failed ? "alert" : undefined}>

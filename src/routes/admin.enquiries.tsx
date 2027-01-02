@@ -21,7 +21,7 @@ function Enquiries() {
   const dates = useAdminRecordFilters("enquiries");
   const [rows, set] = useState<Tables<"enquiries">[]>([]),
     [search, filter] = useRecordPreference("enquiries:search", ""),
-    [kind, tab] = useRecordPreference("enquiries:kind", "all"),
+    [kind, tab] = useState<"contact" | "history">("contact"),
     [status, setStatus] = useRecordPreference("enquiries:status", "all"),
     [properties, setProperties] = useState<Record<string, string>>({}),
     [loading, setLoading] = useState(true),
@@ -62,7 +62,7 @@ function Enquiries() {
   const visible = rows
     .filter(
       (r) =>
-        (kind === "all" || r.kind === kind) &&
+        (kind === "contact" ? !r.property_id && !r.property_ref && r.kind === "enquiry" : !!r.property_id || !!r.property_ref || r.kind === "interest") &&
         (status === "all" || r.status === status) &&
         dates.matches(r.created_at) &&
         `${r.name} ${r.ref_code} ${r.property_ref} ${properties[r.property_ref ?? ""] ?? ""} ${r.email}`
@@ -73,17 +73,17 @@ function Enquiries() {
   const page = useRecordPage(visible, 30, "enquiries");
   return (
     <AdminShell>
-      <h1 className="text-3xl font-semibold text-primary">Enquiries & Interests</h1>
-      <p className="mt-2 text-muted-foreground">Follow up with registered Seekers and guests.</p>
+      <h1 className="text-3xl font-semibold text-primary">Contact messages</h1>
+      <p className="mt-2 text-muted-foreground">General messages from Contact. Past property enquiries are retained separately for reference.</p>
       <div className="mt-5 flex flex-wrap gap-3">
-        {["all", "enquiry", "interest"].map((k) => (
+        {(["contact", "history"] as const).map((k) => (
           <button
             key={k}
             onClick={() => tab(k)}
             aria-pressed={kind === k}
             className={`rounded-md px-4 py-2 capitalize ${kind === k ? "bg-primary text-primary-foreground" : "bg-secondary"}`}
           >
-            {k}
+            {k === "contact" ? "General messages" : "Past property enquiries"}
           </button>
         ))}
         <Input
@@ -130,7 +130,7 @@ function Enquiries() {
           onReset={() => {
             filter("");
             setStatus("all");
-            tab("all");
+            tab("contact");
           }}
         />
       </div>
