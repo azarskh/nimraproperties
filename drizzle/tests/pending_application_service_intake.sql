@@ -1,5 +1,6 @@
 -- Run after 0110 in an isolated rollback only. No production writes.
 do $pending_application_service$
+#variable_conflict use_variable
 declare owner_id uuid:=gen_random_uuid(); other_id uuid:=gen_random_uuid(); admin_id uuid; owner_contact uuid; other_contact uuid;
   application uuid:=gen_random_uuid(); foreign_application uuid:=gen_random_uuid(); rejected_application uuid:=gen_random_uuid();
   linked_application uuid:=gen_random_uuid(); linked_property uuid:=gen_random_uuid(); req uuid; bad_id uuid;
