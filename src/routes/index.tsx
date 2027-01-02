@@ -12,7 +12,6 @@ import {
   LayoutGrid,
   Phone,
   Tag,
-  CheckCircle2,
 } from "lucide-react";
 import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PublicFaq } from "@/components/public/PublicFaq";
@@ -149,11 +148,15 @@ function Index() {
           alt=""
           aria-hidden="true"
           fetchPriority="high"
-          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
+          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center blur-[1.25px]"
         />
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-[#082f29]/15 bg-gradient-to-r from-[#072c27]/40 via-[#072c27]/10 to-transparent"
+        />
+        <div
+          aria-hidden="true"
+          className="pointer-events-none absolute inset-0 -z-10 bg-black/10"
         />
         <div className="mx-auto w-full max-w-7xl">
           <div className="mb-6 flex flex-col gap-5 lg:mb-8 lg:flex-row lg:items-end lg:justify-between">
@@ -170,16 +173,6 @@ function Index() {
                 Nimra.
               </p>
             </div>
-            <ul className="home-hero-enter grid grid-cols-3 gap-2 rounded-xl bg-[#f8eee4]/95 p-3 text-xs font-medium leading-snug text-primary sm:gap-4 sm:text-sm lg:max-w-md">
-              {["Free guided site visits", "No platform fee", "Personal assistance"].map(
-                (label) => (
-                  <li key={label} className="flex items-start gap-1.5">
-                    <CheckCircle2 aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-                    <span>{label}</span>
-                  </li>
-                ),
-              )}
-            </ul>
           </div>
           <div id="home-property-search" className="home-hero-enter home-hero-search text-left">
             <SearchBar hero />
