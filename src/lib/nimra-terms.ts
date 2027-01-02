@@ -2,16 +2,17 @@
  * Customer-facing Terms & Conditions, versioned for point-in-time consent.
  * Publish a new version rather than changing the text of an accepted version.
  */
-export const NIMRA_TERMS_VERSION = "2027-01-02-v2";
+export const NIMRA_TERMS_VERSION = "2027-01-03-v3";
 export const NIMRA_TERMS_PATH = "/terms";
 export const NIMRA_TERMS_TITLE = "Terms & Conditions";
 export const NIMRA_BROKERAGE = {
   salePercentEach: 2,
+  saleThresholdRupees: 10000000,
+  salePercentEachAtOrAboveThreshold: 1,
   rentalMonths: 1,
   rentalOwnerBrokerage: 0,
-  saleCancellationRetentionPercentEach: 0.3,
-  saleCancellationRefundPercentEach: 1.7,
-  rentalCancellationRetentionFraction: 1 / 3,
+  cancellationRetentionFraction: 0.15,
+  cancellationRefundFraction: 0.85,
   serviceCancellationNoticeHours: 24,
   exampleSale: 5000000,
   exampleSaleEach: 100000,
@@ -32,12 +33,12 @@ export const NIMRA_TERMS_SECTIONS = [
     id: "brokerage",
     title: "2. Brokerage, token-stage payment and transaction cancellation",
     paragraphs: [
-      "For a sale or purchase agreed through Nimra Properties, Nimra Properties charges the Property Owner 2% and the Property Seeker 2% of the agreed sale consideration. Each party is responsible for its own brokerage. On a ₹50,00,000 (₹50 lakh) sale, each pays ₹1,00,000.",
+      "For a sale or purchase agreed through Nimra Properties, each paying party owes brokerage on the final agreed sale consideration: below ₹1 crore, the Property Owner pays 2% and the Property Seeker pays 2%; at ₹1 crore or above, each pays 1%. Each party must expressly agree to their own brokerage. On a ₹50 lakh sale each pays ₹1 lakh; on a ₹1 crore sale each pays ₹1 lakh.",
       "For an agreed rental transaction, the Property Seeker pays one-time brokerage equal to the first month's agreed base rent. The rental Property Owner pays ₹0 brokerage. For ₹15,000 monthly rent, the Seeker pays ₹15,000 and the Owner pays ₹0.",
       "Listing, searching, shortlisting and guided site visits remain free. Once the parties have agreed the transaction in writing and approved the deal summary and brokerage terms, brokerage is payable at the token-payment stage, before proceeding further with the transaction. It is separate from the property token, deposit, rent or purchase consideration payable directly between the parties. Nimra Properties records payment only when actually received and verified and does not hold or guarantee the property token.",
-      "If an agreed sale for which the full brokerage has been paid is subsequently cancelled, the ordinary brokerage refund is 1.70% of the agreed sale consideration to each paying party, with 0.30% retained from each party's 2% brokerage for coordination services already provided. For ₹50 lakh, each paid ₹1,00,000; the illustrative refund is ₹85,000 and retention ₹15,000 per party.",
-      "If an agreed rental for which brokerage has been paid is subsequently cancelled, the ordinary refund is two-thirds of the brokerage paid by the Seeker and Nimra Properties retains one-third. For ₹15,000 brokerage, the illustrative refund is ₹10,000 and retention ₹5,000. A rental Owner pays no brokerage.",
-      "These are ordinary cancellation calculations, not automatic forfeitures. Any retention is subject to applicable law, attributable cancellation reasons, services provided and reasonable compensation. Nimra Properties will review title or documentation defects, financing failure, fraud, default by another party and exceptional circumstances. Where Nimra Properties cancels, materially fails to provide the agreed service or the law requires it, the affected customer receives the applicable full refund or other remedy. Only the amount actually paid may be refunded; any approved refund and transfer are recorded separately. The parties' token, deposit and property payment refunds are governed by their separate transaction agreement and applicable law.",
+      "For an unjustified cancellation attributable to a paying party after brokerage payment, Nimra Properties may retain up to 15% of that responsible party’s actual brokerage paid and refund the remaining 85% or more. Any innocent paying party receives a full refund. This applies to both sale and rental brokerage. For ₹1 lakh actually paid, the maximum illustrative retention is ₹15,000 and refund ₹85,000; for ₹15,000 actually paid, the maximum retention is ₹2,250 and refund ₹12,750.",
+      "A rental Owner pays no brokerage, so no amount can be retained from them. If the rental Owner cancels, the innocent Seeker receives a full refund of brokerage actually paid. The same full-refund treatment applies to the innocent paying party in a sale. Repeated or serious unjustified Owner cancellation may lead to a reasoned warning, temporary suspension or deactivation after review and an opportunity to explain; legitimate reasons are considered and no account penalty is automatic.",
+      "These are reviewed maximum cancellation deductions, not automatic forfeitures. Any retention is subject to applicable law, attributable cancellation reasons, services provided and reasonable compensation. Nimra Properties will review title or documentation defects, financing failure, fraud, default by another party and exceptional circumstances. Where Nimra Properties cancels, materially fails to provide the agreed service or the law requires it, the affected customer receives the applicable full refund or other remedy. Only the amount actually paid may be refunded; any approved refund and transfer are recorded separately. The parties' token, deposit and property payment refunds are governed by their separate transaction agreement and applicable law.",
       "Any applicable statutory charges, third-party expenses or taxes are distinct from Nimra Properties' brokerage and must be disclosed before commitment. Earlier accepted agreements, including earlier paid visit agreements, keep their recorded terms. New guided visits remain free.",
     ],
   },
@@ -83,8 +84,8 @@ export const NIMRA_TERMS_SECTIONS = [
     id: "privacy",
     title: "7. Contact information, communications and records",
     paragraphs: [
-      "By using a request or listing form, the customer provides relevant information for responding to the request, arranging property visits, coordinating services and keeping transaction records. Nimra Properties may communicate with the customer by the contact method supplied for these purposes. This does not constitute consent to unrelated marketing.",
-      "Nimra Properties will restrict private customer details and records to authorised purposes and access. Individual private form and quotation links should not be forwarded to unauthorised people. Customers may contact Nimra Properties to ask for corrections or to raise privacy-related concerns.",
+      "Nimra Properties collects the contact information, account details, property information and documents, visit and booking details, payment/receipt records and relevant website usage information needed to provide requested services, communicate with customers, prevent fraud, maintain records and meet legal obligations. Information is shared only as necessary with authorised staff, relevant transaction parties, service and technology providers and authorities where legally required. Private documents, access details and personal contact information are not published in property listings. Service-related communications do not constitute consent to unrelated marketing.",
+      "Nimra Properties restricts access to private customer information and retains records only as necessary for service, dispute handling or legal requirements. Private form and quotation links must not be forwarded to unauthorised people. Customers may contact Nimra Properties to access or correct their data, request deletion, withdraw applicable consent or raise privacy concerns. Withdrawal does not undo lawful prior processing and does not override required record retention.",
       "Electronic consent records identify the accepted terms version, related action and time. When a representative records customer consent on behalf of a customer, it is recorded as a representative's attestation rather than falsely identified as an online customer click.",
       "Nimra Properties may send an email or WhatsApp acknowledgement containing the actual request, confirmation, agreed quotation or deal terms, consent version and applicable payment or refund status. An acknowledgement confirms a recorded action; it does not establish consent if the customer has not actually given it. A customer may reply for clarification or correction.",
     ],

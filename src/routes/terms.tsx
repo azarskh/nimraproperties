@@ -51,9 +51,9 @@ function TermsPage() {
               </p>
             </div>
             <div className="rounded-lg border bg-secondary/60 p-3">
-              <p className="font-semibold text-primary">Sale: 2% each</p>
+              <p className="font-semibold text-primary">Sale: 2% / 1% each</p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Owner and Seeker at the agreed token stage.
+                Below ₹1 crore: 2% each. At ₹1 crore or above: 1% each.
               </p>
             </div>
             <div className="rounded-lg border bg-secondary/60 p-3">

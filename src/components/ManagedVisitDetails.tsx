@@ -401,8 +401,8 @@ export function ManagedVisitDetails({
             </p>
             <p>
               These historical bookings retain their accepted terms. Current sale brokerage is 2%
-              each from Seeker and Owner and rental brokerage is one month’s base rent from the
-              Seeker only. New guided visits are free.
+              below ₹1 crore or 1% at ₹1 crore and above each from Seeker and Owner and rental
+              brokerage is one month’s base rent from the Seeker only. New guided visits are free.
             </p>
           </div>
           <p className="text-sm font-medium">

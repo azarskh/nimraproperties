@@ -1012,6 +1012,10 @@ export type Database = {
         Args: { deal: string; cancelled: string; reason: string };
         Returns: undefined;
       };
+      admin_record_deal_cancellation_responsibility: {
+        Args: { deal: string; responsible_party: string; evidence: string };
+        Returns: undefined;
+      };
       record_concierge_deal_token: {
         Args: { deal: string; evidence: string; confirmed: string };
         Returns: undefined;

@@ -80,7 +80,7 @@ it("submits only changed property data and permission in one Owner review call",
   );
   await waitFor(() =>
     expect(api.rpc).toHaveBeenCalledWith("submit_concierge_owner_review_with_terms", {
-      terms_version: "2027-01-02-v2",
+      terms_version: "2027-01-03-v3",
       accepted_terms: true,
       review: reviewId,
       token,

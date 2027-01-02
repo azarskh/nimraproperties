@@ -332,8 +332,9 @@ export function OwnerServices({
           >
             <p>
               Use approved wording aligned with the current terms: zero Owner rental brokerage and
-              2% of the agreed sale consideration at the token stage. Set a new version for changes.
-              Earlier accepted agreements remain recorded.
+              2% below ₹1 crore or 1% at ₹1 crore or above, on the agreed sale consideration at the
+              token stage. Set a new version for changes. Earlier accepted agreements remain
+              recorded.
             </p>
             <label className="block">
               Agreement version

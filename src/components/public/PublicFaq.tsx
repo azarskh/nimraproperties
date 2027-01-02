@@ -36,13 +36,13 @@ const answers = [
     topic: "Brokerage",
     question: "When is brokerage due?",
     answer:
-      "After the transaction terms are agreed in writing, brokerage is paid at the token stage. For rental, the Seeker pays one month's agreed base rent and the Owner pays no brokerage. For sale, the Owner and Seeker each pay 2% of the agreed price. Listing and guided visits remain free.",
+      "After the transaction terms are agreed in writing, brokerage is paid at the token stage. For rental, the Seeker pays one month's agreed base rent and the Owner pays no brokerage. For sale, the Owner and Seeker each pay 2% below ₹1 crore, or 1% each at ₹1 crore or above. Listing and guided visits remain free.",
   },
   {
     topic: "Brokerage",
     question: "What if an agreed transaction is cancelled?",
     answer:
-      "For qualifying cancellations after brokerage payment, the ordinary sale refund is 1.70% of the agreed sale price per party; 0.30% is retained from each party’s 2%. The ordinary rental refund is two-thirds of the brokerage paid. Refunds are reviewed under the agreed terms and applicable law; property token refunds are separate.",
+      "For sale or rental, unjustified cancellation by a paying party allows reviewed retention of up to 15% of their actual brokerage paid, and at least 85% refunded. Innocent paying parties receive full refunds, including rental Seekers if the Owner cancels. Valid reasons and statutory exceptions are reviewed; property token refunds are separate.",
   },
   {
     topic: "Brokerage",

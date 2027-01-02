@@ -74,7 +74,7 @@ it("requires terms for accepting the private quotation and shows professional it
         quote: "quote-1",
         response: "accepted",
         accepted_terms: true,
-        terms_version: "2027-01-02-v2",
+        terms_version: "2027-01-03-v3",
       }),
     ),
   );

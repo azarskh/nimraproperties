@@ -87,7 +87,7 @@ it("saves a reordered seller draft separately without altering live photos or ow
         pid: "original",
         submit_review: false,
         accepted_terms: false,
-        terms_version: "2027-01-02-v2",
+        terms_version: "2027-01-03-v3",
         proposed: expect.objectContaining({
           photos: ["b", "a"],
           carpet_area: 870,

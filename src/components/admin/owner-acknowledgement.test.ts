@@ -43,10 +43,10 @@ describe("Owner acknowledgement draft", () => {
     expect(draft.body).toContain(
       "You acknowledged Nimra Terms & Conditions (version 2027-01-02-v1) on 2 Jan 2027",
     );
-    expect(draft.body).toContain("2% from the Owner and 2% from the Seeker");
+    expect(draft.body).toContain("2% from each party below ₹1 crore");
     expect(draft.body).toContain("token-payment stage");
-    expect(draft.body).toContain("1.70%");
-    expect(draft.body).toContain("two-thirds");
+    expect(draft.body).toContain("15%");
+    expect(draft.body).toContain("85%");
     const earlier = acknowledgementLedgerSchema.parse([{ ...row, version: "historical-v0" }]);
     expect(ownerAcknowledgementDraft(context, earlier).body).toContain("earlier version only");
     expect(ownerAcknowledgementDraft(context, earlier).body).toContain(
