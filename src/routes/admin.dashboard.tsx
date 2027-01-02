@@ -139,6 +139,9 @@ function Overview() {
       supabase
         .from("enquiries")
         .select("*")
+        .is("property_id", null)
+        .is("property_ref", null)
+        .eq("kind","enquiry")
         .in("status", ["new", "contacted", "qualified"])
         .order("created_at", { ascending: false })
         .limit(100),
@@ -321,7 +324,7 @@ function Overview() {
             </div>
             <Tabs defaultValue="requirements" className="mt-3">
               <TabsList className="flex h-auto w-full flex-wrap justify-start gap-1 bg-secondary p-1">
-                {["Requirements", "Enquiries & Interests", "Service requests", "Photoshoots"].map(
+                {["Requirements", "Contact messages", "Service requests", "Photoshoots"].map(
                   (label, i) => (
                     <TabsTrigger
                       className="min-h-10 whitespace-normal"
@@ -355,7 +358,7 @@ function Overview() {
                   />
                 ))}
                 <Button variant="outline" asChild>
-                  <Link to="/admin/enquiries">View all enquiries</Link>
+                  <Link to="/admin/enquiries">View all contact messages</Link>
                 </Button>
               </TabsContent>
               <TabsContent value="services" className="space-y-3">

@@ -35,7 +35,7 @@ const NAV_GROUPS = [
     items: [
       { label: "Site Visits", to: "/admin/visits", icon: CalendarDays },
       { label: "Requirements", to: "/admin/requirements", icon: MessageSquare },
-      { label: "Enquiries & Interests", to: "/admin/enquiries", icon: MessageSquare },
+      { label: "Contact messages", to: "/admin/enquiries", icon: MessageSquare },
       { label: "Service Requests", to: "/admin/service-requests", icon: Wrench },
       { label: "Professional Photoshoots", to: "/admin/photoshoots", icon: Camera },
     ],

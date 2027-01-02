@@ -13,7 +13,6 @@ import {
   ChevronLeft,
   ChevronRight,
   MapPin,
-  MessageSquare,
   Navigation,
   Ruler,
   Share2,
@@ -27,7 +26,6 @@ import {
 } from "@/components/public/RepresentativePhotoLabel";
 import { AmenityDisplay } from "@/components/property/AmenityDisplay";
 import { ManagedVisitRequest } from "@/components/public/ManagedVisitRequest";
-import { LeadForm, EnquiryDialog } from "@/components/public/LeadForms";
 import { LeafletMap } from "@/components/map/LeafletMap";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
@@ -314,14 +312,7 @@ function PropertyDetail() {
             {demo ? (
               <Button disabled>Sample · Visits unavailable</Button>
             ) : (
-              <ManagedVisitRequest
-                choices={[prop]}
-                trigger={
-                  <Button>
-                    <CalendarCheck className="size-4" /> Request free guided visit
-                  </Button>
-                }
-              />
+              <Button asChild><a href="#schedule-visit"><CalendarCheck className="size-4" /> Schedule a visit</a></Button>
             )}
           </div>
         </div>
@@ -474,20 +465,11 @@ function PropertyDetail() {
                 Sample listing. Guided visits are unavailable.
               </p>
             )}
-            <div id="interest-card" className="rounded-xl border bg-card p-5 shadow-card">
-              <h2 className="text-section-title">I'm Interested</h2>
-              <p className="mb-4 text-xs text-muted-foreground">
-                Share your details and we'll get back to you shortly.
-              </p>
-              <LeadForm
-                kind="interest"
-                propertyId={prop.id}
-                defaultMessage={`I am interested in ${prop.title}`}
-              />
-              <div className="mt-3 grid gap-2">
-                <EnquiryDialog propertyId={prop.id} />
-              </div>
-            </div>
+            {!demo && <div id="schedule-visit" className="scroll-mt-24 rounded-xl border bg-card p-5 shadow-card">
+              <h2 className="text-section-title">Schedule a visit</h2>
+              <p className="mb-4 text-xs text-muted-foreground">Free guided visits, arranged by Nimra Properties. Sign in or create your Seeker account to choose a time.</p>
+              <ManagedVisitRequest choices={[prop]} inline />
+            </div>}
             {prop.landmarks.length > 0 && (
               <div className="rounded-xl border bg-card p-5">
                 <h2 className="mb-3 text-section-title">Nearby Landmarks</h2>

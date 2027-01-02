@@ -1,3 +1,4 @@
+import { VisitAccountForm } from "@/components/auth/VisitAccountForm";
 import { TermsConsent } from "@/components/TermsConsent";
 import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -30,11 +31,31 @@ export function ConciergeVisitForm({
   onSaved: () => void;
   assisted?: boolean;
 }) {
+  const [account, setAccount] = useState<"loading" | "buyer" | "guest" | "other" | "error">("loading");
+  const [authRefresh, setAuthRefresh] = useState(0);
+  useEffect(() => {
+    if (assisted || visualPreview) return;
+    let active = true;
+    void (async () => {
+      const session = await supabase.auth.getSession();
+      if (session.error) { if(active) setAccount("error"); return; }
+      if (!session.data.session) { if(active) setAccount("guest"); return; }
+      const kind = await supabase.rpc("customer_kind");
+      if (active) setAccount(kind.error ? "error" : kind.data === "buyer" ? "buyer" : "other");
+    })().catch(() => { if(active) setAccount("error"); });
+    const { data: listener } = supabase.auth.onAuthStateChange((event) => {
+      if (event === "SIGNED_OUT" && active) {
+        setAccount("guest");
+      }
+    });
+    return () => { active = false; listener.subscription.unsubscribe(); };
+  }, [assisted, authRefresh]);
   const [choices, setChoices] = useState<GuidedChoice[]>([]);
   const [selections, setSelections] = useState<GuidedSelection[]>([]);
   const [receipt, setReceipt] = useState<VisitReceipt>();
   const [busy, setBusy] = useState(false);
   const [termsAccepted, setTermsAccepted] = useState(false);
+  useEffect(() => { if (!assisted && account !== "buyer") setTermsAccepted(false); }, [account, assisted]);
   const [error, setError] = useState("");
   const [refresh, setRefresh] = useState(0);
   const last = useRef<{ key: string; fingerprint: string } | null>(null);
@@ -67,7 +88,7 @@ export function ConciergeVisitForm({
     ids.every((id) => selections.some((sel) => sel.property_id === id && sel.date && sel.time));
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    if (busy || visualPreview || !ready || !termsAccepted) return;
+    if (busy || visualPreview || !ready || !termsAccepted || (!assisted && account !== "buyer")) return;
     const values = new FormData(event.currentTarget);
     const ordered = ids.map((id) => selections.find((sel) => sel.property_id === id)!);
     const fingerprint = JSON.stringify(ordered);
@@ -95,7 +116,9 @@ export function ConciergeVisitForm({
         setError(
           result.error?.message.includes("slot is no longer available")
             ? "One selected time is no longer available. Choose another time."
-            : "Could not save this visit request. Check your selections and try again.",
+            : result.error?.message.includes("matching contact")
+              ? "Sign in using the contact details for this request, or ask Nimra to help link it."
+              : "Could not save this visit request. Check your selections and try again.",
         );
         setRefresh((i) => i + 1);
       }
@@ -105,6 +128,13 @@ export function ConciergeVisitForm({
       setBusy(false);
     }
   }
+  if (!assisted && !visualPreview && account !== "buyer") return <section className="space-y-3 rounded-xl border bg-card p-4">
+    <h2 className="font-semibold text-primary">Schedule your selected visits</h2>
+    {account === "guest" && <VisitAccountForm onAuthenticated={() => setAuthRefresh((n) => n+1)} />}
+    {account === "loading" && <p role="status">Checking your account…</p>}
+    {account === "other" && <p role="status">Sign in with your Seeker account to schedule these visits.</p>}
+    {account === "error" && <Button variant="outline" onClick={() => setAuthRefresh((n) => n+1)}>Retry account check</Button>}
+  </section>;
   if (receipt) return <GuidedVisitReceipt receipts={receipt} onDone={onSaved} />;
   return (
     <form
