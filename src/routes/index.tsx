@@ -17,7 +17,7 @@ import { PublicLayout, EmptyState } from "@/components/public/PublicLayout";
 import { PublicFaq } from "@/components/public/PublicFaq";
 import { TransparentPricing } from "@/components/public/TransparentPricing";
 import { SearchBar } from "@/components/public/SearchBar";
-import heroBackground from "@/assets/nimra-brand-hero.webp";
+import { HomeArchitecture } from "@/components/public/HomeArchitecture";
 import { HomepageServices } from "@/components/public/HomepageServices";
 import { PropertyCard, PropertyCardSkeleton } from "@/components/public/PropertyCard";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -141,27 +141,9 @@ function Index() {
     <PublicLayout>
       <section
         id="home-hero"
-        className="relative isolate -mt-16 mx-2 flex min-h-[36rem] flex-col justify-end overflow-hidden rounded-2xl border border-gold/25 bg-[#123b34] px-4 pb-5 pt-24 sm:mx-4 sm:px-7 sm:pb-7 md:-mt-[72px] md:pt-28 lg:min-h-[37rem] lg:px-10 lg:pb-9"
+        className="relative isolate -mt-16 mx-2 flex min-h-[36rem] flex-col justify-end overflow-hidden rounded-2xl border border-gold/25 bg-[#07533f] px-4 pb-5 pt-24 sm:mx-4 sm:px-7 sm:pb-7 md:-mt-[72px] md:pt-28 lg:min-h-[37rem] lg:px-10 lg:pb-9"
       >
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-20 lg:left-[calc(6%_-_max(36.3%,556.6px))] lg:right-auto lg:w-[max(150%,2300px)] lg:[transform:scaleX(-1)]"
-        >
-          <img
-            src={heroBackground}
-            alt=""
-            fetchPriority="high"
-            className="brand-hero-image h-full w-full object-cover object-[65%_50%] lg:object-[50%_58%]"
-          />
-        </div>
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[#082f29]/15 bg-gradient-to-r from-[#072c27]/40 via-[#072c27]/10 to-transparent"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-black/20"
-        />
+        <HomeArchitecture />
         <div className="mx-auto w-full max-w-7xl">
           <div className="mb-6 flex flex-col gap-5 lg:mb-8 lg:flex-row lg:items-end lg:justify-between">
             <div className="max-w-2xl">
