@@ -3,6 +3,9 @@ import {
   getOwnerReviewPhotos,
   categorizeOwnerReviewPhoto,
   uploadOwnerReviewPhoto,
+  removeOwnerReviewPhoto,
+  getOwnerReviewVideos,
+  getAuthenticatedOwnerReviewVideos,
 } from "@/lib/owner-review.functions";
 import { PROPERTY_PHOTO_CATEGORIES } from "@/lib/constants";
 import type { PhotoCategory } from "@/lib/property-listing";
@@ -12,6 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 
 type Photo = { path: string; category: PhotoCategory; url: string };
+type Video = { status: "pending" | "approved"; duration_ms: number; url: string };
 type Pending = { id: string; file: File; category: PhotoCategory };
 
 export function OwnerReviewMedia({
@@ -26,6 +30,8 @@ export function OwnerReviewMedia({
   onBusy: (busy: boolean) => void;
 }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
+  const [videos, setVideos] = useState<Video[] | null>(null);
+  const [videoError, setVideoError] = useState(false);
   const [pending, setPending] = useState<Pending[]>([]);
   const [previews, setPreviews] = useState<Record<string, string>>({});
   const [busy, setBusy] = useState(false);
@@ -49,6 +55,38 @@ export function OwnerReviewMedia({
       }),
     );
   }, [review, token]);
+  const loadVideos = useCallback(async () => {
+    if (token) return getOwnerReviewVideos({ data: { review, token } });
+    const {
+      data: { session },
+    } = await supabase.auth.getSession();
+    if (!session) throw Error("Sign in to preview private media.");
+    return getAuthenticatedOwnerReviewVideos({
+      data: { review },
+      headers: { Authorization: "Bearer " + session.access_token },
+    });
+  }, [review, token]);
+  useEffect(() => {
+    let active = true;
+    const load = () =>
+      void loadVideos().then(
+        (rows) => {
+          if (active) {
+            setVideos(rows);
+            setVideoError(false);
+          }
+        },
+        () => {
+          if (active) setVideoError(true);
+        },
+      );
+    load();
+    const timer = window.setInterval(load, 480000);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+    };
+  }, [loadVideos]);
   async function refresh() {
     const rows = await loadPhotos();
     setPhotos(rows);
@@ -85,9 +123,15 @@ export function OwnerReviewMedia({
   useEffect(() => {
     onBusy(
       editable &&
-        (busy || photos === null || pending.length > 0 || photos.some((photo) => !photo.url)),
+        (busy ||
+          photos === null ||
+          pending.length > 0 ||
+          photos.some((photo) => !photo.url) ||
+          videoError ||
+          videos === null ||
+          videos.some((video) => !video.url)),
     );
-  }, [busy, editable, photos, pending.length, onBusy]);
+  }, [busy, editable, photos, pending.length, onBusy, videoError, videos]);
   function lock(value: boolean) {
     setBusy(value);
     if (value) onBusy(true);
@@ -123,6 +167,27 @@ export function OwnerReviewMedia({
       lock(false);
     }
   }
+  async function removePhoto(photo: Photo) {
+    if (!token || busy || !editable) return;
+    if (
+      !window.confirm(
+        "Remove this photo from your private draft? You can add a replacement before sending your review.",
+      )
+    )
+      return;
+    lock(true);
+    setError("");
+    setNotice("");
+    try {
+      await removeOwnerReviewPhoto({ data: { review, token, object_path: photo.path } });
+      await refresh();
+      setNotice("Photo removed from your draft. You can now add a replacement.");
+    } catch {
+      setError("Could not remove or refresh the photo. Retry the gallery before approving.");
+    } finally {
+      lock(false);
+    }
+  }
   function categorySelect(
     category: PhotoCategory,
     change: (category: PhotoCategory) => void,
@@ -146,9 +211,9 @@ export function OwnerReviewMedia({
     );
   }
   return (
-    <section className="space-y-4 rounded-lg border bg-card p-4" aria-label="Review listing photos">
+    <section className="space-y-4 rounded-lg border bg-card p-4" aria-label="Review listing media">
       <div>
-        <h2 className="font-semibold text-primary">2. Review property photos</h2>
+        <h2 className="font-semibold text-primary">2. Review property media</h2>
         <p className="text-sm text-muted-foreground">
           These are the photos saved on your listing. They remain private until Nimra publishes it.
         </p>
@@ -204,6 +269,18 @@ export function OwnerReviewMedia({
                   )
                 ) : (
                   <p className="text-xs">{photo.category}</p>
+                )}
+                {editable && token && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busy}
+                    onClick={() => void removePhoto(photo)}
+                    aria-label={"Remove photo " + (index + 1)}
+                  >
+                    Remove photo
+                  </Button>
                 )}
               </div>
             </li>
@@ -303,6 +380,63 @@ export function OwnerReviewMedia({
           </p>
         </div>
       )}
+      <div className="space-y-3 border-t pt-4">
+        <h3 className="font-semibold text-primary">Property walkthrough video</h3>
+        <p className="text-sm text-muted-foreground">
+          Review any videos Nimra has added to your draft. Pending videos require Nimra approval
+          before publication.
+        </p>
+        {videoError ? (
+          <div role="alert" className="space-y-2 text-sm text-destructive">
+            Could not load private walkthroughs.
+            <Button
+              type="button"
+              size="sm"
+              variant="outline"
+              onClick={() =>
+                void loadVideos().then(
+                  (rows) => {
+                    setVideos(rows);
+                    setVideoError(false);
+                  },
+                  () => setVideoError(true),
+                )
+              }
+            >
+              Retry videos
+            </Button>
+          </div>
+        ) : videos === null ? (
+          <p role="status" className="text-sm">
+            Loading walkthroughs.
+          </p>
+        ) : videos.length === 0 ? (
+          <p className="text-sm text-muted-foreground">No walkthrough video saved yet.</p>
+        ) : (
+          <div className="grid gap-3 sm:grid-cols-2">
+            {videos.map((video) => (
+              <div className="space-y-1 rounded-lg border p-2" key={video.status}>
+                <p className="text-xs font-medium">
+                  {video.status === "approved" ? "Approved walkthrough" : "Pending review"}
+                </p>
+                {video.url ? (
+                  <video
+                    key={video.url}
+                    src={video.url}
+                    controls
+                    playsInline
+                    preload="metadata"
+                    className="aspect-video w-full rounded bg-black"
+                    aria-label={video.status + " property walkthrough"}
+                  />
+                ) : (
+                  <p className="text-sm text-muted-foreground">Preview unavailable</p>
+                )}
+              </div>
+            ))}
+          </div>
+        )}
+      </div>
       {notice && (
         <p role="status" className="text-sm text-primary">
           {notice}

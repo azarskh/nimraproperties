@@ -19,6 +19,7 @@ import {
   type Slots,
 } from "@/lib/listing-terms";
 import { useState } from "react";
+import { FURNISHING_OPTIONS, POSSESSION_OPTIONS } from "@/lib/constants";
 import { Input } from "@/components/ui/input";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
@@ -48,12 +49,14 @@ export function ListingTerms({
   category,
   purpose,
   part = "all",
+  ownerReview = false,
 }: {
   value: Terms;
   onChange: (v: Terms) => void;
   category: string;
   purpose: string;
   part?: "all" | "pricing" | "specifications";
+  ownerReview?: boolean;
 }) {
   const f = value.values;
   const pricing = part !== "specifications";
@@ -239,6 +242,26 @@ export function ListingTerms({
                       </option>
                     ))}
                   </select>
+                ) : ownerReview && (key === "furnishing" || key === "possession_status") ? (
+                  <select
+                    className="h-10 rounded-md border bg-card px-3"
+                    value={f[key] || ""}
+                    onChange={(event) =>
+                      onChange({ ...value, values: { ...f, [key]: event.target.value } })
+                    }
+                  >
+                    {Array.from(
+                      new Set([
+                        "",
+                        ...(key === "furnishing" ? FURNISHING_OPTIONS : POSSESSION_OPTIONS),
+                        f[key] || "",
+                      ]),
+                    ).map((option) => (
+                      <option key={option} value={option}>
+                        {option || "Not specified"}
+                      </option>
+                    ))}
+                  </select>
                 ) : (
                   <Input
                     type={key === "floor_number" || key === "total_floors" ? "number" : "text"}
@@ -299,14 +322,16 @@ export function ListingTerms({
         <div className="space-y-3 rounded-xl bg-secondary/60 p-4">
           <h3 className="font-semibold text-primary">Private · Owner and Nimra team only</h3>
           {field("minimum", "Minimum acceptable price (₹)")}
-          <label className="grid gap-1 text-sm">
-            Private pricing notes
-            <Textarea
-              maxLength={1500}
-              value={f["notes"]}
-              onChange={(e) => onChange({ ...value, values: { ...f, notes: e.target.value } })}
-            />
-          </label>
+          {!ownerReview && (
+            <label className="grid gap-1 text-sm">
+              Private pricing notes
+              <Textarea
+                maxLength={1500}
+                value={f["notes"]}
+                onChange={(e) => onChange({ ...value, values: { ...f, notes: e.target.value } })}
+              />
+            </label>
+          )}
           <Availability value={value.visits} change={(visits) => onChange({ ...value, visits })} />
         </div>
       )}

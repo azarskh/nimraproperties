@@ -958,6 +958,15 @@ export type Database = {
         Args: { review: string; token: string; object_path: string };
         Returns: number;
       };
+      concierge_review_walkthrough_paths: {
+        Args: { review: string; token: string };
+        Returns: Json;
+      };
+      authenticated_concierge_review_walkthrough_paths: { Args: { review: string }; Returns: Json };
+      remove_concierge_review_photo: {
+        Args: { review: string; token: string; object_path: string };
+        Returns: undefined;
+      };
       authenticated_concierge_review_photo_paths: { Args: { review: string }; Returns: Json };
       concierge_review_photo_paths: { Args: { review: string; token: string }; Returns: Json };
       set_concierge_review_photo_category: {
@@ -986,6 +995,16 @@ export type Database = {
       open_concierge_listing_review: {
         Args: { review: string; token?: string | null };
         Returns: Json;
+      };
+      submit_concierge_owner_review: {
+        Args: {
+          review: string;
+          token: string | null;
+          patch: Json;
+          notes: string;
+          permission: boolean;
+        };
+        Returns: undefined;
       };
       edit_concierge_listing_review: {
         Args: { review: string; token: string | null; patch: Json; notes?: string };

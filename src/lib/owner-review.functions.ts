@@ -1,6 +1,7 @@
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { PROPERTY_PHOTO_CATEGORIES } from "@/lib/constants";
+import { requireSupabaseAuth } from "@/integrations/supabase/auth-middleware";
 import { visualPreview } from "@/lib/visual-preview";
 
 const capability = z.object({
@@ -93,5 +94,59 @@ export const categorizeOwnerReviewPhoto = createServerFn({ method: "POST" })
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
     const result = await supabaseAdmin.rpc("set_concierge_review_photo_category", data);
     if (result.error) throw Error("Could not update the category. Open the latest review.");
+    return { saved: true };
+  });
+
+const videoRows = z.array(
+  z.object({ path: z.string(), status: z.enum(["pending", "approved"]), duration_ms: z.number() }),
+);
+async function signedReviewVideos(value: unknown) {
+  const parsed = videoRows.safeParse(value);
+  if (!parsed.success) throw Error("This review is no longer available.");
+  const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+  return Promise.all(
+    parsed.data.map(async (row) => {
+      const signed = await supabaseAdmin.storage
+        .from("property-walkthroughs")
+        .createSignedUrl(row.path, 600);
+      return {
+        status: row.status,
+        duration_ms: row.duration_ms,
+        url: signed.data?.signedUrl ?? "",
+      };
+    }),
+  );
+}
+export const getOwnerReviewVideos = createServerFn({ method: "POST" })
+  .validator((data: unknown) => capability.parse(data))
+  .handler(async ({ data }) => {
+    if (visualPreview) throw Error("Private media is unavailable in preview.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("concierge_review_walkthrough_paths", data);
+    if (result.error) throw Error("Could not load walkthroughs.");
+    return signedReviewVideos(result.data);
+  });
+
+export const getAuthenticatedOwnerReviewVideos = createServerFn({ method: "POST" })
+  .middleware([requireSupabaseAuth])
+  .validator((data: unknown) => capability.pick({ review: true }).parse(data))
+  .handler(async ({ data, context }) => {
+    const result = await context.supabase.rpc(
+      "authenticated_concierge_review_walkthrough_paths",
+      data,
+    );
+    if (result.error) throw Error("Could not load walkthroughs.");
+    return signedReviewVideos(result.data);
+  });
+
+export const removeOwnerReviewPhoto = createServerFn({ method: "POST" })
+  .validator((data: unknown) =>
+    capability.extend({ object_path: z.string().min(1).max(500) }).parse(data),
+  )
+  .handler(async ({ data }) => {
+    if (visualPreview) throw Error("Private media is unavailable in preview.");
+    const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
+    const result = await supabaseAdmin.rpc("remove_concierge_review_photo", data);
+    if (result.error) throw Error("Could not remove the photo. Open the latest review.");
     return { saved: true };
   });

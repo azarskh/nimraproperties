@@ -1,4 +1,6 @@
 import { OwnerReviewMedia } from "@/components/property/OwnerReviewMedia";
+import { AmenitySelector } from "@/components/property/AmenitySelector";
+import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
@@ -9,7 +11,13 @@ import { visualPreview, visualPreviewNotice } from "@/lib/visual-preview";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
+import { BHK_OPTIONS, CATEGORIES, PARKING_OPTIONS, PURPOSES } from "@/lib/constants";
+import { propertyTypesFor } from "@/lib/property-listing";
+import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 
+const optionalText = z.string().nullable().optional();
+const optionalNumber = z.number().nullable().optional();
+const landmarkSchema = z.object({ name: z.string(), distance: z.string() });
 const reviewSchema = z.object({
   status: z.string(),
   listing: z.object({
@@ -18,6 +26,11 @@ const reviewSchema = z.object({
     property_type: z.string(),
     price: z.number(),
     purpose: z.string(),
+    category: z.string().optional(),
+    city: z.string().optional(),
+    address: optionalText,
+    project_name: optionalText,
+    landmarks: z.array(landmarkSchema).optional(),
     bhk: z.string().nullable(),
     description: z.string().nullable(),
     furnishing: z.string().nullable(),
@@ -28,8 +41,20 @@ const reviewSchema = z.object({
     maintenance: z.number().nullable(),
     deposit: z.number().nullable(),
     possession_status: z.string().nullable(),
+    facing: optionalText,
+    floor_number: optionalNumber,
+    total_floors: optionalNumber,
+    property_age: optionalText,
+    price_negotiable: z.boolean().optional(),
+    negotiated_price: optionalNumber,
+    listing_terms: z.unknown().optional(),
+    visit_availability: z.unknown().optional(),
+    private_pricing: z.object({ minimum: optionalNumber }).nullable().optional(),
   }),
 });
+type Review = z.infer<typeof reviewSchema>;
+type Listing = Review["listing"];
+
 export const Route = createFileRoute("/listing-review/$reviewId")({
   head: () => ({
     meta: [
@@ -43,23 +68,26 @@ export const Route = createFileRoute("/listing-review/$reviewId")({
 
 function ListingReview() {
   const { reviewId } = Route.useParams();
-  const [review, setReview] = useState<z.infer<typeof reviewSchema> | null>();
+  const [review, setReview] = useState<Review | null>();
   const [secret, setSecret] = useState<string | null>(null);
-  const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [uploading, setUploading] = useState(false);
-  const [responseChoice, setResponseChoice] = useState<"approved" | "changes_requested" | "">("");
+  const [canEdit, setCanEdit] = useState(false);
   useEffect(() => {
     if (visualPreview || !z.string().uuid().safeParse(reviewId).success) return;
     let relevant = true;
     const fragment = window.location.hash.slice(1);
     const token = /^[0-9a-f]{64}$/.test(fragment) ? fragment : null;
     setSecret(token);
-    void supabase.rpc("open_concierge_listing_review", { review: reviewId, token }).then(
-      ({ data }) => {
+    void Promise.all([
+      supabase.rpc("open_concierge_listing_review", { review: reviewId, token }),
+      supabase.rpc("customer_kind"),
+    ]).then(
+      ([result, role]) => {
         if (!relevant) return;
-        const result = reviewSchema.safeParse(data);
-        setReview(result.success ? result.data : null);
+        const parsed = reviewSchema.safeParse(result.data);
+        setReview(parsed.success ? parsed.data : null);
+        setCanEdit(
+          Boolean(token) && !role.error && role.data !== "admin" && role.data !== "locked",
+        );
       },
       () => {
         if (relevant) setReview(null);
@@ -69,15 +97,13 @@ function ListingReview() {
       relevant = false;
     };
   }, [reviewId]);
-  const listing = review?.listing;
   return (
     <PublicLayout>
-      <main className="mx-auto max-w-3xl space-y-4 px-4 py-8">
+      <main className="mx-auto max-w-4xl space-y-4 px-4 py-8">
         <h1 className="text-3xl font-semibold text-primary">Review your listing draft</h1>
         <p className="text-sm text-muted-foreground">
-          This is your private property review link, not your account setup link. Check the details
-          and photos, then choose whether to approve or request corrections. Nimra will review your
-          response before publishing.
+          Check and update your prefilled property details and photos. You can give Nimra permission
+          to publish the updated draft in one step. Nothing becomes public until Nimra reviews it.
         </p>
         {visualPreview ? (
           <p>{visualPreviewNotice}</p>
@@ -85,295 +111,488 @@ function ListingReview() {
           <p role="alert">
             This review has expired or the draft changed. Ask Nimra for the latest review link.
           </p>
-        ) : !listing || !review ? (
-          <p role="status">Loading the listing…</p>
+        ) : !review ? (
+          <p role="status">Loading the listing.</p>
         ) : (
-          <>
-            <section className="space-y-2 rounded-lg border bg-card p-4">
-              <p className="text-xs font-medium text-muted-foreground">
-                1. Check your property details
-              </p>
-              <h2 className="text-xl font-semibold text-primary">{listing.title}</h2>
-              <p>
-                {[listing.locality, listing.property_type, listing.bhk].filter(Boolean).join(" · ")}
-              </p>
-              <p>
-                {listing.purpose === "sell"
-                  ? "For sale"
-                  : listing.purpose === "lease"
-                    ? "For lease"
-                    : "For rent"}{" "}
-                ·{" "}
-                {listing.price > 0
-                  ? "₹" + listing.price.toLocaleString("en-IN")
-                  : "Asking price pending"}
-              </p>
-              <p>
-                {[
-                  listing.carpet_area ? listing.carpet_area + " sq. ft. carpet area" : null,
-                  listing.builtup_area ? listing.builtup_area + " sq. ft. built-up" : null,
-                  listing.furnishing,
-                  listing.parking,
-                ]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </p>
-              {listing.description && (
-                <p className="whitespace-pre-wrap break-words text-sm">{listing.description}</p>
-              )}
-              {listing.amenities.length > 0 && (
-                <p className="text-sm">{listing.amenities.join(", ")}</p>
-              )}
-            </section>
-            <OwnerReviewMedia
-              review={reviewId}
-              token={secret}
-              editable={Boolean(secret) && review.status === "awaiting_owner" && !busy}
-              onBusy={setUploading}
-            />
-            {!secret && review.status === "awaiting_owner" ? (
-              <p className="rounded-lg border bg-card p-4 text-sm">
-                Read-only preview. The Owner uses their private draft link to send an approval or
-                corrections.
-              </p>
-            ) : review.status !== "awaiting_owner" ? (
-              <p role="status">
-                {review.status === "approved"
-                  ? "Permission recorded. Nimra will review the listing before publishing."
-                  : "Corrections saved to this listing draft. Nimra will review them before publishing."}
-              </p>
-            ) : (
-              <form
-                className="space-y-3 rounded-lg border bg-card p-4"
-                onSubmit={async (event) => {
-                  event.preventDefault();
-                  if (busy || uploading) return;
-                  const data = new FormData(event.currentTarget);
-                  const edits: Record<string, Json> = {};
-                  for (const key of [
-                    "title",
-                    "locality",
-                    "description",
-                    "bhk",
-                    "furnishing",
-                    "parking",
-                    "possession_status",
-                  ] as const) {
-                    const next = String(data.get(key) ?? "").trim() || null;
-                    if (next !== (listing[key] || null)) edits[key] = next;
-                  }
-                  for (const key of [
-                    "price",
-                    "carpet_area",
-                    "builtup_area",
-                    "maintenance",
-                    "deposit",
-                  ] as const) {
-                    const value = String(data.get(key) ?? "").trim();
-                    const next = value ? Number(value) : null;
-                    if (next !== listing[key]) edits[key] = next;
-                  }
-                  const amenities = String(data.get("amenities") ?? "")
-                    .split("\n")
-                    .map((item) => item.trim())
-                    .filter(Boolean);
-                  if (JSON.stringify(amenities) !== JSON.stringify(listing.amenities))
-                    edits["amenities"] = amenities;
-                  const changed = Object.keys(edits).length > 0;
-                  if (changed && responseChoice === "approved") {
-                    setError(
-                      "You have changed property details. Choose Request corrections so Nimra can review the updated draft.",
-                    );
-                    return;
-                  }
-                  const response = changed ? "changes_requested" : responseChoice;
-                  if (!response) {
-                    setError("Choose whether to approve the draft or request corrections.");
-                    return;
-                  }
-                  if (
-                    !changed &&
-                    response === "changes_requested" &&
-                    String(data.get("corrections") ?? "").trim().length < 5
-                  ) {
-                    setError("Please tell us what needs correcting.");
-                    return;
-                  }
-                  if (response === "approved" && !data.has("permission")) {
-                    setError("Confirm permission for Nimra to publish this draft.");
-                    return;
-                  }
-                  setBusy(true);
-                  setError("");
-                  try {
-                    const result = changed
-                      ? await supabase.rpc("edit_concierge_listing_review", {
-                          review: reviewId,
-                          token: secret,
-                          patch: edits,
-                          notes: String(data.get("corrections") ?? "").slice(0, 1000),
-                        })
-                      : await supabase.rpc("respond_concierge_listing_review", {
-                          review: reviewId,
-                          token: secret,
-                          response,
-                          corrections: String(data.get("corrections") ?? ""),
-                        });
-                    if (result.error)
-                      setError(
-                        "Could not save your response. Check that this is the latest review.",
-                      );
-                    else {
-                      const refreshed = await supabase.rpc("open_concierge_listing_review", {
-                        review: reviewId,
-                        token: secret,
-                      });
-                      const parsed = reviewSchema.safeParse(refreshed.data);
-                      setReview(parsed.success ? parsed.data : { ...review, status: response });
-                    }
-                  } catch {
-                    setError("Could not save your response. Try again.");
-                  } finally {
-                    setBusy(false);
-                  }
-                }}
-              >
-                <h2 className="font-semibold text-primary">
-                  3. Confirm details and send your response
-                </h2>
-                <p className="text-sm text-muted-foreground">
-                  These are the details Nimra saved for you. Any edits are saved to the same private
-                  draft for Admin review, not a new listing. To change category, property type or
-                  sale/rental purpose, add a note.
-                </p>
-                <div className="grid gap-3 sm:grid-cols-2">
-                  {(
-                    [
-                      ["Title", "title", 120],
-                      ["Locality", "locality", 150],
-                      ["Configuration", "bhk", 150],
-                      ["Furnishing", "furnishing", 150],
-                      ["Parking", "parking", 150],
-                      ["Possession", "possession_status", 150],
-                    ] as const
-                  ).map(([label, key, max]) => (
-                    <label key={key} className="block space-y-1 text-sm">
-                      <span>{label}</span>
-                      <Input
-                        name={key}
-                        defaultValue={listing[key] ?? ""}
-                        maxLength={max}
-                        required={key === "title" || key === "locality"}
-                      />
-                    </label>
-                  ))}
-                  {(
-                    [
-                      ["Asking price (₹)", "price"],
-                      ["Carpet area (sq ft)", "carpet_area"],
-                      ["Built-up area (sq ft)", "builtup_area"],
-                      ["Maintenance (₹)", "maintenance"],
-                      ["Deposit (₹)", "deposit"],
-                    ] as const
-                  ).map(([label, key]) => (
-                    <label key={key} className="block space-y-1 text-sm">
-                      <span>{label}</span>
-                      <Input
-                        type="number"
-                        name={key}
-                        min={0}
-                        max={100000000000}
-                        step="any"
-                        defaultValue={listing[key] ?? ""}
-                        required={key === "price"}
-                      />
-                    </label>
-                  ))}
-                </div>
-                <label className="block space-y-1 text-sm">
-                  <span>Description</span>
-                  <Textarea
-                    name="description"
-                    defaultValue={listing.description ?? ""}
-                    maxLength={3000}
-                  />
-                </label>
-                <label className="block space-y-1 text-sm">
-                  <span>Amenities (one per line)</span>
-                  <Textarea
-                    name="amenities"
-                    defaultValue={listing.amenities.join("\n")}
-                    maxLength={3000}
-                  />
-                </label>
-                <p className="text-xs text-muted-foreground">
-                  If you edit a field, choose Request corrections so Nimra can review it and send
-                  you an updated draft.
-                </p>
-                <fieldset className="space-y-2 rounded-lg border p-3">
-                  <legend className="px-1 font-medium text-primary">
-                    What would you like to do?
-                  </legend>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="radio"
-                      name="response"
-                      value="approved"
-                      checked={responseChoice === "approved"}
-                      onChange={() => setResponseChoice("approved")}
-                      className="mt-1"
-                    />{" "}
-                    <span>
-                      Approve the listing as shown{" "}
-                      <small className="block text-muted-foreground">
-                        The details and photos are correct. Nimra may review and publish them.
-                      </small>
-                    </span>
-                  </label>
-                  <label className="flex items-start gap-2">
-                    <input
-                      type="radio"
-                      name="response"
-                      value="changes_requested"
-                      checked={responseChoice === "changes_requested"}
-                      onChange={() => setResponseChoice("changes_requested")}
-                      className="mt-1"
-                    />{" "}
-                    <span>
-                      Request corrections{" "}
-                      <small className="block text-muted-foreground">
-                        Edit the fields above or tell Nimra what needs changing. A revised draft
-                        will be reviewed again.
-                      </small>
-                    </span>
-                  </label>
-                </fieldset>
-                {responseChoice === "changes_requested" && (
-                  <label className="block space-y-1 text-sm">
-                    <span>What needs correcting?</span>
-                    <Textarea rows={3} maxLength={1000} name="corrections" />
-                  </label>
-                )}
-                {responseChoice === "approved" && (
-                  <label className="flex items-start gap-2 text-sm">
-                    <input name="permission" type="checkbox" className="mt-1" />I have authority to
-                    list this property and give Nimra permission to publish the details and photos
-                    shown.
-                  </label>
-                )}
-                {error && (
-                  <p role="alert" className="text-sm text-destructive">
-                    {error}
-                  </p>
-                )}
-                <Button disabled={busy || uploading || !responseChoice}>
-                  {busy ? "Saving…" : "Save response"}
-                </Button>
-              </form>
-            )}
-          </>
+          <ReviewForm
+            key={reviewId}
+            reviewId={reviewId}
+            review={review}
+            token={canEdit ? secret : null}
+            onSaved={setReview}
+          />
         )}
       </main>
     </PublicLayout>
+  );
+}
+
+const same = (a: unknown, b: unknown) => JSON.stringify(a) === JSON.stringify(b);
+const selectClass = "h-10 w-full rounded-md border bg-card px-3 text-sm";
+function options(values: readonly string[], current: string) {
+  return [...new Set(["", ...values, current])];
+}
+function object(value: unknown): Record<string, unknown> {
+  return value && typeof value === "object" && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : {};
+}
+// Apply only explicit owner edits; keep unrelated existing nested terms and omit untouched defaults.
+function updatedObject(original: unknown, before: unknown, after: unknown): Json {
+  const prior = object(before),
+    next = object(after),
+    result = { ...object(original) };
+  for (const key of new Set([...Object.keys(prior), ...Object.keys(next)])) {
+    if (same(prior[key], next[key])) continue;
+    if (!(key in next)) delete result[key];
+    else if (
+      next[key] &&
+      typeof next[key] === "object" &&
+      !Array.isArray(next[key]) &&
+      prior[key] &&
+      typeof prior[key] === "object" &&
+      !Array.isArray(prior[key])
+    ) {
+      result[key] = updatedObject(result[key], prior[key], next[key]);
+    } else {
+      result[key] = next[key];
+    }
+  }
+  return result as Json;
+}
+
+function ReviewForm({
+  reviewId,
+  review,
+  token,
+  onSaved,
+}: {
+  reviewId: string;
+  review: Review;
+  token: string | null;
+  onSaved: (review: Review) => void;
+}) {
+  const listing: Listing = review.listing;
+  const categoryInitial = listing.category ?? "residential";
+  const [category, setCategory] = useState(categoryInitial);
+  const [purpose, setPurpose] = useState(listing.purpose);
+  const [type, setType] = useState(listing.property_type);
+  const [configuration, setConfiguration] = useState(listing.bhk ?? "");
+  const [terms, setTerms] = useState(() => readTerms(listing));
+  const [amenities, setAmenities] = useState(listing.amenities);
+  const [landmarks, setLandmarks] = useState(listing.landmarks ?? []);
+  const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
+  const [error, setError] = useState("");
+  const editable = Boolean(token) && review.status === "awaiting_owner";
+  function getPatch(data: FormData): { patch: Record<string, Json>; error?: string } {
+    const patch: Record<string, Json> = {};
+    const text = (key: string) => String(data.get(key) ?? "").trim();
+    const compare = (key: string, value: Json, initial: unknown) => {
+      if (!same(value, initial ?? null)) patch[key] = value;
+    };
+    for (const key of [
+      "title",
+      "city",
+      "locality",
+      "address",
+      "project_name",
+      "description",
+      "parking",
+    ] as const) {
+      if (data.has(key)) compare(key, text(key) || null, listing[key]);
+    }
+    for (const key of ["price", "carpet_area", "negotiated_price"] as const) {
+      if (data.has(key)) compare(key, text(key) ? Number(text(key)) : null, listing[key]);
+    }
+    if (category !== categoryInitial) patch["category"] = category;
+    if (purpose !== listing.purpose) patch["purpose"] = purpose;
+    if (type !== listing.property_type) patch["property_type"] = type;
+    if (configuration !== (listing.bhk ?? "")) patch["bhk"] = configuration || null;
+    if (category === "plot" && category !== categoryInitial) patch["carpet_area"] = null;
+    if (!same(amenities, listing.amenities)) patch["amenities"] = amenities;
+    const validLandmarks = landmarks
+      .map(({ name, distance }) => ({ name: name.trim(), distance: distance.trim() }))
+      .filter(({ name, distance }) => name || distance);
+    if (validLandmarks.some(({ name, distance }) => !name || !distance))
+      return { patch, error: "Enter both the landmark name and distance, or remove that row." };
+    if (!same(validLandmarks, listing.landmarks ?? [])) patch["landmarks"] = validLandmarks;
+    const before = termsPayload(readTerms(listing), categoryInitial, listing.purpose);
+    const after = termsPayload(terms, category, purpose);
+    for (const key of [
+      "facing",
+      "furnishing",
+      "property_age",
+      "possession_status",
+      "floor_number",
+      "total_floors",
+      "price_negotiable",
+      "maintenance",
+      "deposit",
+      "builtup_area",
+    ] as const) {
+      if (!same(before[key], after[key])) patch[key] = after[key];
+    }
+    if (!same(before.listing_terms, after.listing_terms))
+      patch["listing_terms"] = updatedObject(
+        listing.listing_terms,
+        before.listing_terms,
+        after.listing_terms,
+      );
+    if (!same(before.visit_availability, after.visit_availability))
+      patch["visit_availability"] = after.visit_availability as Json;
+    if (before.private_pricing.minimum !== after.private_pricing.minimum)
+      patch["minimum_price"] = after.private_pricing.minimum;
+    if (!text("title") || !text("city") || !text("locality") || !type || !purpose)
+      return { patch, error: "Enter the title, city, locality, type and purpose." };
+    if (!text("price") || Number(text("price")) < 0)
+      return { patch, error: "Enter the asking price." };
+    const invalidArea = areaError(terms, category, text("carpet_area"));
+    if (invalidArea) return { patch, error: invalidArea };
+    if (
+      terms.values["floor_number"] &&
+      terms.values["total_floors"] &&
+      Number(terms.values["floor_number"]) > Number(terms.values["total_floors"])
+    )
+      return { patch, error: "The floor number cannot exceed the total floors." };
+    return { patch };
+  }
+  async function submit(event: React.FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!editable || !token || busy || uploading) return;
+    const values = new FormData(event.currentTarget);
+    const notes = String(values.get("notes") ?? "").trim();
+    const help = (event.nativeEvent as SubmitEvent).submitter?.getAttribute("value") === "help";
+    const { patch, error: invalid } = getPatch(values);
+    if (help && (Object.keys(patch).length > 0 || notes.length < 5)) {
+      setError(
+        "To request help without approving, leave the existing fields unchanged and describe what Nimra should correct. To submit your edited fields, use the main submission button.",
+      );
+      return;
+    }
+    if (!help && invalid) return void setError(invalid);
+    if (!help && !values.has("permission"))
+      return void setError("Confirm that Nimra may review and publish these details and photos.");
+    setError("");
+    setBusy(true);
+    try {
+      const result = help
+        ? await supabase.rpc("respond_concierge_listing_review", {
+            review: reviewId,
+            token,
+            response: "changes_requested",
+            corrections: notes,
+          })
+        : await supabase.rpc("submit_concierge_owner_review", {
+            review: reviewId,
+            token,
+            patch,
+            notes,
+            permission: true,
+          });
+      if (result.error) {
+        setError(
+          "Could not submit your review. Check the values and make sure this is the latest private link.",
+        );
+        return;
+      }
+      const refreshed = await supabase.rpc("open_concierge_listing_review", {
+        review: reviewId,
+        token,
+      });
+      const parsed = reviewSchema.safeParse(refreshed.data);
+      onSaved(
+        parsed.success
+          ? parsed.data
+          : { ...review, status: help ? "changes_requested" : "approved" },
+      );
+    } catch {
+      setError("Could not save your response. Please retry.");
+    } finally {
+      setBusy(false);
+    }
+  }
+  return (
+    <form onSubmit={submit} className="space-y-4">
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+        <legend className="px-1 font-semibold text-primary">
+          1. Check and update your property details
+        </legend>
+        <p className="text-sm text-muted-foreground">
+          The fields below are your existing saved draft. Update any incorrect details. Contact
+          information is managed separately in your Owner account.
+        </p>
+        <div className="grid gap-4 sm:grid-cols-2">
+          <label className="grid gap-1 text-sm sm:col-span-2">
+            Property title
+            <Input name="title" defaultValue={listing.title} maxLength={120} required />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Category
+            <select
+              className={selectClass}
+              value={category}
+              onChange={(e) => {
+                setCategory(e.target.value);
+                setType(propertyTypesFor(e.target.value)[0] ?? "");
+                setConfiguration("");
+              }}
+            >
+              {CATEGORIES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            Property type
+            <select
+              className={selectClass}
+              value={type}
+              onChange={(e) => setType(e.target.value)}
+              required
+            >
+              {options(propertyTypesFor(category), type).map((item) => (
+                <option key={item} value={item}>
+                  {item || "Choose a type"}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="grid gap-1 text-sm">
+            Purpose
+            <select
+              className={selectClass}
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+            >
+              {PURPOSES.map((item) => (
+                <option key={item.value} value={item.value}>
+                  {item.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          {category === "residential" ? (
+            <label className="grid gap-1 text-sm">
+              Home configuration
+              <select
+                className={selectClass}
+                value={configuration}
+                onChange={(e) => setConfiguration(e.target.value)}
+              >
+                {options(BHK_OPTIONS, configuration).map((item) => (
+                  <option key={item} value={item}>
+                    {item || "Not specified"}
+                  </option>
+                ))}
+              </select>
+            </label>
+          ) : (
+            category !== "plot" && (
+              <label className="grid gap-1 text-sm">
+                Layout / configuration
+                <Input
+                  value={configuration}
+                  onChange={(e) => setConfiguration(e.target.value)}
+                  maxLength={100}
+                />
+              </label>
+            )
+          )}
+          {(["city", "locality", "project_name", "address"] as const).map((key) => (
+            <label key={key} className="grid gap-1 text-sm">
+              {
+                {
+                  city: "City",
+                  locality: "Locality",
+                  project_name: "Project / society name",
+                  address: "Private complete address",
+                }[key]
+              }
+              <Input
+                name={key}
+                defaultValue={listing[key] ?? ""}
+                maxLength={key === "address" ? 500 : 150}
+                required={key === "city" || key === "locality"}
+              />
+            </label>
+          ))}
+          {category !== "plot" && (
+            <>
+              <label className="grid gap-1 text-sm">
+                Carpet area (sq ft)
+                <Input
+                  name="carpet_area"
+                  type="number"
+                  min={0}
+                  step="any"
+                  defaultValue={listing.carpet_area ?? ""}
+                />
+              </label>
+              <BuiltArea value={terms} onChange={setTerms} />
+              <label className="grid gap-1 text-sm">
+                Parking
+                <select className={selectClass} name="parking" defaultValue={listing.parking ?? ""}>
+                  {options(PARKING_OPTIONS, listing.parking ?? "").map((item) => (
+                    <option key={item} value={item}>
+                      {item || "Not specified"}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            </>
+          )}
+          <label className="grid gap-1 text-sm">
+            Asking price (₹)
+            <Input
+              name="price"
+              type="number"
+              min={0}
+              max={100000000000}
+              step="any"
+              defaultValue={listing.price}
+              required
+            />
+          </label>
+          <label className="grid gap-1 text-sm">
+            Negotiated price (₹) — Private
+            <Input
+              name="negotiated_price"
+              type="number"
+              min={0}
+              max={100000000000}
+              step="any"
+              defaultValue={listing.negotiated_price ?? ""}
+            />
+          </label>
+          <ListingTerms
+            category={category}
+            purpose={purpose}
+            value={terms}
+            onChange={setTerms}
+            ownerReview
+          />
+          <label className="grid gap-1 text-sm sm:col-span-2">
+            Description
+            <Textarea
+              name="description"
+              rows={5}
+              defaultValue={listing.description ?? ""}
+              maxLength={3000}
+            />
+          </label>
+          <section className="col-span-full space-y-2">
+            <h3 className="font-semibold text-primary">Nearby landmarks</h3>
+            {landmarks.map((item, index) => (
+              <div className="grid gap-2 sm:grid-cols-[1fr_1fr_auto]" key={index}>
+                <label className="grid gap-1 text-sm">
+                  Landmark name
+                  <Input
+                    value={item.name}
+                    maxLength={100}
+                    onChange={(e) =>
+                      setLandmarks((items) =>
+                        items.map((value, i) =>
+                          i === index ? { ...value, name: e.target.value } : value,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <label className="grid gap-1 text-sm">
+                  Distance
+                  <Input
+                    value={item.distance}
+                    maxLength={50}
+                    onChange={(e) =>
+                      setLandmarks((items) =>
+                        items.map((value, i) =>
+                          i === index ? { ...value, distance: e.target.value } : value,
+                        ),
+                      )
+                    }
+                  />
+                </label>
+                <Button
+                  className="self-end"
+                  type="button"
+                  variant="outline"
+                  onClick={() => setLandmarks((items) => items.filter((_, i) => i !== index))}
+                >
+                  Remove
+                </Button>
+              </div>
+            ))}
+            <Button
+              variant="outline"
+              type="button"
+              disabled={landmarks.length >= 20}
+              onClick={() => setLandmarks((items) => [...items, { name: "", distance: "" }])}
+            >
+              Add landmark
+            </Button>
+          </section>
+          <section className="col-span-full space-y-2">
+            <h3 className="font-semibold text-primary">Amenities</h3>
+            <AmenitySelector value={amenities} onChange={setAmenities} />
+          </section>
+        </div>
+      </fieldset>
+      <OwnerReviewMedia
+        review={reviewId}
+        token={token}
+        editable={editable && !busy}
+        onBusy={setUploading}
+      />
+      {editable ? (
+        <section className="space-y-3 rounded-lg border bg-card p-4">
+          <h2 className="font-semibold text-primary">3. Submit for Nimra approval</h2>
+          <p className="text-sm text-muted-foreground">
+            Your changes and authorization are submitted together. Nimra will review the updated
+            draft and publish it if everything is correct.
+          </p>
+          <label className="grid gap-1 text-sm">
+            Anything else Nimra should know? (Optional)
+            <Textarea name="notes" maxLength={1000} rows={3} />
+          </label>
+          <label className="flex items-start gap-2 text-sm">
+            <input className="mt-1" name="permission" type="checkbox" />{" "}
+            <span>
+              I have authority to list this property and give Nimra permission to publish these
+              updated details and photos after its review.
+            </span>
+          </label>
+          {error && (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="flex flex-wrap gap-2">
+            <Button disabled={busy || uploading}>
+              {busy ? "Submitting…" : "Save changes and submit for Nimra approval"}
+            </Button>
+            <Button
+              type="submit"
+              value="help"
+              variant="outline"
+              formNoValidate
+              disabled={busy || uploading}
+            >
+              Request help without approving
+            </Button>
+          </div>
+        </section>
+      ) : (
+        <p role="status" className="rounded-lg border bg-card p-4 text-sm">
+          {review.status === "approved"
+            ? "Submitted to Nimra for approval. Your permission is recorded and Nimra will review before publishing."
+            : review.status === "changes_requested"
+              ? "Your request for help was sent to Nimra. They will review the requested corrections."
+              : "Read-only preview. The Owner uses their private property review link to submit changes and permission."}
+        </p>
+      )}
+    </form>
   );
 }

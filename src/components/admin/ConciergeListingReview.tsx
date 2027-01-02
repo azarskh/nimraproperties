@@ -12,6 +12,9 @@ const status = z.object({
   corrections: z.string().nullable(),
   responded_at: z.string().nullable(),
   stale: z.boolean(),
+  owner_changes: z
+    .record(z.string(), z.object({ before: z.unknown(), after: z.unknown() }))
+    .optional(),
 });
 
 export function ConciergeListingReview({
@@ -100,7 +103,7 @@ export function ConciergeListingReview({
           {review.stale
             ? "Draft changed. Prepare a new review."
             : review.status === "approved"
-              ? "Owner approved this draft"
+              ? "Owner submitted this draft for Admin review"
               : review.status === "changes_requested"
                 ? "Owner requested changes"
                 : "Awaiting Owner response"}
@@ -127,6 +130,38 @@ export function ConciergeListingReview({
             Refresh response status
           </Button>
         </div>
+      )}
+      {review?.owner_changes && Object.keys(review.owner_changes).length > 0 && (
+        <details className="rounded-lg border p-3" open>
+          <summary className="cursor-pointer font-medium text-primary">
+            Owner updates for your review ({Object.keys(review.owner_changes).length})
+          </summary>
+          <div className="mt-3 space-y-2">
+            {Object.entries(review.owner_changes).map(([key, change]) => (
+              <div key={key} className="rounded border bg-background p-2 text-sm">
+                <p className="font-medium capitalize">{key.replaceAll("_", " ")}</p>
+                <div className="grid gap-2 sm:grid-cols-2">
+                  <div>
+                    <p className="text-xs text-muted-foreground">Previous</p>
+                    <p className="break-words">
+                      {typeof change.before === "object"
+                        ? JSON.stringify(change.before)
+                        : String(change.before ?? "Not provided")}
+                    </p>
+                  </div>
+                  <div>
+                    <p className="text-xs text-muted-foreground">Owner submitted</p>
+                    <p className="break-words">
+                      {typeof change.after === "object"
+                        ? JSON.stringify(change.after)
+                        : String(change.after ?? "Not provided")}
+                    </p>
+                  </div>
+                </div>
+              </div>
+            ))}
+          </div>
+        </details>
       )}
       {review?.corrections && (
         <p className="whitespace-pre-wrap break-words text-sm">{review.corrections}</p>
