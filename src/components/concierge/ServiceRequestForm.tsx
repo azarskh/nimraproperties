@@ -1,3 +1,4 @@
+import { getCustomerAccess,hasPortal,lastCustomerPortal,type PortalRole } from "@/lib/customer-access";
 import { TermsConsent } from "@/components/TermsConsent";
 import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
@@ -58,6 +59,10 @@ export function ServiceRequestForm({
   );
   const [phone, setPhone] = useState("");
   const [ownerAccount, setOwnerAccount] = useState(false);
+  const [serviceRole,setServiceRole]=useState<PortalRole|null>(null);
+  const [dualRole,setDualRole]=useState(false);
+  const [allowRoleChoice,setAllowRoleChoice]=useState(false);
+  const [roleChoice,setRoleChoice]=useState<PortalRole>();
   const [ownerProfile, setOwnerProfile] = useState<{
     full_name: string;
     email: string;
@@ -81,15 +86,27 @@ export function ServiceRequestForm({
   useEffect(() => {
     if (staff || visualPreview) return;
     let active = true;
+    setOwnerAccount(false);setOwnerProfile(null);setListings([]);setApplications([]);setListingId("");
+    setServiceRole(null);setDualRole(false);setAllowRoleChoice(false);setListingsUnavailable(false);
+    if(roleChoice)setPhone("");
     void (async () => {
       try {
         const {
           data: { session },
         } = await supabase.auth.getSession();
         if (!session || !active) return;
-        const kind = await supabase.rpc("customer_kind");
-        if (kind.error) throw kind.error;
-        if (kind.data !== "seller" || !active) return;
+        const result = await getCustomerAccess();
+        if (result.error) throw result.error;
+        if (!result.data || !active) return;
+        const access=result.data;
+        const path=window.location.pathname;
+        const ownerContext=!!initialProperty || /^\/(owner|seller)(?:\/|$)/.test(path);
+        const seekerContext=/^\/(buyer|seeker)(?:\/|$)/.test(path);
+        const preferred=ownerContext?"seller":seekerContext?"buyer":roleChoice??lastCustomerPortal(session.user.id);
+        const role=preferred&&hasPortal(access,preferred)?preferred:hasPortal(access,"seller")?"seller":hasPortal(access,"buyer")?"buyer":null;
+        setDualRole(access.dual_enabled);setServiceRole(role);
+        setAllowRoleChoice(access.dual_enabled&&access.owner&&access.seeker&&!ownerContext&&!seekerContext);
+        if(role!=="seller")return;
         setOwnerAccount(true);
         const profile = await supabase
           .from("seller_profiles")
@@ -145,7 +162,7 @@ export function ServiceRequestForm({
     return () => {
       active = false;
     };
-  }, [staff, initialProperty]);
+  }, [staff, initialProperty, roleChoice]);
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -181,7 +198,9 @@ export function ServiceRequestForm({
         name: string,
         args: Record<string, unknown>,
       ) => PromiseLike<{ data: unknown; error: unknown }>;
-      const { data, error: failed } = await rpc("submit_concierge_services_with_terms", {
+      const useRole=!staff&&dualRole&&serviceRole;
+      const { data, error: failed } = await rpc(useRole?"submit_concierge_services_with_terms_for_role":"submit_concierge_services_with_terms", {
+        ...(useRole?{p_role:serviceRole==="seller"?"owner":"seeker"}:{}),
         terms_version: NIMRA_TERMS_VERSION,
         accepted_terms: termsAccepted,
         assisted: Boolean(staff),
@@ -225,6 +244,7 @@ export function ServiceRequestForm({
       className="space-y-5 rounded-xl border bg-card p-4 sm:p-6"
       onSubmit={(event) => void submit(event)}
     >
+      {allowRoleChoice && <label className="block space-y-1 text-sm">Request services as<select disabled={busy} value={serviceRole??"seller"} onChange={e=>{setRoleChoice(e.target.value as PortalRole);setTermsAccepted(false);}} className="min-h-10 w-full rounded-md border bg-background px-3"><option value="seller">Owner</option><option value="buyer">Seeker</option></select></label>}
       {staff && (
         <div className="rounded-md border p-3 space-y-2">
           <label className="block space-y-1 text-sm">

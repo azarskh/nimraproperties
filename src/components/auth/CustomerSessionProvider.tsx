@@ -1,3 +1,4 @@
+import { customerRoleFor,lastCustomerPortal } from "@/lib/customer-access";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation, useNavigate } from "@tanstack/react-router";
 import { toast } from "sonner";
@@ -53,7 +54,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
         setBlocked(false);
         toast.info("For your security, please sign in again after 30 days of inactivity.");
         if (needsCustomerSessionCheck(path.current, window.location.search))
-          await navigate({ to: role === "seller" ? "/seller/login" : "/buyer/login", replace: true });
+          await navigate({ to: (lastCustomerPortal(id) ?? role) === "seller" ? "/seller/login" : "/buyer/login", replace: true });
       } catch {
         if (active) setFailed(true);
       } finally {
@@ -102,7 +103,7 @@ export function CustomerSessionProvider({ children }: { children: ReactNode }) {
           return;
         }
         const remembered = customerActivity(id);
-        const kind = await supabase.rpc("customer_kind");
+        const kind = await customerRoleFor(lastCustomerPortal(id));
         if (!active || current !== revision) return;
         if (customerAuthenticationInProgress()) {
           timer = setTimeout(() => void identify(), 100);

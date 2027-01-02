@@ -1,6 +1,7 @@
-import { supabase } from "@/integrations/supabase/client";
+import { CustomerPortalActivation,useCustomerPortalAccess } from "@/components/auth/CustomerPortalSwitch";
+import { customerRoleFor,canActivatePortal,hasPortal,rememberCustomerPortal } from "@/lib/customer-access";
 import { createFileRoute, useNavigate, Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { useState,useEffect,useCallback } from "react";
 import { AuthShell } from "@/components/auth/AuthShell";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { Button } from "@/components/ui/button";
@@ -20,10 +21,18 @@ function Login() {
     [busy, wait] = useState(false),
     [error, set] = useState("");
   const navigate = useNavigate();
+  const portal=useCustomerPortalAccess();
+  const activation=portal && canActivatePortal(portal.access,"buyer");
+  const continueToSeeker=useCallback(()=>{
+    if(returnTo && /^\/(?:properties(?:\/[\w%-]+)?|saved|contact|about|services)?\/?(?:[?#].*)?$/.test(returnTo)&&!returnTo.startsWith("//")) window.location.replace(returnTo);
+    else void navigate({to:"/buyer/dashboard",replace:true});
+  },[returnTo,navigate]);
+  useEffect(()=>{if(portal?.access.dual_enabled&&hasPortal(portal.access,"buyer")){rememberCustomerPortal(portal.id,"buyer");continueToSeeker();}},[portal?.id,portal?.access.seeker,portal?.access.dual_enabled,continueToSeeker]);
+  if(activation)return <AuthShell title="Activate Seeker profile" description="Use your existing Nimra account."><CustomerPortalActivation role="buyer" onActivated={continueToSeeker} /></AuthShell>;
   return (
     <AuthShell
       title={register ? "Create Seeker account" : "Seeker sign in"}
-      description="Save homes and follow your enquiries."
+      description="Save properties and track your visits."
     >
       <form
         className="mt-6 grid gap-4 text-sm font-medium"
@@ -43,19 +52,10 @@ function Login() {
               get("phone"),
               "buyer",
             );
-            const kind = await supabase.rpc("customer_kind");
+            const kind = await customerRoleFor("buyer");
             if (kind.error) throw kind.error;
-            if (kind.data !== "buyer") await navigate({ to: "/buyer/dashboard", replace: true });
-            else
-              window.location.replace(
-                returnTo &&
-                  /^\/(?:properties(?:\/[\w%-]+)?|saved|contact|about|services)?\/?(?:[?#].*)?$/.test(
-                    returnTo,
-                  ) &&
-                  !returnTo.startsWith("//")
-                  ? returnTo
-                  : "/",
-              );
+            if (kind.data === "locked") await navigate({ to: "/buyer/dashboard", replace: true });
+            else if(kind.data==="buyer") continueToSeeker();
           } catch (err) {
             set(
               authMessage(

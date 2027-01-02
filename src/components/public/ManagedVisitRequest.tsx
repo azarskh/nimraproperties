@@ -1,3 +1,5 @@
+import { customerRoleFor } from "@/lib/customer-access";
+import { CustomerPortalActivation } from "@/components/auth/CustomerPortalSwitch";
 import { VisitAccountForm } from "@/components/auth/VisitAccountForm";
 import { TermsConsent } from "@/components/TermsConsent";
 import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
@@ -83,7 +85,7 @@ export function ManagedVisitRequest({
           setAccount("guest");
           return;
         }
-        const { data, error } = await supabase.rpc("customer_kind");
+        const { data, error } = await customerRoleFor("buyer");
         if (alive && data === "buyer" && !error) {
           const contact = await supabase.from("buyer_profiles").select("full_name,phone,email").eq("user_id",sessionData.session.user.id).maybeSingle();
           if (alive) setProfile(contact.data);
@@ -172,7 +174,7 @@ export function ManagedVisitRequest({
         <Button className="w-full" disabled={!profile?.email || visualPreview} onClick={() => setOpen(true)}>Schedule a visit</Button>
       </>}
       {account === "locked" && <Link to="/buyer/dashboard" className="underline">Complete account recovery</Link>}
-      {account === "other" && <p className="text-sm">Sign out of your current account and sign in as a Seeker to schedule a visit.</p>}
+      {account === "other" && <><CustomerPortalActivation role="buyer" onActivated={openAfterAuth} /><p className="text-sm text-muted-foreground">A Seeker profile is needed to schedule a visit.</p></>}
       {account === "error" && <Button variant="outline" onClick={() => retry((n) => n + 1)}>Retry account check</Button>}
       {visualPreview && <p role="status" className="text-sm text-muted-foreground">{visualPreviewNotice}</p>}
     </div>}
@@ -253,10 +255,7 @@ export function ManagedVisitRequest({
               </div>
             )}
             {account === "other" && (
-              <p role="status">
-                Guided visits are booked from a Seeker account. Sign out of your current account
-                before switching.
-              </p>
+              <><CustomerPortalActivation role="buyer" onActivated={()=>retry(n=>n+1)} /><p role="status">A Seeker profile is needed to schedule a visit.</p></>
             )}
             {account === "locked" && (
               <Link to="/buyer/dashboard" className="underline">

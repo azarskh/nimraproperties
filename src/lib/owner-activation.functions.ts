@@ -46,7 +46,7 @@ export const prepareOwnerRecovery = createServerFn({ method: "POST" })
     const { data: admin } = await context.supabase.rpc("is_admin");
     if (!admin) throw new Error("Administrator required.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [user, seller, seeker, roles, active] = await Promise.all([
+    const [user, seller, seeker, roles, active, release] = await Promise.all([
       supabaseAdmin.auth.admin.getUserById(data.target),
       supabaseAdmin
         .from("seller_profiles")
@@ -60,8 +60,17 @@ export const prepareOwnerRecovery = createServerFn({ method: "POST" })
         .maybeSingle(),
       supabaseAdmin.from("user_roles").select("user_id").eq("user_id", data.target),
       supabaseAdmin.rpc("owner_account_active", { account: data.target }),
+      (context.supabase as unknown as { rpc(name: "customer_access"): Promise<{ data: unknown; error: unknown }> }).rpc("customer_access"),
     ]);
     const account = user.data.user;
+    // Dual Owner recovery is permitted only after the database release gate is enabled.
+    // The recovery link changes the shared sign-in; preserve both profiles and existing UID.
+    const dualEnabled =
+      !release.error &&
+      typeof release.data === "object" &&
+      release.data !== null &&
+      !Array.isArray(release.data) &&
+      "dual_enabled" in release.data && release.data.dual_enabled === true;
     if (
       active.error ||
       active.data !== true ||
@@ -70,7 +79,7 @@ export const prepareOwnerRecovery = createServerFn({ method: "POST" })
       seeker.error ||
       roles.error ||
       !seller.data ||
-      seeker.data ||
+      (seeker.data && !dualEnabled) ||
       roles.data?.length ||
       !account?.email
     )

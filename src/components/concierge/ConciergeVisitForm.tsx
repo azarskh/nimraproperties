@@ -1,3 +1,5 @@
+import { customerRoleFor } from "@/lib/customer-access";
+import { CustomerPortalActivation } from "@/components/auth/CustomerPortalSwitch";
 import { VisitAccountForm } from "@/components/auth/VisitAccountForm";
 import { TermsConsent } from "@/components/TermsConsent";
 import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
@@ -40,7 +42,7 @@ export function ConciergeVisitForm({
       const session = await supabase.auth.getSession();
       if (session.error) { if(active) setAccount("error"); return; }
       if (!session.data.session) { if(active) setAccount("guest"); return; }
-      const kind = await supabase.rpc("customer_kind");
+      const kind = await customerRoleFor("buyer");
       if (active) setAccount(kind.error ? "error" : kind.data === "buyer" ? "buyer" : "other");
     })().catch(() => { if(active) setAccount("error"); });
     const { data: listener } = supabase.auth.onAuthStateChange((event) => {
@@ -132,7 +134,7 @@ export function ConciergeVisitForm({
     <h2 className="font-semibold text-primary">Schedule your selected visits</h2>
     {account === "guest" && <VisitAccountForm onAuthenticated={() => setAuthRefresh((n) => n+1)} />}
     {account === "loading" && <p role="status">Checking your account…</p>}
-    {account === "other" && <p role="status">Sign in with your Seeker account to schedule these visits.</p>}
+    {account === "other" && <><CustomerPortalActivation role="buyer" onActivated={()=>setAuthRefresh(n=>n+1)} /><p role="status">A Seeker profile is needed to schedule these visits.</p></>}
     {account === "error" && <Button variant="outline" onClick={() => setAuthRefresh((n) => n+1)}>Retry account check</Button>}
   </section>;
   if (receipt) return <GuidedVisitReceipt receipts={receipt} onDone={onSaved} />;

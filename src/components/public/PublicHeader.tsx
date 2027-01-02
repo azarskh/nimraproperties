@@ -1,3 +1,5 @@
+import { CustomerPortalSwitch,useCustomerPortalAccess } from "@/components/auth/CustomerPortalSwitch";
+import { hasPortal } from "@/lib/customer-access";
 import {
   Dialog,
   DialogContent,
@@ -35,7 +37,8 @@ const NAV = [
 ] as const;
 
 export function PublicHeader() {
-  const { name } = useSaved();
+  const { name: seekerName } = useSaved();
+  const portal=useCustomerPortalAccess();
   const { ready: installReady, installed, requestInstall } = usePwaInstall();
   const returnTo = useLocation({ select: (l) => l.href });
   const auth = (
@@ -47,6 +50,8 @@ export function PublicHeader() {
     </>
   );
   const pathname = useLocation({ select: (l) => l.pathname });
+  const ownerMode=!!portal?.access.dual_enabled && hasPortal(portal.access,"seller") && !/^\/(buyer|seeker)(?:\/|$)/.test(pathname) && (portal.last==="seller"||!hasPortal(portal.access,"buyer"));
+  const name=ownerMode?"Owner account":seekerName;
   const [heroVisible, setHeroVisible] = useState(pathname === "/");
   const [searchOpen, setSearchOpen] = useState(false);
   const [scrolled, setScrolled] = useState(false);
@@ -165,7 +170,7 @@ export function PublicHeader() {
           </a>
           {name ? (
             <>
-              <CustomerNotifications />
+              <CustomerNotifications role={ownerMode?"seller":"buyer"} />
               <DropdownMenu>
                 <DropdownMenuTrigger
                   className={
@@ -188,38 +193,19 @@ export function PublicHeader() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" className="w-56">
                   <DropdownMenuLabel className="truncate">{name}</DropdownMenuLabel>
-                  {[
-                    "My Dashboard",
-                    "My Shortlist",
-                    "My Enquiries",
-                    "My Visits",
-                    "My Brokerage",
-                    "My Profile",
-                    "Change Password",
-                  ].map((label, i) => (
-                    <DropdownMenuItem key={label} asChild>
-                      {i === 1 ? (
-                        <Link to="/saved">{label}</Link>
-                      ) : (
-                        <Link
-                          to="/buyer/dashboard"
-                          search={{
-                            section: [
-                              "home",
-                              "",
-                              "enquiries",
-                              "visits",
-                              "brokerage",
-                              "profile",
-                              "password",
-                            ][i],
-                          }}
-                        >
-                          {label}
-                        </Link>
-                      )}
-                    </DropdownMenuItem>
-                  ))}
+                  {ownerMode ? <>
+                    <DropdownMenuItem asChild><Link to="/seller/dashboard">My Owner dashboard</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link to="/seller/my-properties">My properties</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link to="/seller/profile">My profile</Link></DropdownMenuItem>
+                    <CustomerPortalSwitch target="buyer" menu />
+                  </> : <>
+                    <DropdownMenuItem asChild><Link to="/buyer/dashboard">My Dashboard</Link></DropdownMenuItem>
+                    <DropdownMenuItem asChild><Link to="/saved">My Shortlist</Link></DropdownMenuItem>
+                    {([["My Visits","visits"],["My Brokerage","brokerage"],["My Profile","profile"],["Change Password","password"]] as const).map(([label,section])=>(
+                      <DropdownMenuItem key={section} asChild><Link to="/buyer/dashboard" search={{section}}>{label}</Link></DropdownMenuItem>
+                    ))}
+                    <CustomerPortalSwitch target="seller" menu />
+                  </>}
                   <PwaCustomerMenuItems />
                   <DropdownMenuItem onSelect={() => void supabase.auth.signOut({ scope: "local" })}>
                     Sign Out

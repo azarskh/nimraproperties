@@ -1,3 +1,5 @@
+import { useCustomerPortalAccess } from "@/components/auth/CustomerPortalSwitch";
+import { hasPortal,type PortalRole } from "@/lib/customer-access";
 import { useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { Bell } from "lucide-react";
@@ -40,7 +42,10 @@ function recordPath(item: Tables<"customer_notifications">) {
   }
 }
 
-export function CustomerNotifications() {
+export function CustomerNotifications({role}:{role?:PortalRole}={}) {
+  const portal=useCustomerPortalAccess();
+  const scoped=!!role&&!!portal?.access.dual_enabled&&hasPortal(portal.access,role);
+  const serverRole=role==="seller"?"owner":"seeker";
   const [recipient, setRecipient] = useState<string | undefined>();
   const [open, setOpen] = useState(false);
   const [page, setPage] = useState(0);
@@ -57,25 +62,17 @@ export function CustomerNotifications() {
     });
     return () => data.subscription.unsubscribe();
   }, []);
+  useEffect(()=>{setPage(0);setOpen(false);},[role]);
   const updates = useQuery({
     enabled: !!recipient,
-    queryKey: ["customer-notifications", recipient, page],
+    queryKey: ["customer-notifications", recipient, page,scoped?role:"all"],
     refetchInterval: 30_000,
     queryFn: async () => {
-      const [recent, count] = await Promise.all([
-        supabase
-          .from("customer_notifications")
-          .select("*", { count: "exact" })
-          .eq("recipient_id", recipient!)
-          .order("created_at", { ascending: false })
-          .order("id")
-          .range(page * pageSize, (page + 1) * pageSize - 1),
-        supabase
-          .from("customer_notifications")
-          .select("id", { count: "exact", head: true })
-          .eq("recipient_id", recipient!)
-          .is("read_at", null),
-      ]);
+      const directQuery=()=>supabase.from("customer_notifications").select("*",{count:"exact"}).eq("recipient_id",recipient!);
+      const roleQuery=supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,unknown>,options:{count:"exact";head?:boolean})=>ReturnType<typeof directQuery>;
+      const recentQuery=scoped?roleQuery("customer_notifications_for_role",{p_role:serverRole},{count:"exact"}):directQuery();
+      const countQuery=scoped?roleQuery("customer_notifications_for_role",{p_role:serverRole},{count:"exact",head:true}):supabase.from("customer_notifications").select("id",{count:"exact",head:true}).eq("recipient_id",recipient!);
+      const [recent,count]=await Promise.all([recentQuery.order("created_at",{ascending:false}).order("id").range(page*pageSize,(page+1)*pageSize-1),countQuery.is("read_at",null)]);
       if (recent.error || count.error) throw recent.error ?? count.error;
       return { items: recent.data, total: recent.count ?? 0, unread: count.count ?? 0 };
     },
@@ -87,11 +84,11 @@ export function CustomerNotifications() {
     if (!recipient || saving) return false;
     setSaving(true);
     try {
-      const update = supabase
-        .from("customer_notifications")
-        .update({ read_at: read ? new Date().toISOString() : null })
-        .eq("recipient_id", recipient);
-      const { error } = await (id ? update.eq("id", id) : update.is("read_at", null));
+      const roleMark=supabase.rpc.bind(supabase) as unknown as (name:string,args:Record<string,unknown>)=>PromiseLike<{error:unknown}>;
+      const update=supabase.from("customer_notifications").update({read_at:read?new Date().toISOString():null}).eq("recipient_id",recipient);
+      const {error}=scoped
+        ? await roleMark("mark_customer_notifications_for_role",{p_role:serverRole,notification:id??null,p_read:read})
+        : await (id?update.eq("id",id):update.is("read_at",null));
       if (error) throw error;
       await updates.refetch();
       return true;

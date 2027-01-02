@@ -1,3 +1,5 @@
+import { CustomerPortalSwitch } from "@/components/auth/CustomerPortalSwitch";
+import { customerRoleFor, rememberCustomerPortal, calendarItemsForPortal } from "@/lib/customer-access";
 import { OwnerAgenda } from "@/components/seller/OwnerAgenda";
 import {
   ownerCurrentReview,
@@ -150,7 +152,7 @@ function SellerDashboard() {
       await navigate({ to: "/seller/login" });
       return;
     }
-    const kind = await supabase.rpc("customer_kind");
+    const kind = await customerRoleFor("seller");
     if (kind.error) {
       toast.error("Could not check your account. Please sign in again.");
       await navigate({ to: "/seller/login" });
@@ -162,10 +164,11 @@ function SellerDashboard() {
       return;
     }
     setLocked(false);
-    if (kind.data === "buyer") {
-      await navigate({ to: "/buyer/dashboard" });
+    if (kind.data !== "seller") {
+      await navigate({ to: kind.data === "admin" ? "/admin/dashboard" : "/seller/login" });
       return;
     }
+    rememberCustomerPortal(user.id,"seller");
     const [
       { data: p, error: profileError },
       { data: apps, error: appError },
@@ -180,7 +183,7 @@ function SellerDashboard() {
         .eq("owner_user_id", user.id)
         .order("created_at", { ascending: false }),
       supabase.rpc("my_listings"),
-      supabase.rpc("calendar_items"),
+      calendarItemsForPortal("seller"),
       supabase.rpc("owner_portfolio_activity"),
     ]);
     if (profileError || appError || propertyError)
@@ -500,7 +503,7 @@ function SellerDashboard() {
           </div>
           <OwnerNavigation />
           <div className="flex min-w-0 items-center gap-1">
-            <CustomerNotifications />
+            <CustomerNotifications role="seller" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" aria-label="Open profile menu">
@@ -523,6 +526,7 @@ function SellerDashboard() {
                 <DropdownMenuItem asChild>
                   <Link to="/seller/change-password">Change Password</Link>
                 </DropdownMenuItem>
+                <CustomerPortalSwitch target="buyer" menu />
                 <PwaCustomerMenuItems />
                 <DropdownMenuItem onSelect={() => void signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />

@@ -1,3 +1,5 @@
+import { CustomerPortalActivation,useCustomerPortalAccess } from "@/components/auth/CustomerPortalSwitch";
+import { customerRoleFor,canActivatePortal,hasPortal,rememberCustomerPortal } from "@/lib/customer-access";
 import { PasswordInput } from "@/components/auth/PasswordInput";
 import { sellerAccess, authMessage } from "@/lib/seller-auth";
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
@@ -29,6 +31,8 @@ function SellerLogin() {
   const [fullName, setFullName] = useState("");
   const [phone, setPhone] = useState("");
   const [busy, setBusy] = useState(false);
+  const portal=useCustomerPortalAccess();
+  const activation=portal && canActivatePortal(portal.access,"seller");
   const continueToOwnerPage = useCallback(async () => {
     if (service === "photography") await navigate({ to: "/seller/photoshoots" });
     else if (service) await navigate({ to: "/seller/assistance", search: { service } });
@@ -41,7 +45,7 @@ function SellerLogin() {
     void (async () => {
       const { data } = await supabase.auth.getSession();
       if (!active || !data.session) return;
-      const kind = await supabase.rpc("customer_kind");
+      const kind = await customerRoleFor("seller");
       if (active && kind.data === "seller") await continueToOwnerPage();
     })().catch(() => {});
     return () => {
@@ -49,12 +53,15 @@ function SellerLogin() {
     };
   }, [continueToOwnerPage, service]);
 
+  useEffect(()=>{if(portal?.access.dual_enabled&&hasPortal(portal.access,"seller")){rememberCustomerPortal(portal.id,"seller");void continueToOwnerPage();}},[portal?.id,portal?.access.owner,portal?.access.dual_enabled,continueToOwnerPage]);
   async function submit(e: React.FormEvent) {
     e.preventDefault();
     if (busy) return;
     setBusy(true);
     try {
       await sellerAccess(mode, email, password, fullName, phone);
+      const access=await customerRoleFor("seller");
+      if(access.data!=="seller" && access.data!=="locked") return;
       if (mode === "signup") toast.success("Your Owner account is ready.");
       await continueToOwnerPage();
     } catch (error) {
@@ -69,6 +76,7 @@ function SellerLogin() {
     }
   }
 
+  if(activation)return <AuthShell title="Activate Owner profile" description="Use your existing Nimra account."><CustomerPortalActivation role="seller" onActivated={()=>void continueToOwnerPage()} /></AuthShell>;
   return (
     <AuthShell
       title={mode === "signin" ? "Owner sign in" : "Create your Owner account"}

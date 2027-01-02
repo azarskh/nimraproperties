@@ -1,3 +1,4 @@
+import { CustomerPortalSwitch } from "@/components/auth/CustomerPortalSwitch";
 import { Link, useLocation } from "@tanstack/react-router";
 import { Building2, CalendarDays, Heart, LayoutDashboard } from "lucide-react";
 import { AccountDock, dockLinkClass } from "./account-dock";
@@ -10,6 +11,7 @@ export function OwnerDock() {
     <AccountDock
       label="Owner navigation"
       more={[
+        <CustomerPortalSwitch target="buyer" />,
         <Link to="/seller/photoshoots" className={moreLink}>
           My Photoshoots
         </Link>,
@@ -51,9 +53,7 @@ export function SeekerDock({ section }: { section?: string | undefined }) {
     <AccountDock
       label="Seeker navigation"
       more={[
-        <Link to="/buyer/dashboard" search={{ section: "enquiries" }} className={moreLink}>
-          My Enquiries
-        </Link>,
+        <CustomerPortalSwitch target="seller" />,
         <Link to="/buyer/dashboard" search={{ section: "brokerage" }} className={moreLink}>
           Brokerage History
         </Link>,

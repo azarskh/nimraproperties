@@ -1,3 +1,5 @@
+import { CustomerPortalActivation,useCustomerPortalAccess } from "@/components/auth/CustomerPortalSwitch";
+import { customerRoleFor,canActivatePortal } from "@/lib/customer-access";
 import { TermsConsent } from "@/components/TermsConsent";
 import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
 import { useBlankFormTracking } from "@/lib/shared-form-tracking";
@@ -172,6 +174,8 @@ function ListProperty() {
   const [amenities, setAmenities] = useState<string[]>([]);
   const [photoPreviews, setPhotoPreviews] = useState<Record<string, string>>({});
   const [accountStep, setAccountStep] = useState(false);
+  const portal=useCustomerPortalAccess();
+  const needsOwnerActivation=!!portal&&canActivatePortal(portal.access,"seller");
   const [accountMode, setAccountMode] = useState<"signup" | "signin">("signup");
   const [accountEmail, setAccountEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -354,7 +358,7 @@ function ListProperty() {
       const { data, error } = await supabase.auth.getSession();
       if (error) throw error;
       if (data.session) {
-        const kind = await supabase.rpc("customer_kind");
+        const kind = await customerRoleFor("seller");
         if (kind.error) throw kind.error;
         if (kind.data === "seller") {
           await submitProperty(data.session.user.id, data.session.user.email);
@@ -390,13 +394,14 @@ function ListProperty() {
         f.owner_name,
         f.owner_phone,
       );
-      const kind = await supabase.rpc("customer_kind");
+      const kind = await customerRoleFor("seller");
       if (kind.data === "locked") {
         toast.error("Change your temporary password in your dashboard first.");
         await navigate({ to: "/seller/dashboard" });
         return;
       }
       setAccountMode("signin");
+      if(kind.data!=="seller"){setPassword("");setAccountStep(true);return;}
       await submitProperty(id);
     } catch (error) {
       toast.error(
@@ -738,6 +743,8 @@ function ListProperty() {
                   </p>
                 )}
               </>
+            ) : needsOwnerActivation ? (
+              <CustomerPortalActivation role="seller" inline initialName={f.owner_name} initialPhone={f.owner_phone} onActivated={()=>void submitAsCurrentOwner()} />
             ) : (
               <>
                 <div className="rounded-lg bg-secondary/60 p-4 text-sm md:col-span-2">
