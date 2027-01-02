@@ -31,7 +31,17 @@ describe("public page reveal", () => {
     expect(observe).toHaveBeenCalledWith(first);
     act(() =>
       callback?.(
-        [{ isIntersecting: true, target: first } as IntersectionObserverEntry],
+        [
+          {
+            isIntersecting: true,
+            target: first,
+            boundingClientRect: first.getBoundingClientRect(),
+            intersectionRatio: 1,
+            intersectionRect: first.getBoundingClientRect(),
+            rootBounds: null,
+            time: 0,
+          },
+        ],
         {} as IntersectionObserver,
       ),
     );

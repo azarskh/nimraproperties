@@ -47,6 +47,13 @@ export function PublicHeader() {
   const pathname = useLocation({ select: (l) => l.pathname });
   const [heroVisible, setHeroVisible] = useState(pathname === "/");
   const [searchOpen, setSearchOpen] = useState(false);
+  const [scrolled, setScrolled] = useState(false);
+  useEffect(() => {
+    const update = () => setScrolled(window.scrollY > 32);
+    update();
+    window.addEventListener("scroll", update, { passive: true });
+    return () => window.removeEventListener("scroll", update);
+  }, [pathname]);
   useEffect(() => {
     const hero = pathname === "/" && document.getElementById("home-hero");
     if (!hero || typeof IntersectionObserver === "undefined") {
@@ -62,6 +69,13 @@ export function PublicHeader() {
     observer.observe(hero);
     return () => observer.disconnect();
   }, [pathname]);
+  const glass = pathname === "/" && heroVisible && !scrolled;
+  const navText = glass
+    ? "text-white hover:text-white/85 focus-visible:ring-white"
+    : "text-foreground hover:text-primary";
+  const activeNavText = glass
+    ? "text-white underline underline-offset-8 decoration-white/75"
+    : "text-primary underline underline-offset-8 decoration-gold";
   const showSearch = pathname !== "/" || !heroVisible || searchOpen;
   const searchControl = (
     <Dialog open={searchOpen} onOpenChange={setSearchOpen}>
@@ -89,29 +103,27 @@ export function PublicHeader() {
     <header
       className={
         "sticky top-0 z-40 motion-safe:transition-colors motion-safe:duration-300 " +
-        (pathname === "/" && heroVisible
-          ? "bg-transparent px-3 pt-1 sm:px-6"
-          : "border-b bg-card/95 backdrop-blur")
+        (glass ? "bg-transparent px-3 pt-1 sm:px-6" : "border-b bg-white")
       }
     >
       <div
         className={
           "mx-auto flex h-16 max-w-[88rem] items-center gap-2 px-3 sm:gap-4 sm:px-4 md:h-[72px] md:px-6 " +
-          (pathname === "/" && heroVisible
-            ? "rounded-full border border-white/70 bg-card/95 shadow-sm backdrop-blur-md"
+          (glass
+            ? "hero-frosted-surface rounded-full border border-white/35 text-white shadow-sm"
             : "")
         }
       >
         <Link to="/" className="min-w-0 max-[380px]:[&_img+span]:hidden">
-          <Logo className="h-10 md:h-12" />
+          <Logo className="h-10 md:h-12" inverse={glass} />
         </Link>
         <div className="ml-auto flex items-center gap-1 md:mx-auto md:gap-3">
           <nav className="hidden items-center gap-4 lg:flex xl:gap-7" aria-label="Main navigation">
             <Link
               to="/properties"
-              className="text-sm font-medium hover:text-primary"
+              className={"text-sm font-medium " + navText}
               activeProps={{
-                className: "text-primary underline underline-offset-8 decoration-gold",
+                className: activeNavText,
               }}
             >
               Explore Properties
@@ -119,18 +131,18 @@ export function PublicHeader() {
             <Link
               to="/property-help"
               search={{ properties: "" }}
-              className="whitespace-nowrap text-sm font-medium hover:text-primary"
+              className={"whitespace-nowrap text-sm font-medium " + navText}
               activeProps={{
-                className: "text-primary underline underline-offset-8 decoration-gold",
+                className: activeNavText,
               }}
             >
               Find for me
             </Link>
             <Link
               to="/services"
-              className="text-sm font-medium hover:text-primary"
+              className={"text-sm font-medium " + navText}
               activeProps={{
-                className: "text-primary underline underline-offset-8 decoration-gold",
+                className: activeNavText,
               }}
             >
               Services
@@ -147,14 +159,17 @@ export function PublicHeader() {
             className="flex items-center gap-2 text-sm text-foreground"
             aria-label="Chat on WhatsApp"
           >
-            <WhatsAppIcon className="h-6 w-6 text-whatsapp" />
+            <WhatsAppIcon className={"h-6 w-6 " + (glass ? "text-white" : "text-whatsapp")} />
           </a>
           {name ? (
             <>
               <CustomerNotifications />
               <DropdownMenu>
                 <DropdownMenuTrigger
-                  className="flex items-center gap-2 rounded-full text-sm font-semibold text-primary"
+                  className={
+                    "flex items-center gap-2 rounded-full text-sm font-semibold " +
+                    (glass ? "text-white" : "text-primary")
+                  }
                   aria-label={"Profile for " + name}
                 >
                   <span className="grid size-9 place-items-center rounded-full bg-primary text-primary-foreground">
@@ -227,7 +242,10 @@ export function PublicHeader() {
             <SheetTrigger asChild>
               <button
                 type="button"
-                className="grid size-10 place-items-center rounded-md text-primary hover:bg-secondary"
+                className={
+                  "grid size-10 place-items-center rounded-md " +
+                  (glass ? "text-white hover:bg-white/20" : "text-primary hover:bg-secondary")
+                }
                 aria-label="Open menu"
               >
                 <Menu className="h-6 w-6" />
