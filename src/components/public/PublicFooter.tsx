@@ -1,6 +1,7 @@
 import { Link } from "@tanstack/react-router";
 import { Mail, Phone } from "lucide-react";
 import { Logo } from "@/components/brand/Logo";
+import { InstallApp } from "./InstallApp";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
 import { CONTACT, telHref, waHref } from "@/lib/constants";
 
@@ -13,6 +14,7 @@ export function PublicFooter() {
           <p className="mt-3 max-w-sm text-sm text-muted-foreground">
             Verified properties across Pune with end-to-end support for buyers, tenants and owners.
           </p>
+          <InstallApp />
         </div>
         <div>
           <h3 className="text-sm font-semibold text-primary">Explore</h3>
