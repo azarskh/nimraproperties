@@ -7,6 +7,7 @@ import { Button } from "@/components/ui/button";
 import { Textarea } from "@/components/ui/textarea";
 import { toast } from "sonner";
 import { StatusBadge } from "@/components/ui/status-badge";
+import { AdminContactActions } from "@/components/admin/AdminContactActions";
 export const Route = createFileRoute("/admin/enquiries/$leadId")({ component: LeadDetail });
 function LeadDetail() {
   const { leadId } = Route.useParams();
@@ -37,7 +38,7 @@ function LeadDetail() {
             {lead.ref_code} · {lead.name}
           </h1>
           <div className="mt-2 flex flex-wrap items-center gap-2 text-sm text-muted-foreground">
-            <span>{lead.buyer_id ? "Registered buyer" : "Guest contact"}</span>
+            <span>{lead.buyer_id ? "Registered Seeker" : "Guest contact"}</span>
             <span>· {lead.kind === "interest" ? "Interest" : "Enquiry"}</span>
             <span>
               · Received{" "}
@@ -46,11 +47,19 @@ function LeadDetail() {
             <StatusBadge status={lead.status} />
           </div>
           <section className="mt-6 rounded-xl border bg-card p-5">
-            <h2 className="font-semibold">Contact and property</h2>
+            <h2 className="font-semibold text-primary">Enquiry details</h2>
             <p>
               {lead.email} · {lead.phone}
             </p>
             <p>Property {lead.property_ref || "General enquiry"}</p>
+            <div className="mt-3">
+              <AdminContactActions
+                phone={lead.phone}
+                showNumber={false}
+                path="/property-help"
+                message={`Hello ${lead.name}, Nimra Properties received your ${lead.kind} (${lead.ref_code}). We will be happy to help.`}
+              />
+            </div>
             <p className="mt-4 whitespace-pre-wrap">{lead.message}</p>
           </section>
           <form
@@ -75,6 +84,7 @@ function LeadDetail() {
               }
             }}
           >
+            <h2 className="font-semibold text-primary">Follow-up</h2>
             <label className="block">
               Follow-up status
               <select

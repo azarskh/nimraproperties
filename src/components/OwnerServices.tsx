@@ -66,7 +66,9 @@ export function OwnerServices({
   admin = false,
   properties = [],
   initialService,
+  settingsSection = "all",
 }: {
+  settingsSection?: "all" | "catalogue" | "agreements";
   appointment?: string;
   initialService?: string | undefined;
   admin?: boolean;
@@ -100,7 +102,7 @@ export function OwnerServices({
   const historyPage = useRecordPage(historyRows);
   useEffect(() => {
     let active = true;
-    if (admin && !appointment) {
+    if (admin && !appointment && settingsSection !== "catalogue") {
       void supabase.rpc("owner_listing_terms").then(({ data }) => {
         const parsed = z.object({ version: z.string(), text: z.string() }).safeParse(data);
         if (active) setOwnerTerms(parsed.success ? parsed.data : null);
@@ -122,7 +124,7 @@ export function OwnerServices({
     return () => {
       active = false;
     };
-  }, [admin, appointment, revision]);
+  }, [admin, appointment, revision, settingsSection]);
 
   async function save(action: () => PromiseLike<{ error: unknown }>, message: string) {
     if (busy) return false;
@@ -157,7 +159,11 @@ export function OwnerServices({
   return (
     <section className="my-5 space-y-3 rounded-lg border bg-card p-4">
       <h2 className="text-lg font-semibold text-primary">
-        {admin && appointment ? "Service enquiry" : "Property services"}
+        {admin && appointment
+          ? "Service enquiry"
+          : settingsSection === "agreements"
+            ? "Agreement settings"
+            : "Property services"}
       </h2>
       {!admin && !appointment && (
         <>
@@ -247,8 +253,8 @@ export function OwnerServices({
           )}
         </>
       )}
-      {admin && !appointment && (
-        <details>
+      {admin && !appointment && settingsSection !== "agreements" && (
+        <details open={settingsSection === "catalogue"}>
           <summary className="cursor-pointer font-medium">
             Manage service availability and indicative pricing
           </summary>
@@ -306,8 +312,8 @@ export function OwnerServices({
           </div>
         </details>
       )}
-      {admin && !appointment && (
-        <details>
+      {admin && !appointment && settingsSection !== "catalogue" && (
+        <details open={settingsSection === "agreements"}>
           <summary className="cursor-pointer font-medium">Owner brokerage agreement</summary>
           <form
             className="mt-2 space-y-2"

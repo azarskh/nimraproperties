@@ -7,6 +7,8 @@ const lineSchema = z.array(
   z.object({
     id: z.string(),
     concierge_request_id: z.string().nullable(),
+    property_id: z.string().nullable().optional(),
+    owner_id: z.string().nullable().optional(),
     service_code: z.string(),
     status: z.string(),
     request_notes: z.string(),
@@ -23,6 +25,7 @@ const appointmentSchema = z.array(
     service_status: z.string().nullable().optional(),
     reference: z.string().nullable().optional(),
     owner: z.string().nullable().optional(),
+    property_id: z.string().nullable().optional(),
     buyer: z.string().nullable().optional(),
     locality: z.string().nullable().optional(),
     start: z.string().nullable().optional(),
@@ -53,6 +56,10 @@ export type ServiceIndexEntry = {
   location: string;
   source: string;
   phone: string;
+  propertyId: string | null;
+  propertyTitle: string;
+  ownerId: string | null;
+  ownerName: string;
   lines: ServiceIndexLine[];
   created: string;
   updated: string;
@@ -96,32 +103,50 @@ export function buildServiceRequestIndex(
     })),
   ];
   const entries: ServiceIndexEntry[] = allParents.map((parent) => {
-    const items = lines
-      .filter((x) => x.concierge_request_id === parent.id)
-      .map((x) => {
-        parentByAppointment[x.id] = parent.id;
-        const a = byId.get(x.id);
-        return {
-          id: x.id,
-          title: titles[x.service_code] ?? x.service_code.replaceAll("_", " "),
-          status: x.status,
-          appointmentStatus: a?.status ?? x.status,
-          notes: x.request_notes,
-          start: a?.start ?? null,
-          created: x.created_at ?? a?.created_at ?? "",
-          updated: x.updated_at ?? a?.updated_at ?? x.created_at ?? "",
-          payment: a?.payment ?? null,
-        };
-      });
+    const linkedLines = lines.filter((x) => x.concierge_request_id === parent.id);
+    const propertyIds = [
+      ...new Set(
+        linkedLines
+          .flatMap((x) => [x.property_id, byId.get(x.id)?.property_id])
+          .filter((v): v is string => Boolean(v)),
+      ),
+    ];
+    const ownerIds = [
+      ...new Set(linkedLines.map((x) => x.owner_id).filter((v): v is string => Boolean(v))),
+    ];
+    const propertyId = propertyIds.length === 1 ? propertyIds[0]! : null;
+    const ownerId = ownerIds.length === 1 ? ownerIds[0]! : null;
+    const propertyAppointment = linkedLines
+      .map((x) => byId.get(x.id))
+      .find((a) => propertyId && a?.property_id === propertyId);
+    const items = linkedLines.map((x) => {
+      parentByAppointment[x.id] = parent.id;
+      const a = byId.get(x.id);
+      return {
+        id: x.id,
+        title: titles[x.service_code] ?? x.service_code.replaceAll("_", " "),
+        status: x.status,
+        appointmentStatus: a?.status ?? x.status,
+        notes: x.request_notes,
+        start: a?.start ?? null,
+        created: x.created_at ?? a?.created_at ?? "",
+        updated: x.updated_at ?? a?.updated_at ?? x.created_at ?? "",
+        payment: a?.payment ?? null,
+      };
+    });
     return {
       id: parent.id,
       kind: "current",
       reference: parent.reference,
       title: parent.full_name,
       contact: parent.full_name,
-      location: parent.location,
+      location: propertyAppointment?.locality ?? parent.location,
       source: parent.source,
       phone: parent.phone,
+      propertyId,
+      propertyTitle: propertyAppointment?.title ?? "",
+      ownerId,
+      ownerName: ownerId ? (propertyAppointment?.owner ?? parent.full_name) : "",
       lines: items,
       created:
         items
@@ -149,6 +174,10 @@ export function buildServiceRequestIndex(
       location: a.locality ?? "",
       source: "Earlier request",
       phone: "",
+      propertyId: line?.property_id ?? a.property_id ?? null,
+      propertyTitle: a.property_id ? (a.title ?? "") : "",
+      ownerId: line?.owner_id ?? null,
+      ownerName: a.owner ?? "",
       created: a.created_at ?? line?.created_at ?? "",
       updated: a.updated_at ?? line?.updated_at ?? "",
       lines: [
@@ -167,6 +196,82 @@ export function buildServiceRequestIndex(
     });
   }
   return { entries, parentByAppointment };
+}
+
+export type ServiceRequestGroup = {
+  key: string;
+  propertyId: string | null;
+  propertyTitle: string;
+  location: string;
+  ownerName: string;
+  contact: string;
+  phone: string;
+  entries: ServiceIndexEntry[];
+};
+
+export function serviceLineStage(
+  line: ServiceIndexLine,
+): "completed" | "scheduled" | "closed" | "pending" {
+  if (line.appointmentStatus === "completed") return "completed";
+  if (
+    ["cancelled", "no_show"].includes(line.appointmentStatus) ||
+    ["cancelled", "declined", "rejected", "closed"].includes(line.status)
+  )
+    return "closed";
+  if (line.appointmentStatus === "scheduled") return "scheduled";
+  return "pending";
+}
+
+export function serviceProgress(lines: ServiceIndexLine[]) {
+  const counts = { total: lines.length, completed: 0, scheduled: 0, closed: 0, pending: 0 };
+  for (const line of lines) counts[serviceLineStage(line)]++;
+  return counts;
+}
+
+// Never merge unrelated free-text addresses or similarly named people.
+export function serviceRequestGroupKey(entry: ServiceIndexEntry) {
+  const ownerKey = entry.ownerId
+    ? "owner:" + entry.ownerId
+    : entry.parent?.contact_id
+      ? "contact:" + entry.parent.contact_id
+      : null;
+  return entry.propertyId && ownerKey
+    ? "property:" + entry.propertyId + ":" + ownerKey
+    : "request:" + entry.kind + ":" + entry.id;
+}
+
+export function groupServiceRequests(
+  all: ServiceIndexEntry[],
+  matching: ServiceIndexEntry[] = all,
+): ServiceRequestGroup[] {
+  const byKey = new Map<string, ServiceRequestGroup>();
+  for (const entry of all) {
+    const key = serviceRequestGroupKey(entry);
+    const existing = byKey.get(key);
+    if (existing) {
+      existing.entries.push(entry);
+      if (!existing.phone && entry.phone) existing.phone = entry.phone;
+      if (!existing.ownerName && entry.ownerName) existing.ownerName = entry.ownerName;
+      if (!existing.propertyTitle && entry.propertyTitle)
+        existing.propertyTitle = entry.propertyTitle;
+    } else {
+      byKey.set(key, {
+        key,
+        propertyId: entry.propertyId,
+        propertyTitle: entry.propertyTitle,
+        location: entry.location,
+        ownerName: entry.ownerName,
+        contact: entry.contact,
+        phone: entry.phone,
+        entries: [entry],
+      });
+    }
+  }
+  const visibleKeys = [...new Set(matching.map(serviceRequestGroupKey))];
+  return visibleKeys.flatMap((key) => {
+    const group = byKey.get(key);
+    return group ? [group] : [];
+  });
 }
 export type ServiceIndexFilter = {
   query: string;
@@ -198,6 +303,8 @@ export function filterServiceRequests(entries: ServiceIndexEntry[], filters: Ser
         entry.location,
         entry.source,
         entry.phone,
+        entry.propertyTitle,
+        entry.ownerName,
         ...entry.lines.flatMap((x) => [x.title, x.notes]),
       ].some((x) => x.toLowerCase().includes(search));
       // Status and appointment-date conditions must match the same line.

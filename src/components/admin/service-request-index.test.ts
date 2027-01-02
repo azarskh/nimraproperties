@@ -2,6 +2,8 @@ import { describe, it, expect } from "vitest";
 import {
   buildServiceRequestIndex,
   filterServiceRequests,
+  groupServiceRequests,
+  serviceProgress,
   serviceIndexDefaults,
 } from "./service-request-index";
 const parent = {
@@ -85,6 +87,39 @@ describe("Service request index", () => {
       line1: "parent",
       line2: "parent",
       "missing-parent-line": "older-parent",
+    });
+  });
+  it("groups separate requests only by explicit linked property and owner and retains complete group progress", () => {
+    const { entries } = buildServiceRequestIndex([parent], records, catalogue, appointments);
+    const first = entries.find((x) => x.id === "parent")!;
+    const linked = {
+      ...first,
+      propertyId: "property-A",
+      propertyTitle: "Palladium Plus",
+      ownerId: "owner-A",
+    };
+    const second = {
+      ...linked,
+      id: "second",
+      reference: "CS-002",
+      lines: [
+        { ...linked.lines[0]!, id: "third-line", status: "closed", appointmentStatus: "completed" },
+      ],
+    };
+    const anotherOwner = { ...second, id: "third", ownerId: "owner-B" };
+    const unlinked = { ...second, id: "fourth", propertyId: null };
+    const groups = groupServiceRequests(
+      [linked, second, anotherOwner, unlinked],
+      [second, anotherOwner, unlinked],
+    );
+    expect(groups).toHaveLength(3);
+    expect(groups[0]?.entries.map((e) => e.id)).toEqual(["parent", "second"]);
+    expect(serviceProgress(groups[0]!.entries.flatMap((e) => e.lines))).toEqual({
+      total: 3,
+      completed: 1,
+      scheduled: 1,
+      closed: 0,
+      pending: 1,
     });
   });
   it("searches reference, contact and service and uses same-line status / date matching", () => {

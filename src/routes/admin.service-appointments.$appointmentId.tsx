@@ -4,6 +4,7 @@ import { AdminShell } from "@/components/admin/AdminShell";
 import { OwnerServices } from "@/components/OwnerServices";
 import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { Appointments } from "@/components/Appointments";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/admin/service-appointments/$appointmentId")({
   component: ServiceAppointment,
@@ -83,9 +84,22 @@ function Workspace({ appointment }: { appointment: string }) {
           <h1 className="mt-4 text-3xl font-semibold text-primary">
             Service / listing assistance details
           </h1>
-          <OwnerServices admin appointment={appointment} />
-          <Appointments role="admin" kind="assistance" focusId={appointment} />
-          <AppointmentFollowups appointment={appointment} />
+          <Tabs defaultValue="service" className="mt-4">
+            <TabsList className="flex h-auto flex-wrap justify-start">
+              <TabsTrigger value="service">Service details</TabsTrigger>
+              <TabsTrigger value="appointment">Schedule</TabsTrigger>
+              <TabsTrigger value="followup">Follow-up</TabsTrigger>
+            </TabsList>
+            <TabsContent value="service">
+              <OwnerServices admin appointment={appointment} />
+            </TabsContent>
+            <TabsContent value="appointment">
+              <Appointments role="admin" kind="assistance" focusId={appointment} />
+            </TabsContent>
+            <TabsContent value="followup">
+              <AppointmentFollowups appointment={appointment} />
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </>

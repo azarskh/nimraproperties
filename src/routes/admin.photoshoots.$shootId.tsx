@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { AppointmentFollowups } from "@/components/admin/AppointmentFollowups";
 import { Appointments } from "@/components/Appointments";
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { supabase } from "@/integrations/supabase/client";
 export const Route = createFileRoute("/admin/photoshoots/$shootId")({ component: Photoshoot });
 function Photoshoot() {
@@ -62,8 +63,18 @@ function PhotoshootWorkspace({ shootId }: { shootId: string }) {
       ) : (
         <>
           <h1 className="mt-4 text-3xl font-semibold text-primary">Photoshoot details</h1>
-          <Appointments role="admin" kind="shoot" focusId={shootId} />
-          <AppointmentFollowups appointment={shootId} />
+          <Tabs defaultValue="appointment" className="mt-4">
+            <TabsList className="flex h-auto flex-wrap justify-start">
+              <TabsTrigger value="appointment">Appointment</TabsTrigger>
+              <TabsTrigger value="followup">Follow-up</TabsTrigger>
+            </TabsList>
+            <TabsContent value="appointment">
+              <Appointments role="admin" kind="shoot" focusId={shootId} />
+            </TabsContent>
+            <TabsContent value="followup">
+              <AppointmentFollowups appointment={shootId} />
+            </TabsContent>
+          </Tabs>
         </>
       )}
     </>
