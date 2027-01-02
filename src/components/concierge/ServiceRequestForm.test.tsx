@@ -2,7 +2,11 @@ import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { beforeEach, expect, it, vi } from "vitest";
 import { ServiceRequestForm } from "./ServiceRequestForm";
 
-const { rpc, getSession } = vi.hoisted(() => ({ rpc: vi.fn(), getSession: vi.fn() }));
+const { rpc, getSession, applications } = vi.hoisted(() => ({
+  rpc: vi.fn(),
+  getSession: vi.fn(),
+  applications: vi.fn(),
+}));
 vi.mock("@/integrations/supabase/client", () => ({
   supabase: {
     rpc,
@@ -10,6 +14,7 @@ vi.mock("@/integrations/supabase/client", () => ({
     from: () => ({
       select: () => ({
         eq: () => ({
+          in: () => ({ is: applications }),
           maybeSingle: () =>
             Promise.resolve({
               data: {
@@ -34,6 +39,7 @@ vi.mock("@/lib/visual-preview", () => ({ visualPreview: false, visualPreviewNoti
 
 beforeEach(() => {
   rpc.mockReset();
+  applications.mockResolvedValue({ data: [], error: null });
   getSession.mockResolvedValue({ data: { session: null } });
 });
 
@@ -194,4 +200,59 @@ it("Owner can explicitly enter private unlisted property without creating a list
     "my_listings",
     "submit_concierge_services_with_terms",
   ]);
+});
+
+it("Owner can select an application-only pending property without submitting a new listing", async () => {
+  ownerFixture();
+  const appId = "12345678-1234-4234-8234-123456789abf";
+  applications.mockResolvedValue({
+    data: [
+      {
+        id: appId,
+        ref_code: "APP-PRIVATE-01",
+        title: "Awaiting approval apartment",
+        locality: "Lohegaon",
+        status: "under_verification",
+        property_id: null,
+      },
+      {
+        id: "12345678-1234-4234-8234-123456789ac0",
+        ref_code: "APP-CONVERTED",
+        title: "Already linked",
+        locality: "Pune",
+        status: "under_verification",
+        property_id: publishedId,
+      },
+      {
+        id: "12345678-1234-4234-8234-123456789ac1",
+        ref_code: "APP-REJECTED",
+        title: "Rejected property",
+        locality: "Pune",
+        status: "rejected",
+        property_id: null,
+      },
+    ],
+    error: null,
+  });
+  const saved = vi.fn();
+  render(<ServiceRequestForm initial="cleaning" initialProperty={appId} onSaved={saved} />);
+  const select = await screen.findByLabelText("Which property needs the service?");
+  expect(select).toHaveValue("application:" + appId);
+  expect(
+    screen.getByRole("option", { name: /Awaiting approval apartment.*pending approval/ }),
+  ).toBeTruthy();
+  expect(screen.queryByRole("option", { name: /Already linked|Rejected property/ })).toBeNull();
+  expect(screen.queryByLabelText("Property type")).toBeNull();
+  consentAndWork();
+  await waitFor(() => expect(saved).toHaveBeenCalled());
+  expect(rpc).toHaveBeenCalledWith(
+    "submit_concierge_services_with_terms",
+    expect.objectContaining({
+      form: expect.objectContaining({
+        property_id: null,
+        application_id: appId,
+        location: "APP-PRIVATE-01, Awaiting approval apartment, Lohegaon",
+      }),
+    }),
+  );
 });

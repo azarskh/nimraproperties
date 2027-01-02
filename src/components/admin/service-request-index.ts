@@ -57,6 +57,7 @@ export type ServiceIndexEntry = {
   source: string;
   phone: string;
   propertyId: string | null;
+  applicationId?: string | null;
   propertyTitle: string;
   ownerId: string | null;
   ownerName: string;
@@ -144,7 +145,10 @@ export function buildServiceRequestIndex(
       source: parent.source,
       phone: parent.phone,
       propertyId,
-      propertyTitle: propertyAppointment?.title ?? "",
+      applicationId: "application_id" in parent ? (parent.application_id ?? null) : null,
+      propertyTitle:
+        propertyAppointment?.title ??
+        ("application_title" in parent ? (parent.application_title ?? "") : ""),
       ownerId,
       ownerName: ownerId ? (propertyAppointment?.owner ?? parent.full_name) : "",
       lines: items,
@@ -201,6 +205,7 @@ export function buildServiceRequestIndex(
 export type ServiceRequestGroup = {
   key: string;
   propertyId: string | null;
+  applicationId?: string | null;
   propertyTitle: string;
   location: string;
   ownerName: string;
@@ -237,7 +242,9 @@ export function serviceRequestGroupKey(entry: ServiceIndexEntry) {
       : null;
   return entry.propertyId && ownerKey
     ? "property:" + entry.propertyId + ":" + ownerKey
-    : "request:" + entry.kind + ":" + entry.id;
+    : entry.applicationId && ownerKey
+      ? "application:" + entry.applicationId + ":" + ownerKey
+      : "request:" + entry.kind + ":" + entry.id;
 }
 
 export function groupServiceRequests(
@@ -258,6 +265,7 @@ export function groupServiceRequests(
       byKey.set(key, {
         key,
         propertyId: entry.propertyId,
+        applicationId: entry.applicationId ?? null,
         propertyTitle: entry.propertyTitle,
         location: entry.location,
         ownerName: entry.ownerName,

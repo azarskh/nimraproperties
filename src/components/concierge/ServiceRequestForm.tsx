@@ -17,7 +17,24 @@ const listingSchema = z.object({
   title: z.string(),
   locality: z.string().nullable(),
   status: z.string(),
+  application_id: z.string().nullable().optional(),
 });
+const pendingStatuses = [
+  "pending_review",
+  "under_verification",
+  "changes_requested",
+  "awaiting_payment",
+  "ready_to_publish",
+];
+const applicationSchema = z.object({
+  id: z.string().uuid(),
+  ref_code: z.string().nullable(),
+  title: z.string(),
+  locality: z.string().nullable(),
+  status: z.string(),
+  property_id: z.string().nullable(),
+});
+type OwnedApplication = z.infer<typeof applicationSchema>;
 type OwnedListing = z.infer<typeof listingSchema>;
 
 export function ServiceRequestForm({
@@ -55,9 +72,11 @@ export function ServiceRequestForm({
   const [error, setError] = useState("");
   const request = useRef<{ key: string; token: string } | null>(null);
   const [listings, setListings] = useState<OwnedListing[]>([]);
+  const [applications, setApplications] = useState<OwnedApplication[]>([]);
   const [listingId, setListingId] = useState("");
   const [listingsUnavailable, setListingsUnavailable] = useState(false);
   const listing = listings.find((item) => item.id === listingId);
+  const application = applications.find((item) => "application:" + item.id === listingId);
 
   useEffect(() => {
     if (staff || visualPreview) return;
@@ -81,17 +100,42 @@ export function ServiceRequestForm({
           setOwnerProfile(profile.data);
           setPhone((prior) => prior || profile.data!.phone);
         }
-        const { data, error } = await supabase.rpc("my_listings");
-        if (error) throw error;
-        const owned = listingSchema.array().parse(data);
+        const [listingResult, applicationResult] = await Promise.all([
+          supabase.rpc("my_listings"),
+          supabase
+            .from("seller_applications")
+            .select("id,ref_code,title,locality,status,property_id")
+            .eq("owner_user_id", session.user.id)
+            .in("status", pendingStatuses)
+            .is("property_id", null),
+        ]);
+        const owned = listingSchema.array().safeParse(listingResult.data);
+        const submitted = applicationSchema.array().safeParse(applicationResult.data);
+        if (
+          active &&
+          (listingResult.error || applicationResult.error || !owned.success || !submitted.success)
+        )
+          setListingsUnavailable(true);
         if (active) {
-          const eligible = owned.filter(
+          const eligible = (owned.success ? owned.data : []).filter(
             (item) =>
               ["published", "draft"].includes(item.status) && !item.slug.startsWith("demo-"),
           );
+          const linkedApplications = new Set(
+            eligible.map((item) => item.application_id).filter(Boolean),
+          );
+          const pending = (submitted.success ? submitted.data : []).filter(
+            (item) =>
+              pendingStatuses.includes(item.status) &&
+              !item.property_id &&
+              !linkedApplications.has(item.id),
+          );
           setListings(eligible);
+          setApplications(pending);
           if (initialProperty && eligible.some((item) => item.id === initialProperty)) {
             setListingId((prior) => prior || initialProperty);
+          } else if (initialProperty && pending.some((item) => item.id === initialProperty)) {
+            setListingId((prior) => prior || "application:" + initialProperty);
           }
         }
       } catch {
@@ -108,7 +152,7 @@ export function ServiceRequestForm({
     if (busy || visualPreview || !selected.length || !termsAccepted) return;
     const form = new FormData(event.currentTarget);
     const privateLocation =
-      ownerAccount && !listing
+      ownerAccount && !listing && !application
         ? [
             String(form.get("private_property_type") ?? "").trim(),
             String(form.get("private_property_name") ?? "").trim(),
@@ -119,6 +163,7 @@ export function ServiceRequestForm({
         : String(form.get("location") ?? "").trim();
     if (
       !listing &&
+      !application &&
       (privateLocation.length < 2 ||
         privateLocation.length > 150 ||
         (ownerAccount && !String(form.get("private_locality") ?? "").trim()))
@@ -148,8 +193,14 @@ export function ServiceRequestForm({
           email: String(form.get("email") ?? ""),
           location: listing
             ? [listing.title, listing.locality].filter(Boolean).join(", ").slice(0, 150)
-            : privateLocation,
+            : application
+              ? [application.ref_code, application.title, application.locality]
+                  .filter(Boolean)
+                  .join(", ")
+                  .slice(0, 150)
+              : privateLocation,
           property_id: listing?.id ?? null,
+          application_id: application?.id ?? null,
           preferred_date: String(form.get("date") ?? ""),
           consent: form.has("consent"),
           contact_via: String(form.get("contact_via")),
@@ -241,7 +292,7 @@ export function ServiceRequestForm({
           </label>
         ))}
       <div className="grid gap-3 sm:grid-cols-2">
-        {ownerAccount && listings.length > 0 && (
+        {ownerAccount && (listings.length > 0 || applications.length > 0) && (
           <label className="space-y-1 text-sm">
             <span>Which property needs the service?</span>
             <select
@@ -256,6 +307,12 @@ export function ServiceRequestForm({
                   {item.status === "draft" ? " (not yet published)" : ""}
                 </option>
               ))}
+              {applications.map((item) => (
+                <option key={item.id} value={"application:" + item.id}>
+                  {[item.title, item.locality, item.ref_code].filter(Boolean).join(" · ")} (pending
+                  approval)
+                </option>
+              ))}
             </select>
           </label>
         )}
@@ -264,7 +321,7 @@ export function ServiceRequestForm({
             Your listings could not load. You can enter the property details below.
           </p>
         )}
-        {ownerAccount && !listing ? (
+        {ownerAccount && !listing && !application ? (
           <fieldset className="rounded-lg border p-3 sm:col-span-2 space-y-3">
             <legend className="font-medium text-primary px-1">Private property details</legend>
             <p className="text-sm text-muted-foreground">
@@ -316,7 +373,7 @@ export function ServiceRequestForm({
               </label>
             </div>
           </fieldset>
-        ) : !listing && !ownerAccount ? (
+        ) : !listing && !application && !ownerAccount ? (
           <label hidden={Boolean(listing)} className="space-y-1 text-sm">
             <span>Property and locality</span>
             <Input

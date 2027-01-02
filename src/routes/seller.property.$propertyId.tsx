@@ -178,6 +178,22 @@ function SellerProperty() {
             </div>
             <StatusBadge status={record.status} />
           </div>
+          {!record.property &&
+            [
+              "pending_review",
+              "under_verification",
+              "changes_requested",
+              "awaiting_payment",
+              "ready_to_publish",
+            ].includes(record.status) && (
+              <Link
+                to="/request-service"
+                search={{ property: record.id }}
+                className="mt-3 inline-flex min-h-10 items-center rounded-lg border px-3 text-sm font-medium text-primary"
+              >
+                Request a service for this pending property
+              </Link>
+            )}
           {record.property && (
             <nav aria-label="Property sections" className="mt-4 flex flex-wrap gap-2">
               {(["overview", "activity", "availability", "services"] as const).map((key) => (

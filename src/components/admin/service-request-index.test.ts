@@ -89,6 +89,31 @@ describe("Service request index", () => {
       "missing-parent-line": "older-parent",
     });
   });
+  it("groups only exact linked pending application for the same Owner", () => {
+    const first = buildServiceRequestIndex(
+      [
+        {
+          ...parent,
+          application_id: "app-a",
+          application_reference: "APP-A",
+          application_title: "Private pending property",
+        },
+      ],
+      records,
+      catalogue,
+      appointments,
+    ).entries.find((e) => e.id === "parent")!;
+    expect(first.applicationId).toBe("app-a");
+    expect(first.propertyTitle).toBe("Private pending property");
+    const group = groupServiceRequests([
+      first,
+      { ...first, id: "same-application" },
+      { ...first, id: "other-application", applicationId: "app-b" },
+      { ...first, id: "other-owner", ownerId: "other-owner" },
+    ]);
+    expect(group).toHaveLength(3);
+    expect(group.find((g) => g.applicationId === "app-a")?.entries).toHaveLength(2);
+  });
   it("groups separate requests only by explicit linked property and owner and retains complete group progress", () => {
     const { entries } = buildServiceRequestIndex([parent], records, catalogue, appointments);
     const first = entries.find((x) => x.id === "parent")!;
