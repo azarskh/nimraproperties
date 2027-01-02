@@ -143,13 +143,17 @@ function Index() {
         id="home-hero"
         className="relative isolate -mt-16 mx-2 flex min-h-[36rem] flex-col justify-end overflow-hidden rounded-2xl border border-gold/25 bg-[#123b34] px-4 pb-5 pt-24 sm:mx-4 sm:px-7 sm:pb-7 md:-mt-[72px] md:pt-28 lg:min-h-[37rem] lg:px-10 lg:pb-9"
       >
-        <img
-          src={heroBackground}
-          alt=""
+        <div
           aria-hidden="true"
-          fetchPriority="high"
-          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
-        />
+          className="pointer-events-none absolute inset-0 -z-20 lg:left-[calc(6%_-_max(36.3%,556.6px))] lg:right-auto lg:w-[max(150%,2300px)] lg:[transform:scaleX(-1)]"
+        >
+          <img
+            src={heroBackground}
+            alt=""
+            fetchPriority="high"
+            className="brand-hero-image h-full w-full object-cover object-[65%_50%] lg:object-[50%_58%]"
+          />
+        </div>
         <div
           aria-hidden="true"
           className="pointer-events-none absolute inset-0 -z-10 bg-[#082f29]/15 bg-gradient-to-r from-[#072c27]/40 via-[#072c27]/10 to-transparent"
