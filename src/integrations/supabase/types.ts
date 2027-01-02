@@ -950,6 +950,10 @@ export type Database = {
         Returns: Json;
       };
       admin_concierge_listing_status: { Args: { property: string }; Returns: Json };
+      admin_get_concierge_listing_review_link: {
+        Args: { property: string; expected_review: string; prepare_legacy: boolean };
+        Returns: Json;
+      };
       admin_refresh_concierge_listing_review: { Args: { property: string }; Returns: number };
       submit_concierge_owner_review_versioned: {
         Args: {

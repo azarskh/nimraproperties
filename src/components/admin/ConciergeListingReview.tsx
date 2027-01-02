@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Eye, RefreshCw } from "lucide-react";
+import { Eye, RefreshCw, Copy, Link2 } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { collectionReceipt, normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
@@ -17,6 +17,7 @@ const status = z.object({
   corrections: z.string().nullable(),
   responded_at: z.string().nullable(),
   stale: z.boolean(),
+  recoverable: z.boolean().default(false),
   owner_changes: z
     .record(z.string(), z.object({ before: z.unknown(), after: z.unknown() }))
     .optional(),
@@ -88,6 +89,47 @@ export function ConciergeListingReview({
     !review.stale &&
     !review.revoked &&
     !review.recipient_changed;
+  async function retrieveLink() {
+    if (!review || review.stale || replacementNeeded || busy || !loaded) return;
+    const legacy = !review.recoverable;
+    if (
+      legacy &&
+      !window.confirm(
+        "Prepare a copyable link for this older review? Any previous private link will stop working, but the draft and Owner response will stay unchanged. Continue only if the previous link has not been shared or is no longer needed.",
+      )
+    )
+      return;
+    setBusy(true);
+    setIssue("");
+    setCopied(false);
+    try {
+      const result = await supabase.rpc("admin_get_concierge_listing_review_link", {
+        property,
+        expected_review: review.id,
+        prepare_legacy: legacy,
+      });
+      const parsed = collectionReceipt.safeParse(result.data);
+      if (result.error || !parsed.success || parsed.data.id !== review.id) {
+        setIssue(
+          "Could not retrieve the current private link. Check the saved review and try again.",
+        );
+        return;
+      }
+      setPrepared(parsed.data);
+      const url = `${productionOrigin}/listing-review/${parsed.data.id}#${parsed.data.token}`;
+      if (legacy) reload((current) => current + 1);
+      try {
+        await navigator.clipboard.writeText(url);
+        setCopied(true);
+      } catch {
+        setIssue("The link is ready. Select and copy it below.");
+      }
+    } catch {
+      setIssue("Couldn't retrieve the link. Check the response status and try again.");
+    } finally {
+      setBusy(false);
+    }
+  }
   async function refreshDraft() {
     if (
       !review ||
@@ -256,11 +298,23 @@ export function ConciergeListingReview({
           {issue}
         </p>
       )}
-      {review && !replacementNeeded && !link && (
-        <p className="text-sm text-muted-foreground">
-          The previously shared WhatsApp link remains the same. Reuse it from that conversation. If
-          it was lost or compromised, explicitly replace it below.
-        </p>
+      {review && !replacementNeeded && !review.stale && !link && (
+        <div className="rounded-lg border bg-background p-3 space-y-2">
+          <h3 className="font-semibold text-primary">Private Owner review link</h3>
+          <p className="text-sm text-muted-foreground">
+            {review.recoverable
+              ? "Copy the same private link to resend it. The Owner's response and review expiry will not change."
+              : "This older review used a non-retrievable link. If it was never shared or is no longer needed, prepare a copyable link once. Any prior link will stop working, but the review and response will stay unchanged."}
+          </p>
+          <Button type="button" disabled={busy || !loaded} onClick={() => void retrieveLink()}>
+            {review.recoverable ? <Copy aria-hidden="true" /> : <Link2 aria-hidden="true" />}
+            {busy
+              ? "Preparing..."
+              : review.recoverable
+                ? "Copy existing Owner review link"
+                : "Prepare copyable Owner review link"}
+          </Button>
+        </div>
       )}
       <details
         className="rounded-lg border bg-background p-3"
@@ -268,7 +322,7 @@ export function ConciergeListingReview({
       >
         <summary className="cursor-pointer font-medium text-primary">
           {review
-            ? "Replace private link (only if lost, expired or insecure)"
+            ? "Replace private link (only if expired, revoked or insecure)"
             : "Prepare private review link"}
         </summary>
         <form
@@ -320,7 +374,12 @@ export function ConciergeListingReview({
         </form>
       </details>
       {link && (
-        <div className="space-y-2">
+        <div className="space-y-2 rounded-lg border bg-background p-3">
+          <h3 className="font-semibold text-primary">Private Owner review link</h3>
+          <p className="text-sm text-muted-foreground">
+            Share only with this verified Owner. They can edit without signing in. The same link can
+            be copied again from Admin.
+          </p>
           <p className="break-all select-all text-xs text-muted-foreground">{link}</p>
           <Button
             type="button"
