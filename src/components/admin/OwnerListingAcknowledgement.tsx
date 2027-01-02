@@ -12,7 +12,6 @@ import {
   ownerAcknowledgementLinks,
   type OwnerListingContext,
 } from "./owner-acknowledgement";
-import { CONTACT } from "@/lib/constants";
 import { z } from "zod";
 type Recipient = {
   name: string;
@@ -291,7 +290,7 @@ export function OwnerListingAcknowledgement(props: Props) {
             <div>
               <dt className="inline text-muted-foreground">Email: </dt>
               <dd className="inline break-all">
-                {links?.gmail ? loaded.recipient.email : "No valid email on record"}
+                {links?.mailto ? loaded.recipient.email : "No valid email on record"}
               </dd>
             </div>
             <div>
@@ -307,9 +306,9 @@ export function OwnerListingAcknowledgement(props: Props) {
             </p>
           )}
           <div className="flex flex-wrap gap-2">
-            {links?.gmail ? (
+            {links?.mailto ? (
               <Button asChild>
-                <a href={links.gmail} target="_blank" rel="noreferrer">
+                <a href={links.mailto}>
                   <Mail className="size-4" aria-hidden="true" /> Email acknowledgement
                 </a>
               </Button>
@@ -329,14 +328,9 @@ export function OwnerListingAcknowledgement(props: Props) {
                 <MessageSquare className="size-4" aria-hidden="true" /> WhatsApp acknowledgement
               </Button>
             )}
-            {links?.mailto && (
-              <Button asChild variant="ghost" size="sm">
-                <a href={links.mailto}>Use email app instead</a>
-              </Button>
-            )}
           </div>
           <p className="text-xs text-muted-foreground">
-            Gmail opens with {CONTACT.email} as the account hint if signed in. Check the sending
+            Your default email app opens the addressed draft. Check the recipient and sending
             account before pressing Send.
           </p>
           <details className="rounded-lg border p-3">
@@ -351,7 +345,7 @@ export function OwnerListingAcknowledgement(props: Props) {
               size="sm"
               variant="outline"
               className="mt-3"
-              disabled={!links?.gmail && !links?.whatsapp}
+              disabled={!links?.mailto && !links?.whatsapp}
               onClick={() => {
                 if (draft)
                   void navigator.clipboard.writeText(draft.subject + "\n\n" + draft.body).then(

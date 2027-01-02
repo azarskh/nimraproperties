@@ -82,15 +82,14 @@ describe("Seeker visit acknowledgement", () => {
   it("generates matching manual drafts and refuses invalid destinations", () => {
     const draft = visitAcknowledgementDraft(row, [])!;
     const links = visitAcknowledgementLinks(row, [])!;
-    const mail = new URL(links.gmail!);
-    expect(mail.searchParams.get("to")).toBe(row.seeker_email);
-    expect(mail.searchParams.get("authuser")).toBe("nimra.properties09@gmail.com");
+    const mail = new URL(links.mailto!);
+    expect(mail.pathname).toBe(row.seeker_email);
     expect(mail.searchParams.get("body")).toBe(draft.body);
     const whatsapp = new URL(links.whatsapp!);
     expect(whatsapp.pathname).toBe("/919999999999");
     expect(whatsapp.searchParams.get("text")).toBe(draft.body);
     expect(
       visitAcknowledgementLinks({ ...row, seeker_email: "invalid", seeker_phone: null }, []),
-    ).toEqual({ gmail: null, mailto: null, whatsapp: null });
+    ).toEqual({ mailto: null, whatsapp: null });
   });
 });

@@ -56,14 +56,18 @@ function syncNimraTo_(url, ids, environment) {
     books.forEach((book,i) => {
       stage='write '+i;
       Object.entries(data[i]).forEach(([name,rows]) => {
+        stage='write '+i+' '+name;
         if (name.startsWith('Concierge ')) upsertConcierge_(book,name,rows);
         else mirror_(book,name,rows);
       });
+      stage='write '+i+' Sync';
       mirror_(book,'Sync',[['latest_success'],[new Date().toISOString()]]);
     });
     SpreadsheetApp.flush();
-  } catch (_) {
-    throw Error(stage+' Nimra sync failed. Check authorization and workbook access. Scheduled sync retries every 15 minutes.');
+  } catch (error) {
+    const safeReasons=['Occupied sheet','Confirm concierge header changes','Duplicate stable record ID','Check workbook privacy','Export unavailable','Missing stable ID for service export'];
+    const detail=safeReasons.includes(error && error.message) ? ': '+error.message : '';
+    throw Error(stage+' Nimra sync failed'+detail+'. Check authorization and workbook access. Scheduled sync retries every 15 minutes.');
   } finally { lock.releaseLock(); }
 }
 function mirror_(book,name,rows) {
@@ -91,7 +95,19 @@ function upsertConcierge_(book,name,rows) {
   if (height) {
     if (sheet.getRange('A1').getNote() !== 'Nimra managed') throw Error('Occupied sheet');
     const current = sheet.getRange(1,1,1,width).getValues()[0];
-    if (JSON.stringify(current) !== JSON.stringify(header)) throw Error('Confirm concierge header changes');
+    if (JSON.stringify(current) !== JSON.stringify(header)) {
+      // Allow only the reviewed additive Concierge Deals upgrade. Insert the
+      // extra columns after the original header, preserving historical rows,
+      // existing user columns, formulas and notes to the right.
+      const oldDeals=["id","reference","requirement_id","property_id","property_reference","transaction_kind","final_value_paise","owner_fee_paise","seeker_fee_paise","status","created_at","updated_at"];
+      const newDeals=["id","reference","requirement_id","property_id","property_reference","transaction_kind","final_value_paise","owner_fee_paise","seeker_fee_paise","status","created_at","updated_at","brokerage_stage","token_confirmed_at","post_closure_cancelled_at","brokerage_policy_version","cancellation_responsibility","owner_gross_received_paise","seeker_gross_received_paise","owner_refund_paid_paise","seeker_refund_paid_paise","owner_net_received_paise","seeker_net_received_paise"];
+      if (name !== 'Concierge Deals' || JSON.stringify(header) !== JSON.stringify(newDeals) || JSON.stringify(current.slice(0,oldDeals.length)) !== JSON.stringify(oldDeals)) throw Error('Confirm concierge header changes');
+      // If an earlier attempt prepared part of the new header, fail closed
+      // instead of inserting again or overwriting any managed columns.
+      if (current.slice(oldDeals.length).some((cell,i)=>cell === newDeals[oldDeals.length+i])) throw Error('Confirm concierge header changes');
+      sheet.insertColumnsAfter(oldDeals.length, newDeals.length-oldDeals.length);
+      sheet.getRange(1,oldDeals.length+1,1,newDeals.length-oldDeals.length).setValues([newDeals.slice(oldDeals.length)]).setBackground('#12382b').setFontColor('#ffffff');
+    }
   } else {
     sheet.getRange(1,1,1,width).setValues([header]);
     sheet.getRange('A1').setNote('Nimra managed');

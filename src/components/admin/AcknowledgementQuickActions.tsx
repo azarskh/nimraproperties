@@ -1,6 +1,6 @@
 import { Button } from "@/components/ui/button";
 import { Mail, MessageSquare } from "lucide-react";
-type Links = { gmail: string | null; mailto: string | null; whatsapp: string | null };
+type Links = { mailto: string | null; whatsapp: string | null };
 export function AcknowledgementQuickActions({
   links,
   consentStatus,
@@ -14,9 +14,9 @@ export function AcknowledgementQuickActions({
     <div className="space-y-2 border-t pt-3">
       <p className="text-xs font-medium text-muted-foreground">{consentStatus}</p>
       <div className="flex flex-wrap gap-2">
-        {links?.gmail ? (
+        {links?.mailto ? (
           <Button size="sm" asChild className="min-h-11 whitespace-normal">
-            <a href={links.gmail} target="_blank" rel="noreferrer">
+            <a href={links.mailto}>
               <Mail className="size-4 shrink-0" aria-hidden="true" /> Email acknowledgement
             </a>
           </Button>

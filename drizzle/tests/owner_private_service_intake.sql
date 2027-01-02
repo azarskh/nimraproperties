@@ -1,5 +1,6 @@
 -- Run after 0109 in isolated rollback transaction only. No live data.
 do $owner_private_service$
+#variable_conflict use_variable
 declare owner_id uuid:=gen_random_uuid(); other_id uuid:=gen_random_uuid(); admin_id uuid; contact uuid; other_contact uuid;
   own_draft uuid:=gen_random_uuid(); own_published uuid:=gen_random_uuid(); other_draft uuid:=gen_random_uuid(); own_archived uuid:=gen_random_uuid();
   unlisted_req uuid; draft_req uuid; published_req uuid; bad uuid; secret text:=repeat('9',64); property_count integer; app_count integer; caught boolean;

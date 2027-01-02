@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { z } from "zod";
 import { Button } from "@/components/ui/button";
-import { CONTACT } from "@/lib/constants";
+import { customerAcknowledgementLinks } from "@/lib/customer-acknowledgement";
 import { tokenPartyFinanceSchema } from "@/lib/deal-brokerage";
 export const dealMessageContactSchema = z.object({
   name: z.string(),
@@ -63,11 +63,7 @@ export function DealAcknowledgementDraft({
     setVerified(false);
     setCopied(false);
   }, [body, contact.phone, contact.email]);
-  const phone = contact.phone?.replace(/\D/g, "") ?? "";
-  const wa =
-    phone.length === 10 ? "91" + phone : phone.length >= 11 && phone.length <= 15 ? phone : "";
-  const email = contact.email?.trim() ?? "";
-  const validEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+  const links = customerAcknowledgementLinks(contact.email, contact.phone, { subject, body });
   return (
     <details className="rounded-md border p-3">
       <summary className="cursor-pointer font-medium text-primary">
@@ -75,8 +71,8 @@ export function DealAcknowledgementDraft({
       </summary>
       <div className="mt-2 space-y-2 text-sm">
         <p>
-          Review the draft and verify this is the correct recipient. Opening Gmail or WhatsApp does
-          not send anything.
+          Review the draft and verify this is the correct recipient. Opening your email app or
+          WhatsApp does not send anything.
         </p>
         <div className="whitespace-pre-wrap rounded border bg-background p-3 text-xs">{body}</div>
         <label className="flex gap-2">
@@ -98,26 +94,16 @@ export function DealAcknowledgementDraft({
           >
             {copied ? "Copied" : "Copy message"}
           </Button>
-          {verified && wa && (
+          {verified && links.whatsapp && (
             <Button asChild variant="outline">
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href={`https://wa.me/${wa}?text=${encodeURIComponent(body)}`}
-              >
+              <a target="_blank" rel="noopener noreferrer" href={links.whatsapp}>
                 Open WhatsApp draft
               </a>
             </Button>
           )}
-          {verified && validEmail && (
+          {verified && links.mailto && (
             <Button asChild variant="outline">
-              <a
-                target="_blank"
-                rel="noopener noreferrer"
-                href={`https://mail.google.com/mail/?authuser=${encodeURIComponent(CONTACT.email)}&view=cm&fs=1&to=${encodeURIComponent(email)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`}
-              >
-                Open Gmail draft
-              </a>
+              <a href={links.mailto}>Open email draft</a>
             </Button>
           )}
         </div>

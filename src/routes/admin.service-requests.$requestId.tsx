@@ -1,3 +1,4 @@
+import { customerWhatsAppRecipient } from "@/lib/customer-acknowledgement";
 import {
   cancellationSchema,
   groupLabel,
@@ -51,12 +52,7 @@ import { Appointments } from "@/components/Appointments";
 import { ConciergeServicePayment } from "@/components/concierge/ConciergeServicePayment";
 import { AdminShell } from "@/components/admin/AdminShell";
 
-import {
-  normalizeWhatsAppRecipient,
-  serviceQueueEntry,
-  serviceRecord,
-  whatsappDraft,
-} from "@/lib/concierge";
+import { serviceQueueEntry, serviceRecord, whatsappDraft } from "@/lib/concierge";
 import { productionOrigin } from "@/lib/production-url";
 import { supabase } from "@/integrations/supabase/client";
 import { Button } from "@/components/ui/button";
@@ -182,7 +178,7 @@ function RequestWorkspace({ request }: { request: string }) {
       setBusy(false);
     }
   }
-  const recipient = normalizeWhatsAppRecipient(customer?.phone ?? "");
+  const recipient = customerWhatsAppRecipient(customer?.phone ?? "");
   const acknowledgement = customer
     ? `Hello ${customer.full_name}, Nimra Properties has received your service request (${customer.reference}). We are reviewing your requirements and will share your quotation shortly. Thank you!`
     : "";
