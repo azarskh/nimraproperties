@@ -807,6 +807,7 @@ export async function reviewFixtureFetch(request) {
     let list = listings;
     if (u.searchParams.get("slug")?.startsWith("eq."))
       list = list.filter((x) => x.slug === u.searchParams.get("slug").slice(3));
+    if (actor?.role === "admin") list = list.map((x) => ({ ...x, owner_name: "Demo Owner" }));
     return json(
       req.headers.accept?.includes("vnd.pgrst.object") ? (list[0] ?? null) : list,
       200,
@@ -831,7 +832,31 @@ export async function reviewFixtureFetch(request) {
       whatsapp: "+12025550102",
     });
   if (p.endsWith("/buyer_profiles") || p.endsWith("/seller_profiles")) {
-    const queried = u.searchParams.get("user_id")?.replace(/^eq\./, "");
+    const userFilter = u.searchParams.get("user_id");
+    if (userFilter?.startsWith("in.(")) {
+      const requested = userFilter
+        .slice(4, -1)
+        .split(",")
+        .map((id) => id.replaceAll('"', ""));
+      const role = p.endsWith("/seller_profiles") ? "seller" : "buyer";
+      const selected = Object.values(users).filter(
+        (user) =>
+          user.role === role &&
+          requested.includes(user.id) &&
+          (actor?.role === "admin" || actor?.id === user.id),
+      );
+      return json(
+        selected.map((recipient) => ({
+          user_id: recipient.id,
+          full_name: recipient.role === "buyer" ? "Demo Seeker" : "Demo Owner",
+          email: recipient.email,
+          phone: recipient.role === "seller" ? "+12025550102" : "+12025550101",
+          must_change_password: false,
+          created_at: now,
+        })),
+      );
+    }
+    const queried = userFilter?.replace(/^eq\./, "");
     const recipient =
       actor?.role === "admin" ? Object.values(users).find((x) => x.id === queried) || actor : actor;
     if (!recipient) return json(null);
@@ -1046,18 +1071,20 @@ export async function reviewFixtureFetch(request) {
           : [],
       );
     case "concierge_service_payment": {
-      const q = service.lines.find((l) => l.quote?.id === body.quote)?.quote;
+      const q = allServiceLines.find(({ line }) => line.quote?.id === body.quote)?.line.quote;
       return json(
-        actor?.role === "admin" && q?.receipt
+        actor?.role === "admin" && q?.status === "accepted"
           ? {
               amount: q.amount,
-              state: "verified",
-              id: q.receipt.id,
-              reference: q.receipt.reference,
+              state: q.receipt ? "verified" : "awaiting_payment",
+              id: q.receipt?.id ?? null,
+              reference: q.receipt?.reference ?? null,
               proof: null,
               upi_id: null,
               name: "Synthetic review",
-              note: "Sample verified payment; no real payment made.",
+              note: q.receipt
+                ? "Sample verified payment; no real payment made."
+                : "Synthetic advance awaiting evidence. Review only; submissions are disabled.",
             }
           : null,
       );

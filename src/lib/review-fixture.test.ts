@@ -44,6 +44,19 @@ describe("isolated preview fixture", () => {
       const appointments = (await register.json()) as { kind: string }[];
       expect(appointments.filter((x) => x.kind === "shoot")).toHaveLength(1);
       expect(appointments.filter((x) => x.kind === "assistance")).toHaveLength(8);
+      const profiles = await (
+        await call(
+          "/rest/v1/seller_profiles?user_id=in.(00000000-0000-4000-8000-000000000002)",
+          undefined,
+          token,
+        )
+      ).json();
+      expect(profiles).toEqual([
+        expect.objectContaining({
+          user_id: "00000000-0000-4000-8000-000000000002",
+          full_name: "Demo Owner",
+        }),
+      ]);
     } else {
       expect(register.status).toBe(403);
     }

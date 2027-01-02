@@ -32,6 +32,7 @@ export function ConciergeServicePayment({
   onChanged?: () => void;
 }) {
   const [payment, setPayment] = useState<z.infer<typeof paymentSchema>>();
+  const [loadState, setLoadState] = useState<"loading" | "ready" | "unavailable">("loading");
   const [busy, setBusy] = useState(false);
   const [retry, reload] = useState(0);
   const [evidence, setEvidence] = useState<File>();
@@ -40,11 +41,21 @@ export function ConciergeServicePayment({
   const [issue, setIssue] = useState("");
   useEffect(() => {
     let active = true;
-    void supabase.rpc("concierge_service_payment", { quote }).then(({ data }) => {
-      if (!active) return;
-      const parsed = paymentSchema.safeParse(data);
-      setPayment(parsed.success ? parsed.data : undefined);
-    });
+    setLoadState("loading");
+    setPayment(undefined);
+    void supabase.rpc("concierge_service_payment", { quote }).then(
+      ({ data, error }) => {
+        if (!active) return;
+        const parsed = paymentSchema.safeParse(data);
+        if (!error && parsed.success) {
+          setPayment(parsed.data);
+          setLoadState("ready");
+        } else setLoadState("unavailable");
+      },
+      () => {
+        if (active) setLoadState("unavailable");
+      },
+    );
     return () => {
       active = false;
     };
@@ -80,7 +91,29 @@ export function ConciergeServicePayment({
     };
   }, [proof, admin]);
 
-  if (!payment) return null;
+  if (!payment)
+    return admin ? (
+      <div className="rounded-lg border bg-card p-3 text-sm">
+        {loadState === "loading" ? (
+          <p role="status">Loading advance payment details...</p>
+        ) : (
+          <>
+            <p role="alert" className="text-destructive">
+              Payment details could not be loaded. Do not confirm the service until the payment is
+              verified.
+            </p>
+            <Button
+              size="sm"
+              variant="outline"
+              className="mt-2"
+              onClick={() => reload((v) => v + 1)}
+            >
+              Retry
+            </Button>
+          </>
+        )}
+      </div>
+    ) : null;
   const amount = (payment.amount / 100).toFixed(2);
   const upi = payment.upi_id
     ? "upi://pay?" +
