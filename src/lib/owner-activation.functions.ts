@@ -46,7 +46,7 @@ export const prepareOwnerRecovery = createServerFn({ method: "POST" })
     const { data: admin } = await context.supabase.rpc("is_admin");
     if (!admin) throw new Error("Administrator required.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const [user, seller, seeker, roles] = await Promise.all([
+    const [user, seller, seeker, roles, active] = await Promise.all([
       supabaseAdmin.auth.admin.getUserById(data.target),
       supabaseAdmin
         .from("seller_profiles")
@@ -59,9 +59,12 @@ export const prepareOwnerRecovery = createServerFn({ method: "POST" })
         .eq("user_id", data.target)
         .maybeSingle(),
       supabaseAdmin.from("user_roles").select("user_id").eq("user_id", data.target),
+      supabaseAdmin.rpc("owner_account_active", { account: data.target }),
     ]);
     const account = user.data.user;
     if (
+      active.error ||
+      active.data !== true ||
       user.error ||
       seller.error ||
       seeker.error ||

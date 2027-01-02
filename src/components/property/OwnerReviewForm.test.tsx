@@ -53,7 +53,10 @@ function setup(role: string) {
   api.rpc.mockImplementation((name: string) => {
     if (name === "customer_kind") return Promise.resolve({ data: role, error: null });
     if (name === "open_concierge_listing_review")
-      return Promise.resolve({ data: { status: "awaiting_owner", listing }, error: null });
+      return Promise.resolve({
+        data: { status: "awaiting_owner", revision: 1, listing },
+        error: null,
+      });
     return Promise.resolve({ error: null });
   });
   const Component =
@@ -70,12 +73,13 @@ it("submits only changed property data and permission in one Owner review call",
     screen.getByRole("button", { name: /Save changes and submit for Nimra approval/ }),
   );
   await waitFor(() =>
-    expect(api.rpc).toHaveBeenCalledWith("submit_concierge_owner_review", {
+    expect(api.rpc).toHaveBeenCalledWith("submit_concierge_owner_review_versioned", {
       review: reviewId,
       token,
       patch: { title: "Garden home revised" },
       notes: "",
       permission: true,
+      expected_revision: 1,
     }),
   );
   expect(screen.queryByText("Private pricing notes")).toBeNull();

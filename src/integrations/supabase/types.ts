@@ -950,6 +950,52 @@ export type Database = {
         Returns: Json;
       };
       admin_concierge_listing_status: { Args: { property: string }; Returns: Json };
+      admin_refresh_concierge_listing_review: { Args: { property: string }; Returns: number };
+      submit_concierge_owner_review_versioned: {
+        Args: {
+          review: string;
+          token: string | null;
+          patch: Json;
+          notes: string;
+          permission: boolean;
+          expected_revision: number;
+        };
+        Returns: undefined;
+      };
+      respond_concierge_listing_review_versioned: {
+        Args: {
+          review: string;
+          token: string | null;
+          response: string;
+          corrections: string;
+          expected_revision: number;
+        };
+        Returns: undefined;
+      };
+      attach_concierge_review_photo_versioned: {
+        Args: {
+          review: string;
+          token: string;
+          object_path: string;
+          photo_category: string;
+          expected_revision: number;
+        };
+        Returns: Json;
+      };
+      categorize_concierge_review_photo_versioned: {
+        Args: {
+          review: string;
+          token: string;
+          object_path: string;
+          photo_category: string;
+          expected_revision: number;
+        };
+        Returns: number;
+      };
+      remove_concierge_review_photo_versioned: {
+        Args: { review: string; token: string; object_path: string; expected_revision: number };
+        Returns: number;
+      };
       can_attach_concierge_review_photo: {
         Args: { review: string; token: string };
         Returns: boolean;
@@ -983,6 +1029,50 @@ export type Database = {
         Returns: Json;
       };
       admin_revoke_owner_account_invite: { Args: { contact: string }; Returns: undefined };
+      admin_owner_records: {
+        Args: never;
+        Returns: {
+          id: string;
+          auth_user_id: string | null;
+          email: string | null;
+          full_name: string;
+          phone: string | null;
+          alternate_phone: string | null;
+          address: string | null;
+          must_change_password: boolean;
+          created_at: string;
+          listing_count: number;
+          is_active: boolean;
+        }[];
+      };
+      admin_update_owner_record: {
+        Args: {
+          target: string;
+          owner_name: string;
+          owner_email: string;
+          owner_phone: string;
+          owner_alternate_phone: string;
+          owner_address: string;
+        };
+        Returns: undefined;
+      };
+      admin_create_owner_contact: {
+        Args: {
+          owner_name: string;
+          owner_email: string;
+          owner_phone: string;
+          owner_alternate_phone: string;
+          owner_address: string;
+        };
+        Returns: string;
+      };
+      admin_set_owner_active: { Args: { target: string; active: boolean }; Returns: undefined };
+      admin_owner_delete_blocker: { Args: { target: string }; Returns: string | null };
+      admin_delete_owner_record: {
+        Args: { target: string; confirmation: string };
+        Returns: undefined;
+      };
+      owner_account_active: { Args: { account: string }; Returns: boolean };
       admin_edit_owner_contact: {
         Args: { contact: string; owner_name: string; owner_email: string; owner_phone: string };
         Returns: undefined;

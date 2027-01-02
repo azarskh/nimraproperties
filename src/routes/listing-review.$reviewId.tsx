@@ -20,6 +20,7 @@ const optionalNumber = z.number().nullable().optional();
 const landmarkSchema = z.object({ name: z.string(), distance: z.string() });
 const reviewSchema = z.object({
   status: z.string(),
+  revision: z.number().int().positive(),
   listing: z.object({
     title: z.string(),
     locality: z.string(),
@@ -112,9 +113,16 @@ function ListingReview() {
         {visualPreview ? (
           <p>{visualPreviewNotice}</p>
         ) : review === null || !z.string().uuid().safeParse(reviewId).success ? (
-          <p role="alert">
-            This review has expired or the draft changed. Ask Nimra for the latest review link.
-          </p>
+          <div className="space-y-2">
+            <p role="alert">
+              This draft may have been updated. Refresh this same link to see Nimra’s latest
+              changes. If it remains unavailable, ask Nimra to update the review or replace it only
+              if expired.
+            </p>
+            <Button type="button" variant="outline" onClick={() => window.location.reload()}>
+              Refresh this review
+            </Button>
+          </div>
         ) : !review ? (
           <p role="status">Loading the listing.</p>
         ) : (
@@ -186,6 +194,7 @@ function ReviewForm({
   const [amenities, setAmenities] = useState(listing.amenities);
   const [landmarks, setLandmarks] = useState(listing.landmarks ?? []);
   const [busy, setBusy] = useState(false);
+  const [revision, setRevision] = useState(review.revision);
   const [uploading, setUploading] = useState(false);
   const [error, setError] = useState("");
   const editable = Boolean(token) && review.status === "awaiting_owner";
@@ -281,22 +290,24 @@ function ReviewForm({
     setBusy(true);
     try {
       const result = help
-        ? await supabase.rpc("respond_concierge_listing_review", {
+        ? await supabase.rpc("respond_concierge_listing_review_versioned", {
             review: reviewId,
             token,
             response: "changes_requested",
             corrections: notes,
+            expected_revision: revision,
           })
-        : await supabase.rpc("submit_concierge_owner_review", {
+        : await supabase.rpc("submit_concierge_owner_review_versioned", {
             review: reviewId,
             token,
             patch,
             notes,
             permission: true,
+            expected_revision: revision,
           });
       if (result.error) {
         setError(
-          "Could not submit your review. Check the values and make sure this is the latest private link.",
+          "Could not submit your review. If Nimra or another tab updated the draft, refresh this same link before continuing.",
         );
         return;
       }
@@ -549,6 +560,8 @@ function ReviewForm({
         token={token}
         editable={editable && !busy}
         onBusy={setUploading}
+        revision={revision}
+        onRevision={setRevision}
       />
       {editable ? (
         <section className="space-y-3 rounded-lg border bg-card p-4">

@@ -1,3 +1,5 @@
+import { VisitDistanceVerifier } from "@/components/admin/VisitDistanceVerifier";
+import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
 import { MapPicker } from "@/components/map/MapPicker";
 import { areaError, readTerms, termsPayload } from "@/lib/listing-terms";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
@@ -21,11 +23,13 @@ export function PropertyEditor({
   urls,
   close,
   saved,
+  adminTools = false,
 }: {
   listing: Listing;
   urls: { path: string; url: string }[];
   close: () => void;
   saved: () => void;
+  adminTools?: boolean;
 }) {
   const [pin, setPin] = useState<{ lat: number; lng: number } | null>(
     p.latitude != null && p.longitude != null ? { lat: p.latitude, lng: p.longitude } : null,
@@ -35,6 +39,9 @@ export function PropertyEditor({
   const [category, setCategory] = useState(p.category);
   const [amenities, setAmenities] = useState(p.amenities);
   const [busy, setBusy] = useState(false);
+  const [videoBusy, setVideoBusy] = useState(false);
+  const [distanceBusy, setDistanceBusy] = useState(false);
+  const locked = busy || videoBusy || distanceBusy;
   const [photos, setPhotos] = useState<Photo[]>(() =>
     parsePhotoMetadata(p.photo_metadata, p.photos).map((x) => ({
       id: x.path,
@@ -75,6 +82,7 @@ export function PropertyEditor({
   }
   async function submit(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (locked) return;
     const data = new FormData(event.currentTarget);
     const value = (key: string) => String(data.get(key) ?? "").trim();
     const number = (key: string) => (value(key) ? Number(value(key)) : null);
@@ -167,158 +175,192 @@ export function PropertyEditor({
   const types = propertyTypesFor(category);
   const select = "block w-full h-10 rounded-md border bg-card px-2";
   return (
-    <form onSubmit={submit} className="mt-6 rounded-xl border bg-card p-5">
-      <h2 className="text-xl font-semibold">Edit property</h2>
-      <p className="my-3 text-sm text-muted-foreground">
-        {p.status === "published"
-          ? "Saved changes will appear immediately on the public website."
-          : "Saving keeps the current listing status."}
-      </p>
-      <fieldset disabled={busy} className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
-        <label>
-          Property title
-          <Input name="title" required defaultValue={p.title} />
-        </label>
-        <label>
-          Category
-          <select
-            className={select}
-            value={category}
-            onChange={(e) => setCategory(e.target.value as Listing["category"])}
-          >
-            {CATEGORIES.map((c) => (
-              <option key={c.value} value={c.value}>
-                {c.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label>
-          Property type
-          <select
-            className={select}
-            key={category}
-            name="type"
-            defaultValue={same ? p.property_type : types[0]}
-          >
-            {[...new Set([...types, ...(same ? [p.property_type] : [])])].map((t) => (
-              <option key={t}>{t}</option>
-            ))}
-          </select>
-        </label>
-        <label key={"layout" + category}>
-          {propertyDetailFieldCopy(category).label}
-          {category === "residential" ? (
-            <select className={select} name="layout" defaultValue={same ? (p.bhk ?? "") : ""}>
-              <option value="">Choose layout</option>
-              {[...new Set([...BHK_OPTIONS, ...(same && p.bhk ? [p.bhk] : [])])].map((t) => (
+    <section className="mt-6 space-y-5 rounded-xl border bg-card p-5">
+      <form id="property-editor-form" onSubmit={submit}>
+        <h2 className="text-xl font-semibold">Edit property</h2>
+        <p className="my-3 text-sm text-muted-foreground">
+          {p.status === "published"
+            ? "Saved changes will appear immediately on the public website."
+            : "Saving keeps the current listing status."}
+        </p>
+        <fieldset disabled={locked} className="grid min-w-0 gap-4 text-sm sm:grid-cols-2">
+          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
+            Property basics
+          </h3>
+          <label>
+            Property title
+            <Input name="title" required defaultValue={p.title} />
+          </label>
+          <label>
+            Category
+            <select
+              className={select}
+              value={category}
+              onChange={(e) => setCategory(e.target.value as Listing["category"])}
+            >
+              {CATEGORIES.map((c) => (
+                <option key={c.value} value={c.value}>
+                  {c.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label>
+            Property type
+            <select
+              className={select}
+              key={category}
+              name="type"
+              defaultValue={same ? p.property_type : types[0]}
+            >
+              {[...new Set([...types, ...(same ? [p.property_type] : [])])].map((t) => (
                 <option key={t}>{t}</option>
               ))}
             </select>
-          ) : (
-            <Input name="layout" defaultValue={same ? (p.bhk ?? "") : ""} />
-          )}
-        </label>
-        <label>
-          Purpose
-          <select
-            className={select}
-            name="purpose"
-            value={purpose}
-            onChange={(e) => setPurpose(e.target.value)}
-          >
-            {PURPOSES.map((t) => (
-              <option key={t.value} value={t.value}>
-                {t.label}
-              </option>
-            ))}
-          </select>
-        </label>
-        {(
-          [
-            ["price", "Expected price (₹)", p.price],
+          </label>
+          <label key={"layout" + category}>
+            {propertyDetailFieldCopy(category).label}
+            {category === "residential" ? (
+              <select className={select} name="layout" defaultValue={same ? (p.bhk ?? "") : ""}>
+                <option value="">Choose layout</option>
+                {[...new Set([...BHK_OPTIONS, ...(same && p.bhk ? [p.bhk] : [])])].map((t) => (
+                  <option key={t}>{t}</option>
+                ))}
+              </select>
+            ) : (
+              <Input name="layout" defaultValue={same ? (p.bhk ?? "") : ""} />
+            )}
+          </label>
+          <label>
+            Purpose
+            <select
+              className={select}
+              name="purpose"
+              value={purpose}
+              onChange={(e) => setPurpose(e.target.value)}
+            >
+              {PURPOSES.map((t) => (
+                <option key={t.value} value={t.value}>
+                  {t.label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
+            Pricing and size
+          </h3>
+          {(
             [
-              "negotiated",
-              "Negotiated price (₹) · excluded from public listing",
-              p.negotiated_price,
-            ],
-            ["carpet", "Carpet area (sq ft)", p.carpet_area],
-          ] as const
-        )
-          .filter(([name]) => name !== "carpet" || category !== "plot")
-          .map(([name, label, initial]) => (
-            <label key={name}>
-              {label}
+              ["price", "Expected price (₹)", p.price],
+              [
+                "negotiated",
+                "Negotiated price (₹) · excluded from public listing",
+                p.negotiated_price,
+              ],
+              ["carpet", "Carpet area (sq ft)", p.carpet_area],
+            ] as const
+          )
+            .filter(([name]) => name !== "carpet" || category !== "plot")
+            .map(([name, label, initial]) => (
+              <label key={name}>
+                {label}
+                <Input
+                  type="number"
+                  min="0"
+                  step="any"
+                  required={name === "price"}
+                  name={name}
+                  defaultValue={initial ?? ""}
+                />
+              </label>
+            ))}
+          {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
+          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
+            Property location
+          </h3>
+          <section className="col-span-full space-y-2">
+            <h3 className="text-sm font-semibold">Property map location</h3>
+            <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
+            <MapPicker value={pin} onChange={setPin} />
+          </section>
+
+          <label>
+            City
+            <Input name="city" required defaultValue={p.city} />
+          </label>
+          <label>
+            Locality
+            <Input name="locality" required defaultValue={p.locality} />
+          </label>
+          <label>
+            Private address
+            <Input name="address" defaultValue={p.address ?? ""} />
+          </label>
+          <h3 className="col-span-full border-b pb-2 text-base font-semibold text-primary">
+            Specifications and availability
+          </h3>
+          <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
+          <label className="sm:col-span-2">
+            Description
+            <Textarea name="description" rows={5} defaultValue={p.description ?? ""} />
+          </label>
+          <div className="space-y-3 sm:col-span-2">
+            <h3 className="font-semibold">Amenities</h3>
+            <AmenitySelector value={amenities} onChange={setAmenities} />
+            <h3 className="border-b pb-2 text-base font-semibold text-primary">Property media</h3>
+            <label className="block">
+              Add photos (up to 8 total, 10 MB each)
               <Input
-                type="number"
-                min="0"
-                step="any"
-                required={name === "price"}
-                name={name}
-                defaultValue={initial ?? ""}
+                type="file"
+                multiple
+                accept="image/*"
+                onChange={(e) => {
+                  add(Array.from(e.target.files ?? []));
+                  e.target.value = "";
+                }}
               />
             </label>
-          ))}
-        {category !== "plot" && <BuiltArea value={terms} onChange={setTerms} />}
-        <section className="col-span-full space-y-2">
-          <h3 className="text-sm font-semibold">Property map location</h3>
-          <p className="text-sm text-muted-foreground">Buyers see an approximate pin.</p>
-          <MapPicker value={pin} onChange={setPin} />
-        </section>
-        <ListingTerms category={category} purpose={purpose} value={terms} onChange={setTerms} />
-        <label>
-          City
-          <Input name="city" required defaultValue={p.city} />
-        </label>
-        <label>
-          Locality
-          <Input name="locality" required defaultValue={p.locality} />
-        </label>
-        <label>
-          Private address
-          <Input name="address" defaultValue={p.address ?? ""} />
-        </label>
-        <label className="sm:col-span-2">
-          Description
-          <Textarea name="description" rows={5} defaultValue={p.description ?? ""} />
-        </label>
-        <div className="space-y-3 sm:col-span-2">
-          <h3 className="font-semibold">Amenities</h3>
-          <AmenitySelector value={amenities} onChange={setAmenities} />
-          <label className="block">
-            Add photos (up to 8 total, 10 MB each)
-            <Input
-              type="file"
-              multiple
-              accept="image/*"
-              onChange={(e) => {
-                add(Array.from(e.target.files ?? []));
-                e.target.value = "";
-              }}
+            <PhotoPreviewGrid
+              photos={photos.map((x, i) => ({
+                ...x,
+                name: x.file?.name ?? "Photo " + (i + 1),
+                src: x.file
+                  ? (previews[x.id] ?? "")
+                  : (urls.find((u) => u.path === x.id)?.url ?? ""),
+              }))}
+              onReplace={(id, file) => add([file], id)}
+              onCover={(id) => move(id, 0)}
+              onMove={(id, d) => move(id, photos.findIndex((x) => x.id === id) + d)}
+              onRemove={(id) => setPhotos(photos.filter((x) => x.id !== id))}
+              onCategoryChange={(id, category) =>
+                setPhotos(photos.map((x) => (x.id === id ? { ...x, category } : x)))
+              }
             />
-          </label>
-          <PhotoPreviewGrid
-            photos={photos.map((x, i) => ({
-              ...x,
-              name: x.file?.name ?? "Photo " + (i + 1),
-              src: x.file ? (previews[x.id] ?? "") : (urls.find((u) => u.path === x.id)?.url ?? ""),
-            }))}
-            onReplace={(id, file) => add([file], id)}
-            onCover={(id) => move(id, 0)}
-            onMove={(id, d) => move(id, photos.findIndex((x) => x.id === id) + d)}
-            onRemove={(id) => setPhotos(photos.filter((x) => x.id !== id))}
-            onCategoryChange={(id, category) =>
-              setPhotos(photos.map((x) => (x.id === id ? { ...x, category } : x)))
-            }
-          />
-          <div className="flex gap-2">
-            <Button type="submit">{busy ? "Saving…" : "Save changes"}</Button>
-            <Button type="button" variant="outline" onClick={close}>
-              Cancel
-            </Button>
           </div>
+        </fieldset>
+      </form>
+      {adminTools && (
+        <div className="space-y-4">
+          <WalkthroughPanel property={p.id} admin onBusyChange={setVideoBusy} />
+          <p className="text-xs text-muted-foreground">
+            Video changes are saved separately when you choose Save video or confirm visibility.
+            Cancel will not undo those saved changes.
+          </p>
+          <VisitDistanceVerifier propertyId={p.id} onBusyChange={setDistanceBusy} />
+          <p className="text-xs text-muted-foreground">
+            Distance changes are saved separately and Cancel will not undo them. Changing the
+            property location invalidates the earlier verification.
+          </p>
         </div>
-      </fieldset>
-    </form>
+      )}
+      <div className="flex flex-wrap gap-2 border-t pt-4">
+        <Button type="submit" form="property-editor-form" disabled={locked}>
+          {busy ? "Saving." : "Save changes"}
+        </Button>
+        <Button type="button" variant="outline" disabled={locked} onClick={close}>
+          Cancel
+        </Button>
+      </div>
+    </section>
   );
 }

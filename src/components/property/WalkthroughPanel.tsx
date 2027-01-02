@@ -23,15 +23,22 @@ type Row = z.infer<typeof schema>[number] & { url?: string };
 export function WalkthroughPanel({
   property,
   admin = false,
+  readOnly = false,
+  onBusyChange,
 }: {
   property: string;
   admin?: boolean;
+  readOnly?: boolean;
+  onBusyChange?: (busy: boolean) => void;
 }) {
   const [rows, setRows] = useState<Row[]>([]);
   const [busy, setBusy] = useState(false);
   const [stage, setStage] = useState<"uploading" | "checking" | null>(null);
   const [error, setError] = useState(false);
   const [revision, reload] = useState(0);
+  useEffect(() => {
+    onBusyChange?.(busy);
+  }, [busy, onBusyChange]);
 
   useEffect(() => {
     let current = true;
@@ -98,7 +105,9 @@ export function WalkthroughPanel({
         headers: { Authorization: `Bearer ${session.access_token}` },
       });
       form.reset();
-      toast.success("Walkthrough sent for review");
+      toast.success(
+        admin ? "Video saved. Check and approve its content below." : "Walkthrough sent for review",
+      );
       reload((value) => value + 1);
     } catch (cause) {
       if (uploaded) await supabase.storage.from("property-walkthroughs").remove([uploaded]);
@@ -113,11 +122,12 @@ export function WalkthroughPanel({
     <section className="space-y-3 rounded-lg border bg-card p-4">
       <h2 className="font-semibold text-primary">Property walkthrough video</h2>
       <p className="text-sm text-muted-foreground">
-        One MP4 up to 50 MB and two minutes. The current approved video stays visible while a
-        replacement is reviewed.
+        {readOnly
+          ? "Approved and pending walkthroughs saved for this listing."
+          : "One MP4 up to 50 MB and two minutes. The current approved video stays visible while a replacement is reviewed."}
       </p>
       {error && <p role="alert">Could not load the walkthrough review.</p>}
-      {!error && (
+      {!error && !readOnly && (
         <form className="space-y-2" onSubmit={(event) => void upload(event)}>
           <label className="block">
             Walkthrough MP4
@@ -128,9 +138,14 @@ export function WalkthroughPanel({
               ? "Uploading video…"
               : stage === "checking"
                 ? "Checking video…"
-                : "Upload for review"}
+                : admin
+                  ? "Save video"
+                  : "Upload for review"}
           </Button>
         </form>
+      )}
+      {!error && rows.length === 0 && (
+        <p className="text-sm text-muted-foreground">No walkthrough video saved.</p>
       )}
       {rows.map((row) => (
         <article key={row.id} className="space-y-2 rounded border p-3">
@@ -148,7 +163,7 @@ export function WalkthroughPanel({
             />
           )}
           {row.note && <p className="whitespace-pre-wrap break-words">{row.note}</p>}
-          {admin && row.status === "pending" && (
+          {admin && !readOnly && row.status === "pending" && (
             <form
               className="space-y-2"
               onSubmit={async (event) => {
@@ -178,7 +193,7 @@ export function WalkthroughPanel({
                 private content.
               </p>
               <label className="block">
-                Review decision
+                Video visibility
                 <select
                   name="decision"
                   className="block h-10 w-full rounded border bg-background px-3 pr-9"
@@ -196,7 +211,7 @@ export function WalkthroughPanel({
                 Review notes
                 <Textarea name="reason" maxLength={1000} />
               </label>
-              <Button disabled={busy}>Save video review</Button>
+              <Button disabled={busy}>Confirm video decision</Button>
             </form>
           )}
         </article>

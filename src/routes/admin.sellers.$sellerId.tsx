@@ -25,6 +25,7 @@ type Seller = {
   must_change_password: boolean;
   created_at: string;
   listing_count: number;
+  is_active: boolean;
 };
 type App = {
   id: string;
@@ -49,34 +50,46 @@ function SellerDetail() {
   const [properties, setProperties] = useState<Property[]>([]);
   const [loading, setLoading] = useState(true);
   const load = useCallback(async () => {
-    const [s, a, p] = await Promise.all([
-      supabase.rpc("admin_seller_contacts"),
-      supabase
-        .from("seller_applications")
-        .select("id,seller_contact_id,title,locality,status,property_id")
-        .eq("seller_contact_id", sellerId)
-        .order("created_at", { ascending: false }),
-      supabase
-        .from("properties")
-        .select("id,seller_contact_id,application_id,title,status,interest_count")
-        .eq("seller_contact_id", sellerId),
-    ]);
-    if (s.error || a.error || p.error) toast.error("Could not load seller details.");
-    const contact = s.data?.find((item) => item.id === sellerId);
-    if (contact) setSeller(contact);
-    else {
-      const profile = await supabase
-        .from("seller_profiles")
-        .select("*")
-        .eq("user_id", sellerId)
-        .maybeSingle();
-      const roles = await supabase.from("user_roles").select("user_id").eq("user_id", sellerId);
-      setSeller(
-        profile.data && roles.data?.length === 0
-          ? { ...profile.data, id: sellerId, auth_user_id: sellerId, listing_count: 0 }
-          : null,
-      );
+    const result = await supabase.rpc("admin_owner_records");
+    if (result.error) {
+      toast.error("Could not load Owner details.");
+      setSeller(null);
+      setApps([]);
+      setProperties([]);
+      setLoading(false);
+      return;
     }
+    const record = result.data.find(
+      (item) => item.id === sellerId || item.auth_user_id === sellerId,
+    );
+    if (!record) {
+      setSeller(null);
+      setApps([]);
+      setProperties([]);
+      setLoading(false);
+      return;
+    }
+    setSeller(record);
+    const aQuery = supabase
+      .from("seller_applications")
+      .select("id,seller_contact_id,title,locality,status,property_id");
+    const pQuery = supabase
+      .from("properties")
+      .select("id,seller_contact_id,application_id,title,status,interest_count");
+    const [a, p] = await Promise.all([
+      (record.auth_user_id
+        ? aQuery.or(
+            "seller_contact_id.eq." + record.id + ",owner_user_id.eq." + record.auth_user_id,
+          )
+        : aQuery.eq("seller_contact_id", record.id)
+      ).order("created_at", { ascending: false }),
+      record.auth_user_id
+        ? pQuery.or(
+            "seller_contact_id.eq." + record.id + ",seller_user_id.eq." + record.auth_user_id,
+          )
+        : pQuery.eq("seller_contact_id", record.id),
+    ]);
+    if (a.error || p.error) toast.error("Could not load linked Owner records.");
     setApps(a.data ?? []);
     setProperties(p.data ?? []);
     setLoading(false);
@@ -144,7 +157,11 @@ function SellerDetail() {
         </div>
         <div className="flex flex-wrap items-center gap-2">
           <Badge variant="secondary">
-            {seller.auth_user_id ? "Owner account linked" : "Contact only · no login"}
+            {!seller.is_active
+              ? "Deactivated"
+              : seller.auth_user_id
+                ? "Owner account linked"
+                : "Contact only — no login"}
           </Badge>
           <Badge variant="secondary">
             {seller.listing_count} {seller.listing_count === 1 ? "property" : "properties"}
@@ -252,6 +269,9 @@ function SellerDetail() {
             name={seller.full_name}
             email={seller.email}
             phone={seller.phone}
+            alternate={seller.alternate_phone}
+            address={seller.address}
+            active={seller.is_active}
             reload={load}
           />
         </div>

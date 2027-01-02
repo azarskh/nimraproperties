@@ -21,6 +21,11 @@ export const uploadOwnerReviewPhoto = createServerFn({ method: "POST" })
       token: data.get("token"),
     });
     const category = z.enum(PROPERTY_PHOTO_CATEGORIES).parse(data.get("category") ?? "Other");
+    const expected_revision = z.coerce
+      .number()
+      .int()
+      .positive()
+      .parse(data.get("expected_revision"));
     const file = data.get("photo");
     if (!(file instanceof File) || file.size < 16 || file.size > 4 * 1024 * 1024)
       throw new Error("Choose a JPEG, PNG or WebP up to 4 MB.");
@@ -44,19 +49,25 @@ export const uploadOwnerReviewPhoto = createServerFn({ method: "POST" })
     const uploaded = await bucket.upload(path, file, { contentType: format[1], upsert: false });
     if (uploaded.error) throw new Error("Could not upload the photo. Please try again.");
 
-    const attached = await supabaseAdmin.rpc("attach_categorized_concierge_review_photo", {
+    const attached = await supabaseAdmin.rpc("attach_concierge_review_photo_versioned", {
       review,
       token,
       object_path: path,
       photo_category: category,
+      expected_revision,
     });
-    if (attached.error || typeof attached.data !== "number") {
+    const receipt = z
+      .object({ count: z.number(), revision: z.number().int().positive() })
+      .safeParse(attached.data);
+    if (attached.error || !receipt.success) {
       // Preserve a linked object if the RPC completed but its response was lost.
       const used = await supabaseAdmin.rpc("listing_photo_used", { object_path: path });
       if (!used.error && used.data === false) await bucket.remove([path]);
-      throw new Error("Could not attach the photo. Check the current review and try again.");
+      throw new Error(
+        "Could not attach the photo. Refresh the same review link if the draft changed.",
+      );
     }
-    return { count: attached.data };
+    return receipt.data;
   });
 
 const mediaRows = z.array(
@@ -86,15 +97,17 @@ export const categorizeOwnerReviewPhoto = createServerFn({ method: "POST" })
       .extend({
         object_path: z.string().min(1).max(500),
         photo_category: z.enum(PROPERTY_PHOTO_CATEGORIES),
+        expected_revision: z.number().int().positive(),
       })
       .parse(data),
   )
   .handler(async ({ data }) => {
     if (visualPreview) throw Error("Private photos are not available in preview.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin.rpc("set_concierge_review_photo_category", data);
-    if (result.error) throw Error("Could not update the category. Open the latest review.");
-    return { saved: true };
+    const result = await supabaseAdmin.rpc("categorize_concierge_review_photo_versioned", data);
+    if (result.error || typeof result.data !== "number")
+      throw Error("Could not update the category. Refresh this same review link.");
+    return { saved: true, revision: result.data };
   });
 
 const videoRows = z.array(
@@ -141,12 +154,18 @@ export const getAuthenticatedOwnerReviewVideos = createServerFn({ method: "POST"
 
 export const removeOwnerReviewPhoto = createServerFn({ method: "POST" })
   .validator((data: unknown) =>
-    capability.extend({ object_path: z.string().min(1).max(500) }).parse(data),
+    capability
+      .extend({
+        object_path: z.string().min(1).max(500),
+        expected_revision: z.number().int().positive(),
+      })
+      .parse(data),
   )
   .handler(async ({ data }) => {
     if (visualPreview) throw Error("Private media is unavailable in preview.");
     const { supabaseAdmin } = await import("@/integrations/supabase/client.server");
-    const result = await supabaseAdmin.rpc("remove_concierge_review_photo", data);
-    if (result.error) throw Error("Could not remove the photo. Open the latest review.");
-    return { saved: true };
+    const result = await supabaseAdmin.rpc("remove_concierge_review_photo_versioned", data);
+    if (result.error || typeof result.data !== "number")
+      throw Error("Could not remove the photo. Refresh this same review link.");
+    return { saved: true, revision: result.data };
   });

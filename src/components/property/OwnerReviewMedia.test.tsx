@@ -26,11 +26,18 @@ it("shows private pending and approved walkthroughs and removes a photo without 
     { status: "pending", duration_ms: 2000, url: "https://example.test/pending" },
     { status: "approved", duration_ms: 2000, url: "https://example.test/approved" },
   ]);
-  api.removeOwnerReviewPhoto.mockResolvedValue({ saved: true });
+  api.removeOwnerReviewPhoto.mockResolvedValue({ saved: true, revision: 2 });
   const confirm = vi.spyOn(window, "confirm").mockReturnValue(true);
   try {
     const { container } = render(
-      <OwnerReviewMedia review="review-id" token={token} editable onBusy={vi.fn()} />,
+      <OwnerReviewMedia
+        review="review-id"
+        token={token}
+        editable
+        onBusy={vi.fn()}
+        revision={1}
+        onRevision={vi.fn()}
+      />,
     );
     expect(await screen.findByText("Pending review")).toBeTruthy();
     expect(await screen.findByText("Approved walkthrough")).toBeTruthy();
@@ -39,7 +46,7 @@ it("shows private pending and approved walkthroughs and removes a photo without 
     fireEvent.click(await screen.findByRole("button", { name: "Remove photo 1" }));
     await waitFor(() =>
       expect(api.removeOwnerReviewPhoto).toHaveBeenCalledWith({
-        data: { review: "review-id", token, object_path: "photo-1" },
+        data: { review: "review-id", token, object_path: "photo-1", expected_revision: 1 },
       }),
     );
     expect(await screen.findByText("No photos saved yet.")).toBeTruthy();

@@ -9,6 +9,10 @@ const status = z.object({
   id: z.string().uuid(),
   status: z.string(),
   version: z.number(),
+  revision: z.number(),
+  expires_at: z.string(),
+  revoked: z.boolean(),
+  recipient_changed: z.boolean(),
   corrections: z.string().nullable(),
   responded_at: z.string().nullable(),
   stale: z.boolean(),
@@ -51,7 +55,12 @@ export function ConciergeListingReview({
     };
   }, [property, version]);
   const link =
-    prepared && (!review || prepared.id === review.id) && !review?.stale
+    prepared &&
+    (!review || prepared.id === review.id) &&
+    !review?.stale &&
+    !review?.revoked &&
+    !review?.recipient_changed &&
+    (!review || Date.parse(review.expires_at) > Date.now())
       ? `${productionOrigin}/listing-review/${prepared.id}#${prepared.token}`
       : "";
   const recipient = normalizeWhatsAppRecipient(phone ?? "");
@@ -62,19 +71,51 @@ export function ConciergeListingReview({
           `Please review your draft listing and confirm permission to publish it: ${link}`,
         )
       : null;
-  const approved = loaded && review?.status === "approved" && !review.stale;
+  const expired = review ? Date.parse(review.expires_at) <= Date.now() : false;
+  const replacementNeeded = Boolean(
+    review && (expired || review.revoked || review.recipient_changed),
+  );
+  const approved =
+    loaded &&
+    review?.status === "approved" &&
+    !review.stale &&
+    !review.revoked &&
+    !review.recipient_changed;
+  async function refreshDraft() {
+    if (
+      !review ||
+      (!review.stale && review.status !== "changes_requested") ||
+      replacementNeeded ||
+      busy
+    )
+      return;
+    setBusy(true);
+    setIssue("");
+    setCopied(false);
+    try {
+      const result = await supabase.rpc("admin_refresh_concierge_listing_review", { property });
+      if (result.error) throw result.error;
+      reload((current) => current + 1);
+    } catch {
+      setIssue(
+        "Unable to update the existing review. If the link has expired or its recipient changed, prepare a replacement.",
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
   return (
     <section
       id="owner-review"
       className="my-4 scroll-mt-24 space-y-3 rounded-xl border bg-card p-4"
     >
-      <h2 className="font-semibold text-primary">3. Send saved draft for Owner review</h2>
+      <h2 className="text-lg font-semibold text-primary">Owner review</h2>
       <p className="text-sm text-muted-foreground">
         This property-specific private link opens the saved draft for the Owner to verify, request
         corrections or approve. It is separate from their optional account setup link.
       </p>
-      {recipient && (
-        <Button asChild variant="outline">
+      {recipient && loaded && !review && (
+        <Button asChild variant="outline" size="sm">
           <a
             href={
               whatsappDraft(
@@ -98,24 +139,35 @@ export function ConciergeListingReview({
         <p className="text-sm text-muted-foreground">No review prepared yet.</p>
       )}
       {review && (
-        <p className="text-sm">
-          Version {review.version} ·{" "}
-          {review.stale
-            ? "Draft changed. Prepare a new review."
-            : review.status === "approved"
-              ? "Owner submitted this draft for Admin review"
-              : review.status === "changes_requested"
-                ? "Owner requested changes"
-                : "Awaiting Owner response"}
+        <p className="rounded-lg border bg-secondary/50 px-3 py-2 text-sm font-medium">
+          {""}
+          {replacementNeeded
+            ? "Link expired, revoked or the Owner changed. A replacement link is needed."
+            : review.stale
+              ? "Draft updated. Refresh the existing review below; the Owner can reopen the same link."
+              : review.status === "approved"
+                ? "Owner submitted this draft for Admin review"
+                : review.status === "changes_requested"
+                  ? "Owner requested changes"
+                  : "Awaiting Owner response"}
         </p>
       )}
       {review && (
         <div className="flex flex-wrap gap-2">
-          {!review.stale && (
+          {!review.stale && !replacementNeeded && (
             <Button asChild type="button" size="sm" variant="outline">
               <a href={`/listing-review/${review.id}`} target="_blank" rel="noreferrer">
                 Preview current review
               </a>
+            </Button>
+          )}
+          {(review.stale || review.status === "changes_requested") && !replacementNeeded && (
+            <Button type="button" disabled={busy} onClick={() => void refreshDraft()}>
+              {busy
+                ? "Updating…"
+                : review.stale
+                  ? "Update review draft (keep same link)"
+                  : "Request review again (same link)"}
             </Button>
           )}
           <Button
@@ -171,9 +223,20 @@ export function ConciergeListingReview({
           {issue}
         </p>
       )}
-      <details>
-        <summary className="cursor-pointer text-primary underline">
-          {review ? "Prepare replacement review link" : "Prepare private review link"}
+      {review && !replacementNeeded && !link && (
+        <p className="text-sm text-muted-foreground">
+          The previously shared WhatsApp link remains the same. Reuse it from that conversation. If
+          it was lost or compromised, explicitly replace it below.
+        </p>
+      )}
+      <details
+        className="rounded-lg border bg-background p-3"
+        open={!review || replacementNeeded ? true : undefined}
+      >
+        <summary className="cursor-pointer font-medium text-primary">
+          {review
+            ? "Replace private link (only if lost, expired or insecure)"
+            : "Prepare private review link"}
         </summary>
         <form
           className="mt-2 space-y-2"
@@ -184,7 +247,7 @@ export function ConciergeListingReview({
             if (
               review &&
               !window.confirm(
-                "Preparing a new review link invalidates the previous link and requires a fresh Owner response. Continue?",
+                "Replace this private link? The previously shared link will stop working. Normal draft updates do not require replacement.",
               )
             )
               return;
@@ -256,14 +319,14 @@ export function ConciergeListingReview({
         </div>
       )}
       <div className="space-y-2 border-t pt-4">
-        <h3 className="font-semibold text-primary">4. Verify response and publish</h3>
+        <h3 className="font-semibold text-primary">Final approval and publication</h3>
         <p className="text-sm text-muted-foreground">
           {approved
             ? canPublish
               ? "Owner approved the current draft. Confirm the details and photos, then publish when ready."
               : "Owner approved the draft, but an asking price is still required. Editing the draft requires a fresh review."
             : review?.status === "changes_requested"
-              ? "Review requested corrections, edit and save the draft, then send a revised review link."
+              ? "Review requested corrections, edit and save the draft, then update the existing review draft. The Owner can reopen their same link."
               : "Wait for approval of this exact saved draft before publishing. Refresh the response status when the Owner replies."}
         </p>
         <Button type="button" disabled={!approved || !canPublish || publishing} onClick={onPublish}>

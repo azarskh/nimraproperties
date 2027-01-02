@@ -1,7 +1,15 @@
 import { useEffect, useState } from "react";
 import { Eye, Users } from "lucide-react";
 import { supabase } from "@/integrations/supabase/client";
-export function Engagement({ id, publicPage = false }: { id: string; publicPage?: boolean }) {
+export function Engagement({
+  id,
+  publicPage = false,
+  cards = false,
+}: {
+  id: string;
+  publicPage?: boolean;
+  cards?: boolean;
+}) {
   const [counts, set] = useState<{
     views: number;
     interests: number;
@@ -36,7 +44,36 @@ export function Engagement({ id, publicPage = false }: { id: string; publicPage?
       active = false;
     };
   }, [id, publicPage]);
-  if (!counts) return null;
+  if (!counts)
+    return cards ? (
+      <p className="mt-3 text-xs text-muted-foreground">Activity metrics not available yet.</p>
+    ) : null;
+  if (cards)
+    return (
+      <dl className="mt-3 grid grid-cols-2 gap-2">
+        {(
+          [
+            ["Views", counts.views],
+            ["Interested", counts.interests],
+            ["Saved", counts.saved],
+            ["Enquiries", counts.enquiries],
+            ["Confirmed visits", counts.confirmed_visits],
+            ["Completed stops", counts.visited_stops],
+            ["Shares", counts.shares],
+            ["Active deals", counts.active_deals],
+            ["Successful deals", counts.successful_deals],
+            ["Identified Seekers", counts.signed_in_viewers],
+          ] as const
+        )
+          .filter((item) => item[1] != null)
+          .map(([label, value]) => (
+            <div key={label} className="rounded-md border bg-secondary/30 p-3">
+              <dt className="text-xs text-muted-foreground">{label}</dt>
+              <dd className="text-xl font-semibold text-primary">{value}</dd>
+            </div>
+          ))}
+      </dl>
+    );
   return (
     <div className="flex flex-wrap items-center gap-3 text-sm text-muted-foreground">
       <span className="inline-flex items-center gap-1">

@@ -23,11 +23,15 @@ export function OwnerReviewMedia({
   token,
   editable,
   onBusy,
+  revision,
+  onRevision,
 }: {
   review: string;
   token: string | null;
   editable: boolean;
   onBusy: (busy: boolean) => void;
+  revision: number;
+  onRevision: (revision: number) => void;
 }) {
   const [photos, setPhotos] = useState<Photo[] | null>(null);
   const [videos, setVideos] = useState<Video[] | null>(null);
@@ -142,6 +146,7 @@ export function OwnerReviewMedia({
     setError("");
     setNotice("");
     let added = 0;
+    let expectedRevision = revision;
     try {
       for (const item of pending) {
         const data = new FormData();
@@ -149,14 +154,17 @@ export function OwnerReviewMedia({
         data.set("token", token);
         data.set("photo", item.file);
         data.set("category", item.category);
-        await uploadOwnerReviewPhoto({ data });
+        data.set("expected_revision", String(expectedRevision));
+        const result = await uploadOwnerReviewPhoto({ data });
+        expectedRevision = result.revision;
+        onRevision(expectedRevision);
         added++;
         setPending((items) => items.filter((p) => p.id !== item.id));
       }
       setNotice(added + " photo" + (added === 1 ? "" : "s") + " saved to your private draft.");
     } catch {
       setError(
-        "Some photos could not be added. Successfully saved photos are retained; retry the remaining photos.",
+        "Some photos could not be added. Saved photos are retained. If the draft was updated, refresh this same private link before retrying.",
       );
     } finally {
       try {
@@ -179,11 +187,14 @@ export function OwnerReviewMedia({
     setError("");
     setNotice("");
     try {
-      await removeOwnerReviewPhoto({ data: { review, token, object_path: photo.path } });
+      const result = await removeOwnerReviewPhoto({
+        data: { review, token, object_path: photo.path, expected_revision: revision },
+      });
+      onRevision(result.revision);
       await refresh();
       setNotice("Photo removed from your draft. You can now add a replacement.");
     } catch {
-      setError("Could not remove or refresh the photo. Retry the gallery before approving.");
+      setError("Could not remove the photo. Refresh this same private link before approving.");
     } finally {
       lock(false);
     }
@@ -248,18 +259,22 @@ export function OwnerReviewMedia({
                       lock(true);
                       setError("");
                       try {
-                        await categorizeOwnerReviewPhoto({
+                        const result = await categorizeOwnerReviewPhoto({
                           data: {
                             review,
                             token,
                             object_path: photo.path,
                             photo_category: category,
+                            expected_revision: revision,
                           },
                         });
+                        onRevision(result.revision);
                         await refresh();
                         setNotice("Photo category saved.");
                       } catch {
-                        setError("Could not save the category. Please retry.");
+                        setError(
+                          "Could not save the category. Refresh this same private link before retrying.",
+                        );
                       } finally {
                         lock(false);
                       }

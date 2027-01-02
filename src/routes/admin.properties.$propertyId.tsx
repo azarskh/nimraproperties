@@ -1,6 +1,5 @@
 import { ConciergeListingReview } from "@/components/admin/ConciergeListingReview";
 import { Engagement } from "@/components/property/Engagement";
-import { VisitDistanceVerifier } from "@/components/admin/VisitDistanceVerifier";
 import { WalkthroughPanel } from "@/components/property/WalkthroughPanel";
 import { TermsSummary } from "@/components/property/ListingTerms";
 import { PropertyEditor } from "@/components/property/PropertyEditor";
@@ -25,6 +24,11 @@ function PropertyDetail() {
   const { propertyId } = Route.useParams();
   const [property, setProperty] = useState<Tables<"properties"> | null>(null);
   const [photoUrls, setPhotoUrls] = useState<{ path: string; url: string }[]>([]);
+  const [distance, setDistance] = useState<{
+    distance_km: number;
+    invalidated_at: string | null;
+    verified_at: string;
+  } | null>(null);
   const [editing, setEditing] = useState(false);
   const [history, setHistory] = useState<Tables<"activity_logs">[]>([]);
   const [loading, setLoading] = useState(true);
@@ -40,6 +44,12 @@ function PropertyDetail() {
       .maybeSingle();
     if (error) toast.error("Could not load property details.");
     setProperty(data);
+    const verified = await supabase
+      .from("verified_property_distances" as never)
+      .select("distance_km,invalidated_at,verified_at")
+      .eq("property_id", propertyId)
+      .maybeSingle();
+    setDistance((verified.data ?? null) as typeof distance);
     const pending = await supabase
       .from("property_status_requests" as never)
       .select("id,request_type,reason,created_at")
@@ -129,7 +139,11 @@ function PropertyDetail() {
           key={property.id}
           listing={property}
           urls={photoUrls}
-          close={() => setEditing(false)}
+          adminTools
+          close={() => {
+            setEditing(false);
+            void load();
+          }}
           saved={() => {
             setEditing(false);
             void load();
@@ -177,43 +191,19 @@ function PropertyDetail() {
             {property.source_type === "manual_entry" ? "Nimra managed" : "Owner submission"}
           </p>
         </div>
-        <StatusBadge status={property.deleted_at ? "archived" : property.status} />
+        <div className="flex flex-wrap items-center gap-3">
+          <StatusBadge status={property.deleted_at ? "archived" : property.status} />
+          {!property.deleted_at && (
+            <Button disabled={busy} onClick={() => setEditing(true)}>
+              Edit property
+            </Button>
+          )}
+        </div>
       </header>
       {property.status === "draft" && !property.deleted_at && (
-        <section className="mt-6 space-y-3 rounded-xl border bg-card p-4">
-          <h2 className="text-lg font-semibold text-primary">Listing preparation and review</h2>
-          <div className="grid gap-3 sm:grid-cols-2">
-            <div className="space-y-2 rounded-lg border p-3">
-              <h3 className="font-semibold">1. Owner access (optional)</h3>
-              <p className="text-sm text-muted-foreground">
-                Set up or reset the Owner’s account to give them dashboard access. This is not
-                required for their private draft review.
-              </p>
-              {property.seller_contact_id ? (
-                <Button asChild type="button" variant="outline">
-                  <Link
-                    to="/admin/sellers/$sellerId"
-                    params={{ sellerId: property.seller_contact_id }}
-                  >
-                    Manage Owner account access
-                  </Link>
-                </Button>
-              ) : (
-                <p className="text-sm">No Owner contact has been linked.</p>
-              )}
-            </div>
-            <div className="space-y-2 rounded-lg border p-3">
-              <h3 className="font-semibold">2. Review and save the draft</h3>
-              <p className="text-sm text-muted-foreground">
-                Check listing details, asking price and actual photos before sending it to the
-                Owner.
-              </p>
-              <Button variant="outline" type="button" onClick={() => setEditing(true)}>
-                Edit saved draft
-              </Button>
-            </div>
-          </div>
-        </section>
+        <p className="mt-3 rounded-lg bg-secondary/60 px-4 py-3 text-sm text-muted-foreground">
+          Check the details and media, then use the Owner review panel before publishing.
+        </p>
       )}
       {property.status === "draft" && !property.deleted_at && property.seller_contact_id && (
         <ConciergeListingReview
@@ -228,7 +218,7 @@ function PropertyDetail() {
       <div className="mt-6 grid gap-6 xl:grid-cols-[1fr_300px]">
         <section className="space-y-6 rounded-xl border bg-card p-5">
           <div className="flex items-center justify-between gap-3">
-            <h2 className="text-lg font-semibold text-primary">Property photos</h2>
+            <h2 className="text-lg font-semibold text-primary">Property media</h2>
             <span className="text-xs text-muted-foreground">{photoUrls.length} photos</span>
           </div>
           {photoUrls.length ? (
@@ -255,6 +245,8 @@ function PropertyDetail() {
               </span>
             </div>
           )}
+          <WalkthroughPanel property={property.id} admin readOnly />
+          <h2 className="text-lg font-semibold text-primary">Property details</h2>
           <dl className="grid gap-3 sm:grid-cols-2">
             {fields.map(([label, value]) => (
               <div key={label} className="rounded-lg bg-secondary/50 p-3">
@@ -265,10 +257,17 @@ function PropertyDetail() {
               </div>
             ))}
           </dl>
-          <Engagement id={property.id} />
           <TermsSummary data={property} />
-          <WalkthroughPanel property={property.id} admin />
-          <VisitDistanceVerifier key={property.id} propertyId={property.id} />
+          <section className="space-y-1 border-t pt-4">
+            <h2 className="font-semibold text-primary">Visit distance</h2>
+            <p className="text-sm text-muted-foreground">
+              {distance && !distance.invalidated_at
+                ? distance.distance_km + " km verified from Nimra's configured landmark"
+                : distance?.invalidated_at
+                  ? "Verification outdated. Recheck in Edit property."
+                  : "Not yet verified. Add a distance in Edit property."}
+            </p>
+          </section>
           <AmenityDisplay selected={property.amenities} />
           <h2 className="font-semibold">Recent activity</h2>
           {history.map((h) => {
@@ -287,6 +286,7 @@ function PropertyDetail() {
         </section>
         <aside className="h-fit rounded-xl border bg-card p-5">
           <h2 className="text-lg font-semibold text-primary">Manage listing</h2>
+          <Engagement id={property.id} cards />
           {requests.map((r) => (
             <section key={r.id} className="mt-3 rounded-md bg-secondary p-3 text-sm">
               <strong>Owner request · {r.request_type.replaceAll("_", " ")}</strong>
@@ -330,9 +330,6 @@ function PropertyDetail() {
               </Button>
             ) : (
               <>
-                <Button disabled={busy} onClick={() => setEditing(true)}>
-                  Edit property
-                </Button>
                 <details className="rounded-md border p-3">
                   <summary className="cursor-pointer font-medium">More actions</summary>
                   <div className="mt-3 grid gap-2">
@@ -382,7 +379,7 @@ function PropertyDetail() {
                   to="/admin/sellers/$sellerId"
                   params={{ sellerId: property.seller_contact_id }}
                 >
-                  View Owner contact
+                  Owner account and contact
                 </Link>
               </Button>
             )}
