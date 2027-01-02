@@ -18,7 +18,7 @@ export function OwnerNavigation() {
   return (
     <nav
       aria-label="Owner workspace"
-      className="order-last flex w-full flex-wrap gap-x-1 gap-y-1 border-t pt-2 md:order-none md:w-auto md:border-0 md:pt-0"
+      className="hidden w-auto flex-wrap gap-1 md:flex"
     >
       {sections.map(({ to, title }) => (
         <Link
