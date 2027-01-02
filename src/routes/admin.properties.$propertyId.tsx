@@ -211,6 +211,7 @@ function PropertyDetail() {
           property={property.id}
           phone={property.owner_phone}
           onPublish={() => void change("published")}
+          onRefresh={load}
           canPublish={Number(property.price) > 0}
           publishing={busy}
         />

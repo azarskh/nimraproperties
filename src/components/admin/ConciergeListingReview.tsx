@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Eye, RefreshCw } from "lucide-react";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
 import { collectionReceipt, normalizeWhatsAppRecipient, whatsappDraft } from "@/lib/concierge";
@@ -25,12 +26,14 @@ export function ConciergeListingReview({
   property,
   phone,
   onPublish,
+  onRefresh,
   canPublish,
   publishing,
 }: {
   property: string;
   phone: string | null;
   onPublish: () => void;
+  onRefresh: () => Promise<void>;
   canPublish: boolean;
   publishing: boolean;
 }) {
@@ -41,6 +44,8 @@ export function ConciergeListingReview({
   const [loaded, setLoaded] = useState(false);
   const [busy, setBusy] = useState(false);
   const [version, reload] = useState(0);
+  const [checkedAt, setCheckedAt] = useState<Date>();
+  const [checking, setChecking] = useState(false);
   useEffect(() => {
     let active = true;
     void supabase.rpc("admin_concierge_listing_status", { property }).then(({ data, error }) => {
@@ -48,6 +53,8 @@ export function ConciergeListingReview({
       const parsed = status.safeParse(data);
       setReview(parsed.success ? parsed.data : undefined);
       setLoaded(!error);
+      setChecking(false);
+      if (!error) setCheckedAt(new Date());
       if (error) setIssue("Could not load the Owner review.");
     });
     return () => {
@@ -139,25 +146,41 @@ export function ConciergeListingReview({
         <p className="text-sm text-muted-foreground">No review prepared yet.</p>
       )}
       {review && (
-        <p className="rounded-lg border bg-secondary/50 px-3 py-2 text-sm font-medium">
-          {""}
-          {replacementNeeded
-            ? "Link expired, revoked or the Owner changed. A replacement link is needed."
-            : review.stale
-              ? "Draft updated. Refresh the existing review below; the Owner can reopen the same link."
-              : review.status === "approved"
-                ? "Owner submitted this draft for Admin review"
-                : review.status === "changes_requested"
-                  ? "Owner requested changes"
-                  : "Awaiting Owner response"}
-        </p>
+        <div className="space-y-1 rounded-lg border border-primary/15 bg-secondary/30 p-3">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+            Owner response status
+          </p>
+          <p role="status" className="text-sm font-semibold text-primary">
+            {replacementNeeded
+              ? "Link expired, revoked or the Owner changed. A replacement link is needed."
+              : review.stale
+                ? "Draft updated. Refresh the existing review below; the Owner can reopen the same link."
+                : review.status === "approved"
+                  ? "Owner submitted this draft for Admin review"
+                  : review.status === "changes_requested"
+                    ? "Owner requested changes"
+                    : "Awaiting Owner response"}
+          </p>
+          {review.responded_at && (
+            <p className="text-xs text-muted-foreground">
+              Owner responded: {new Date(review.responded_at).toLocaleString("en-IN")}
+            </p>
+          )}
+          {checkedAt && (
+            <p role="status" className="text-xs text-muted-foreground">
+              {checking
+                ? "Checking for a new response..."
+                : "Last checked: " + checkedAt.toLocaleTimeString("en-IN")}
+            </p>
+          )}
+        </div>
       )}
       {review && (
         <div className="flex flex-wrap gap-2">
           {!review.stale && !replacementNeeded && (
-            <Button asChild type="button" size="sm" variant="outline">
+            <Button asChild type="button">
               <a href={`/listing-review/${review.id}`} target="_blank" rel="noreferrer">
-                Preview current review
+                <Eye aria-hidden="true" /> View Admin preview
               </a>
             </Button>
           )}
@@ -172,16 +195,26 @@ export function ConciergeListingReview({
           )}
           <Button
             type="button"
-            size="sm"
             variant="outline"
+            disabled={checking || busy}
             onClick={() => {
               setIssue("");
+              setChecking(true);
+              setLoaded(false);
               reload((value) => value + 1);
+              void onRefresh();
             }}
           >
-            Refresh response status
+            <RefreshCw className={checking ? "animate-spin" : undefined} aria-hidden="true" />
+            {checking ? "Checking..." : "Check for Owner response"}
           </Button>
         </div>
+      )}
+      {review && (
+        <p className="text-xs text-muted-foreground">
+          The Admin preview is read-only. Share the private Owner review link instead. Checking for
+          a response updates this status and reloads the saved property details.
+        </p>
       )}
       {review?.owner_changes && Object.keys(review.owner_changes).length > 0 && (
         <details className="rounded-lg border p-3" open>
@@ -302,7 +335,7 @@ export function ConciergeListingReview({
               )
             }
           >
-            Copy saved draft link
+            Copy private Owner review link
           </Button>
           {copied && (
             <p role="status" className="text-sm">
@@ -312,7 +345,7 @@ export function ConciergeListingReview({
           {whatsApp && (
             <Button asChild variant="outline">
               <a href={whatsApp} target="_blank" rel="noreferrer">
-                Open WhatsApp draft
+                Share Owner review via WhatsApp
               </a>
             </Button>
           )}
@@ -327,7 +360,7 @@ export function ConciergeListingReview({
               : "Owner approved the draft, but an asking price is still required. Editing the draft requires a fresh review."
             : review?.status === "changes_requested"
               ? "Review requested corrections, edit and save the draft, then update the existing review draft. The Owner can reopen their same link."
-              : "Wait for approval of this exact saved draft before publishing. Refresh the response status when the Owner replies."}
+              : "Wait for approval of this exact saved draft before publishing. Check for an Owner response when they reply."}
         </p>
         <Button type="button" disabled={!approved || !canPublish || publishing} onClick={onPublish}>
           {publishing ? "Publishing…" : "Publish approved property"}

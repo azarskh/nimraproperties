@@ -224,7 +224,7 @@ export function OwnerReviewMedia({
   return (
     <section className="space-y-4 rounded-lg border bg-card p-4" aria-label="Review listing media">
       <div>
-        <h2 className="font-semibold text-primary">2. Review property media</h2>
+        <h2 className="font-semibold text-primary">5. Photos &amp; video</h2>
         <p className="text-sm text-muted-foreground">
           These are the photos saved on your listing. They remain private until Nimra publishes it.
         </p>

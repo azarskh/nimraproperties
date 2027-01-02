@@ -1,5 +1,7 @@
 import { OwnerReviewMedia } from "@/components/property/OwnerReviewMedia";
 import { AmenitySelector } from "@/components/property/AmenitySelector";
+import { AmenityDisplay } from "@/components/property/AmenityDisplay";
+import { Eye, CheckCircle2 } from "lucide-react";
 import { BuiltArea, ListingTerms } from "@/components/property/ListingTerms";
 import { Input } from "@/components/ui/input";
 import { createFileRoute } from "@tanstack/react-router";
@@ -105,11 +107,38 @@ function ListingReview() {
   return (
     <PublicLayout>
       <main className="mx-auto max-w-4xl space-y-4 px-4 py-8">
-        <h1 className="text-3xl font-semibold text-primary">Review your listing draft</h1>
-        <p className="text-sm text-muted-foreground">
-          Check and update your prefilled property details and photos. You can give Nimra permission
-          to publish the updated draft in one step. Nothing becomes public until Nimra reviews it.
-        </p>
+        <h1 className="text-3xl font-semibold text-primary">
+          {review && !canEdit ? "Draft listing preview" : "Review your listing draft"}
+        </h1>
+        {review && !canEdit ? (
+          <div className="rounded-lg border border-primary/20 bg-secondary/30 p-4">
+            <p className="flex items-center gap-2 font-semibold text-primary">
+              <Eye className="h-5 w-5" aria-hidden="true" /> Read-only preview
+            </p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              You are viewing the saved draft, not editing it. The Owner can open their private
+              review link without an account to make corrections and submit it for Nimra approval.
+              Do not share this preview address.
+            </p>
+          </div>
+        ) : review && review.status !== "awaiting_owner" ? (
+          <div role="status" className="rounded-lg border bg-secondary/30 p-4 text-sm">
+            <p className="flex items-center gap-2 font-semibold text-primary">
+              <CheckCircle2 className="h-5 w-5" aria-hidden="true" /> Response received
+            </p>
+            <p className="mt-1">
+              {review.status === "approved"
+                ? "Your draft has been submitted to Nimra for review. Nothing is published until Nimra approves it."
+                : "Your request for corrections has been sent to Nimra. We will review it and let you know what happens next."}
+            </p>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            Check each section, correct any details and review your photos. Submit the updated draft
+            to Nimra for approval. You do not need an account and nothing becomes public until Nimra
+            reviews it.
+          </p>
+        )}
         {visualPreview ? (
           <p>{visualPreviewNotice}</p>
         ) : review === null || !z.string().uuid().safeParse(reviewId).success ? (
@@ -330,12 +359,11 @@ function ReviewForm({
   return (
     <form onSubmit={submit} className="space-y-4">
       <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
-        <legend className="px-1 font-semibold text-primary">
-          1. Check and update your property details
-        </legend>
+        <legend className="px-1 font-semibold text-primary">1. Property basics</legend>
         <p className="text-sm text-muted-foreground">
-          The fields below are your existing saved draft. Update any incorrect details. Contact
-          information is managed separately in your Owner account.
+          {editable
+            ? "Update any incorrect basics and location details."
+            : "Saved basics and location details."}
         </p>
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm sm:col-span-2">
@@ -434,6 +462,11 @@ function ReviewForm({
               />
             </label>
           ))}
+        </div>
+      </fieldset>
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+        <legend className="px-1 font-semibold text-primary">2. Property details</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
           {category !== "plot" && (
             <>
               <label className="grid gap-1 text-sm">
@@ -459,6 +492,19 @@ function ReviewForm({
               </label>
             </>
           )}
+          <ListingTerms
+            category={category}
+            purpose={purpose}
+            value={terms}
+            onChange={setTerms}
+            part="specifications"
+            ownerReview
+          />
+        </div>
+      </fieldset>
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+        <legend className="px-1 font-semibold text-primary">3. Price &amp; availability</legend>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm">
             Asking price (₹)
             <Input
@@ -487,8 +533,16 @@ function ReviewForm({
             purpose={purpose}
             value={terms}
             onChange={setTerms}
+            part="pricing"
             ownerReview
           />
+        </div>
+      </fieldset>
+      <fieldset disabled={!editable || busy} className="space-y-4 rounded-lg border bg-card p-4">
+        <legend className="px-1 font-semibold text-primary">
+          4. Description, landmarks &amp; amenities
+        </legend>
+        <div className="grid gap-4 sm:grid-cols-2">
           <label className="grid gap-1 text-sm sm:col-span-2">
             Description
             <Textarea
@@ -551,7 +605,11 @@ function ReviewForm({
           </section>
           <section className="col-span-full space-y-2">
             <h3 className="font-semibold text-primary">Amenities</h3>
-            <AmenitySelector value={amenities} onChange={setAmenities} />
+            {editable ? (
+              <AmenitySelector value={amenities} onChange={setAmenities} />
+            ) : (
+              <AmenityDisplay selected={amenities} />
+            )}
           </section>
         </div>
       </fieldset>
@@ -565,7 +623,7 @@ function ReviewForm({
       />
       {editable ? (
         <section className="space-y-3 rounded-lg border bg-card p-4">
-          <h2 className="font-semibold text-primary">3. Submit for Nimra approval</h2>
+          <h2 className="font-semibold text-primary">6. Review &amp; submit</h2>
           <p className="text-sm text-muted-foreground">
             Your changes and authorization are submitted together. Nimra will review the updated
             draft and publish it if everything is correct.
@@ -601,15 +659,7 @@ function ReviewForm({
             </Button>
           </div>
         </section>
-      ) : (
-        <p role="status" className="rounded-lg border bg-card p-4 text-sm">
-          {review.status === "approved"
-            ? "Submitted to Nimra for approval. Your permission is recorded and Nimra will review before publishing."
-            : review.status === "changes_requested"
-              ? "Your request for help was sent to Nimra. They will review the requested corrections."
-              : "Read-only preview. The Owner uses their private property review link to submit changes and permission."}
-        </p>
-      )}
+      ) : null}
     </form>
   );
 }
