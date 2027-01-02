@@ -22,7 +22,7 @@ import { useEffect, useRef, useState } from "react";
 import { z } from "zod";
 import { toast } from "sonner";
 import { ImagePlus, Mail, Phone } from "lucide-react";
-import heroBackground from "@/assets/nimra-brand-hero.webp";
+import { HomeArchitecture } from "@/components/public/HomeArchitecture";
 import { PublicLayout } from "@/components/public/PublicLayout";
 import { ValuePillars } from "@/components/public/ValuePillars";
 import { WhatsAppIcon } from "@/components/brand/WhatsAppIcon";
@@ -646,18 +646,8 @@ function ListProperty() {
 
   return (
     <PublicLayout>
-      <section className="relative isolate mx-auto max-w-7xl overflow-hidden bg-[#123b34] md:mt-4 md:rounded-2xl">
-        <img
-          src={heroBackground}
-          alt=""
-          fetchPriority="high"
-          aria-hidden="true"
-          className="brand-hero-image absolute inset-0 -z-20 h-full w-full object-cover object-center"
-        />
-        <div
-          aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-[#082f29]/15 bg-gradient-to-r from-[#072c27]/40 via-[#072c27]/10 to-transparent"
-        />
+      <section className="relative isolate mx-auto max-w-7xl overflow-hidden bg-[#07533f] md:mt-4 md:rounded-2xl">
+        <HomeArchitecture />
         <div className="relative px-5 py-10 md:px-12 md:py-16">
           <p className="home-hero-enter text-xs font-semibold uppercase tracking-widest text-[#f4da9c]">
             List your property
