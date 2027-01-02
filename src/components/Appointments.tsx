@@ -713,7 +713,7 @@ export function Appointments({
                       {
                         visit: "Site visit",
                         shoot: "Photoshoot",
-                        assistance: "Listing assistance",
+                        assistance: "Service appointment",
                         blocked: "Admin unavailable",
                       } as Record<string, string>
                     )[i.kind]

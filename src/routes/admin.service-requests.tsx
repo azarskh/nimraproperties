@@ -94,24 +94,27 @@ function ServiceRequests() {
             ...new Set(index.entries.filter((e) => !e.phone && e.ownerId).map((e) => e.ownerId!)),
           ];
           if (ownerIds.length) {
-            const profiles = await supabase
-              .from("seller_profiles")
-              .select("user_id,full_name,phone")
-              .in("user_id", ownerIds);
-            if (!profiles.error) {
-              const people = new Map(
-                (profiles.data ?? []).map((profile) => [profile.user_id, profile]),
-              );
-              index.entries = index.entries.map((entry) => {
-                const profile = entry.ownerId && people.get(entry.ownerId);
-                return profile
-                  ? {
-                      ...entry,
-                      ownerName: profile.full_name || entry.ownerName,
-                      phone: entry.phone || profile.phone,
-                    }
-                  : entry;
-              });
+            // A separate profile lookup must never make otherwise valid requests disappear.
+            try {
+              const profiles = await supabase
+                .from("seller_profiles")
+                .select("user_id,full_name,phone")
+                .in("user_id", ownerIds);
+              if (!profiles.error && Array.isArray(profiles.data)) {
+                const people = new Map(profiles.data.map((profile) => [profile.user_id, profile]));
+                index.entries = index.entries.map((entry) => {
+                  const profile = entry.ownerId && people.get(entry.ownerId);
+                  return profile
+                    ? {
+                        ...entry,
+                        ownerName: profile.full_name || entry.ownerName,
+                        phone: entry.phone || profile.phone,
+                      }
+                    : entry;
+                });
+              }
+            } catch {
+              // Keep the original request cards; unavailable phone numbers are clearly indicated.
             }
           }
           if (active) {

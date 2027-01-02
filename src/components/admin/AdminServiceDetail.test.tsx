@@ -124,7 +124,7 @@ beforeEach(() => {
             : name === "owner_service_records"
               ? [
                   {
-                    id: args?.appointment,
+                    id: args?.["appointment"],
                     concierge_request_id: "request-fixture",
                     property_id: "prop-1",
                   },
@@ -133,7 +133,7 @@ beforeEach(() => {
                 ? {
                     applies: true,
                     review:
-                      args?.line === "cancelled"
+                      args?.["line"] === "cancelled"
                         ? { state: "approved", refund_due_paise: 12500, refund: null }
                         : null,
                   }
