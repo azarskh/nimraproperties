@@ -148,7 +148,7 @@ function Index() {
           alt=""
           aria-hidden="true"
           fetchPriority="high"
-          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center blur-[1.25px]"
+          className="brand-hero-image pointer-events-none absolute inset-0 -z-20 h-full w-full object-cover object-center"
         />
         <div
           aria-hidden="true"
@@ -156,7 +156,7 @@ function Index() {
         />
         <div
           aria-hidden="true"
-          className="pointer-events-none absolute inset-0 -z-10 bg-black/10"
+          className="pointer-events-none absolute inset-0 -z-10 bg-black/20"
         />
         <div className="mx-auto w-full max-w-7xl">
           <div className="mb-6 flex flex-col gap-5 lg:mb-8 lg:flex-row lg:items-end lg:justify-between">
