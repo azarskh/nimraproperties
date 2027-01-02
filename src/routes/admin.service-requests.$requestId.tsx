@@ -1,3 +1,31 @@
+import {
+  cancellationSchema,
+  groupLabel,
+  panelTitle,
+  serviceGroup,
+  displayServiceStatus,
+  serviceStatusTone,
+  nextServiceAction,
+  lineMenu,
+  type CancellationState,
+  type LineAction,
+} from "@/lib/service-detail-workflow";
+import { ArrowLeft, FileText, MoreHorizontal, Settings2 } from "lucide-react";
+import {
+  Sheet,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetDescription,
+} from "@/components/ui/sheet";
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuItem,
+} from "@/components/ui/dropdown-menu";
+import { StatusBadge } from "@/components/ui/status-badge";
+import type { ServiceQuoteLine } from "@/lib/service-quotes";
 import { ServiceCancellationReview } from "@/components/concierge/ServiceCancellationReview";
 import { AdminTermsAudit } from "@/components/admin/AdminTermsAudit";
 import {
@@ -5,7 +33,7 @@ import {
   ServiceDocumentActions,
   ServiceOutcomeDocuments,
 } from "@/components/concierge/ServiceQuotationDocument";
-import { serviceDate, serviceProgress } from "@/lib/service-document";
+import { serviceDate } from "@/lib/service-document";
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { ServiceQuoteShare } from "@/components/admin/ServiceQuoteShare";
 import { QuoteWhatsAppAction } from "@/components/admin/QuoteWhatsAppAction";
@@ -130,22 +158,25 @@ function RequestWorkspace({ request }: { request: string }) {
     return promise;
   }
   async function mutation(action: () => PromiseLike<{ error: unknown }>, message: string) {
-    if (busy) return;
+    if (busy) return false;
     setBusy(true);
     setNotice(undefined);
     try {
       const { error } = await action();
-      if (error)
+      if (error) {
         setNotice({
           error: true,
           text: "Could not save. Check the current request and verification status.",
         });
-      else {
+        return false;
+      } else {
         setNotice({ error: false, text: message });
         refresh((value) => value + 1);
+        return true;
       }
     } catch {
       setNotice({ error: true, text: "The connection was interrupted. Refresh before retrying." });
+      return false;
     } finally {
       setBusy(false);
     }
@@ -158,446 +189,916 @@ function RequestWorkspace({ request }: { request: string }) {
     link && customer?.verified_at && recipient
       ? whatsappDraft(recipient, `${acknowledgement} You can track your request here: ${link}`)
       : null;
+  const [requestPanel, setRequestPanel] = useState<"contact" | "quotes" | "audit" | null>(null);
+  const [linePanel, setLinePanel] = useState<{ id: string; action: LineAction } | null>(null);
+  const [cancellation, setCancellation] = useState<Record<string, CancellationState>>({});
+  const [propertyResolution, setPropertyResolution] = useState<
+    "loading" | "resolved" | "unavailable"
+  >("loading");
+  const [propertyLinks, setPropertyLinks] = useState<
+    Record<string, { id: string; title: string; owner_name: string | null }>
+  >({});
+  useEffect(() => {
+    if (!record) return;
+    let active = true;
+    const accepted = record.lines.filter((x) => x.quote?.status === "accepted");
+    void Promise.all(
+      accepted.map(async (line) => {
+        const result = await (
+          supabase.rpc.bind(supabase) as unknown as (
+            name: string,
+            args: Record<string, unknown>,
+          ) => PromiseLike<{ data: unknown; error: unknown }>
+        )("service_cancellation_status", { line: line.id, token: null });
+        const parsed = cancellationSchema.safeParse(result.data);
+        return [line.id, parsed.success ? parsed.data : undefined] as const;
+      }),
+    ).then(
+      (rows) => {
+        if (active)
+          setCancellation(
+            Object.fromEntries(
+              rows.filter((row): row is readonly [string, CancellationState] => Boolean(row[1])),
+            ),
+          );
+      },
+      () => {},
+    );
+    void Promise.all(
+      record.lines.map(async (line) => {
+        const result = await supabase.rpc("owner_service_records", { appointment: line.id });
+        const parsed = z
+          .array(
+            z.object({
+              id: z.string(),
+              concierge_request_id: z.string().nullable(),
+              property_id: z.string().nullable().optional(),
+            }),
+          )
+          .safeParse(result.data);
+        const service =
+          !result.error && parsed.success
+            ? parsed.data.find((x) => x.id === line.id && x.concierge_request_id === request)
+            : undefined;
+        return {
+          line: line.id,
+          property: service?.property_id ?? null,
+          resolved: Boolean(service),
+        };
+      }),
+    ).then(
+      async (rows) => {
+        const ids = [...new Set(rows.flatMap((x) => (x.property ? [x.property] : [])))];
+        if (!ids.length) {
+          if (active) {
+            setPropertyLinks({});
+            setPropertyResolution(rows.every((x) => x.resolved) ? "resolved" : "unavailable");
+          }
+          return;
+        }
+        const result = await supabase
+          .from("properties")
+          .select("id,title,owner_name")
+          .in("id", ids);
+        if (!active) return;
+        if (result.error) {
+          setPropertyResolution("unavailable");
+          return;
+        }
+        const properties = new Map((result.data ?? []).map((p) => [p.id, p]));
+        setPropertyResolution(ids.every((id) => properties.has(id)) ? "resolved" : "unavailable");
+        setPropertyLinks(
+          Object.fromEntries(
+            rows.flatMap((x) => {
+              const property = x.property ? properties.get(x.property) : undefined;
+              return property ? [[x.line, property]] : [];
+            }),
+          ),
+        );
+      },
+      () => {
+        if (active) setPropertyResolution("unavailable");
+      },
+    );
+    return () => {
+      active = false;
+    };
+  }, [record, request, revision]);
+  const selectedLine = record?.lines.find((line) => line.id === linePanel?.id);
+  const activeProperties = [
+    ...new Map(Object.values(propertyLinks).map((p) => [p.id, p])).values(),
+  ];
+  const showPanel = (line: ServiceQuoteLine, action: LineAction) =>
+    setLinePanel({ id: line.id, action });
+  const openRequestPanel = (panel: "contact" | "quotes" | "audit") => {
+    setLinePanel(null);
+    setRequestPanel(panel);
+  };
+  const sharedMessage = (line: ServiceQuoteLine, privateLink?: string) =>
+    record && customer
+      ? serviceQuoteMessage({
+          record,
+          lines: offeredServiceQuotes(record).filter((x) => x.id === line.id),
+          customerName: customer.full_name,
+          verified: Boolean(customer.verified_at),
+          ...(privateLink ? { privateLink } : {}),
+        })
+      : "";
+  const noticeText = notice && (
+    <p
+      className={notice.error ? "text-sm text-destructive" : "text-sm text-primary"}
+      role={notice.error ? "alert" : "status"}
+    >
+      {notice.text}
+    </p>
+  );
   return (
-    <div className="space-y-4">
-      <Link to="/admin/service-requests" className="text-primary underline">
+    <div className="space-y-5 min-w-0">
+      <Link
+        to="/admin/service-requests"
+        className="inline-flex items-center gap-2 text-sm text-primary hover:underline"
+      >
+        <ArrowLeft className="size-4" />
         All service requests
       </Link>
-      <h1 className="text-3xl font-semibold text-primary">
-        {record?.reference ?? "Service request"}
-      </h1>
-      {notice && <p role={notice.error ? "alert" : "status"}>{notice.text}</p>}
       {record === null ? (
         <p role="alert">This request could not be opened.</p>
       ) : !record ? (
-        <p role="status">Loading…</p>
+        <p role="status">Loading service request.</p>
       ) : (
         <>
-          <p>
-            {record.location}
-            {record.preferred_date ? " · Preferred date " + record.preferred_date : ""}
-          </p>
-          <section
-            aria-labelledby="service-next-steps"
-            className="space-y-3 rounded-xl border bg-card p-4"
-          >
-            <h2 id="service-next-steps" className="font-semibold text-primary">
-              What to do next
-            </h2>
-            <ol className="grid gap-3 sm:grid-cols-3">
-              <li className="space-y-2 rounded-lg border p-3">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Step 1</p>
-                <h3 className="font-medium">Acknowledge and verify contact</h3>
-                <p className="text-sm">
-                  {customer?.verified_at
-                    ? "Contact verified. Private tracking and quote acceptance are available."
-                    : "Acknowledge the request on WhatsApp. Verify the contact after confirming the person and number."}
-                </p>
-                <p className="text-xs font-semibold text-primary">
-                  {customer?.verified_at ? "Verified" : "Verification pending"}
-                </p>
-                {customer && (
-                  <a href="#service-contact" className="text-sm text-primary underline">
-                    Open contact actions
-                  </a>
-                )}
-              </li>
-              <li className="space-y-2 rounded-lg border p-3">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Step 2</p>
-                <h3 className="font-medium">Prepare and save quotations</h3>
-                <p className="text-sm">
-                  For each requested service, enter the agreed scope and exact amount. Save the
-                  quote to create its reference.
-                </p>
-                <p className="text-xs font-semibold text-primary">
-                  {record.lines.filter((item) => item.quote).length} of {record.lines.length}{" "}
-                  service quotes saved
-                </p>
-                <a href="#service-quotes" className="text-sm text-primary underline">
-                  Open requested services
-                </a>
-              </li>
-              <li className="space-y-2 rounded-lg border p-3">
-                <p className="text-xs font-semibold uppercase text-muted-foreground">Step 3</p>
-                <h3 className="font-medium">Select and share the quotation</h3>
-                <p className="text-sm">
-                  Choose saved items, review the scope and total, then open the WhatsApp draft and
-                  send it. Verified customers automatically get a private tracking link.
-                </p>
-                <p className="text-xs font-semibold text-primary">
-                  {offeredServiceQuotes(record).length} current quotes ready to share
-                </p>
-                <a href="#quote-sharing" className="text-sm text-primary underline">
-                  Open quote sharing
-                </a>
-              </li>
-            </ol>
-            <p className="rounded-md bg-secondary p-3 text-sm">
-              <strong>Contact verification:</strong> Verify the contact to share the private
-              tracking link and allow quote acceptance through the website. You can share a plain
-              quotation on WhatsApp now without verification. No message is sent automatically.
-            </p>
-          </section>
-          {customer && (
-            <section id="service-contact" className="scroll-mt-24 space-y-2 rounded-lg border p-4">
-              <h2 className="font-semibold text-primary">{customer.full_name}</h2>
-              <p className="text-sm text-muted-foreground">
-                {customer.phone} / {customer.source} / Preferred contact: {customer.contact_via}
+          <header className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
+            <div>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                Service request · {record.reference}
               </p>
-              <AdminContactActions
-                phone={customer.phone}
-                path="/request-service"
-                message={acknowledgement}
-              />
-              {!customer.verified_at ? (
-                <details>
-                  <summary className="cursor-pointer text-primary">
-                    Verify contact for private tracking and acceptance
-                  </summary>
-                  <form
-                    className="mt-2 space-y-2"
-                    onSubmit={(event) => {
-                      event.preventDefault();
-                      if (!new FormData(event.currentTarget).has("verified")) return;
-                      const checks =
-                        "Administrator verified the contact and confirmed permission to share.";
-                      void mutation(
-                        () =>
-                          supabase.rpc("admin_verify_concierge_contact", {
-                            contact: customer.contact_id,
-                            checks,
-                          }),
-                        "Contact verified.",
-                      );
-                    }}
-                  >
-                    <label className="flex items-start gap-2 text-sm">
-                      <input type="checkbox" name="verified" required />
-                      <span>I have verified this contact.</span>
-                    </label>
-                    <Button disabled={busy}>Record verification</Button>
-                  </form>
-                </details>
-              ) : (
-                <Button
-                  variant="outline"
-                  disabled={busy || linkBusy}
-                  onClick={() => {
-                    if (
-                      !window.confirm(
-                        "Replace all private tracking links for this service request? Previously shared links will stop working.",
-                      )
-                    )
-                      return;
-                    void mutation(async () => {
-                      const result = await supabase.rpc("admin_service_share_link", { request });
-                      if (result.data)
-                        rememberTrackingLink(result.data, Date.now() + 30 * 86400000);
-                      return { error: result.error };
-                    }, "Private link prepared. All previous tracking links are revoked.");
-                  }}
-                >
-                  Replace all private links
-                </Button>
-              )}
-              {link && <p className="break-all select-all text-xs">{link}</p>}
-              <div className="flex flex-wrap gap-2">
-                {recipient && (
-                  <Button asChild variant="outline">
-                    <a
-                      href={whatsappDraft(recipient, acknowledgement) ?? undefined}
-                      target="_blank"
-                      rel="noreferrer"
-                    >
-                      Acknowledge on WhatsApp
-                    </a>
-                  </Button>
-                )}
-                {draft && (
-                  <Button asChild variant="outline">
-                    <a href={draft} target="_blank" rel="noreferrer">
-                      Share private status link
-                    </a>
-                  </Button>
+              <h1 className="mt-1 text-3xl font-semibold tracking-tight text-primary">
+                {activeProperties.length === 1
+                  ? activeProperties[0]!.title
+                  : (customer?.full_name ?? record.requester?.name ?? "Service request")}
+              </h1>
+              <p className="mt-1 text-sm text-muted-foreground">{record.location}</p>
+            </div>
+            <Button variant="outline" onClick={() => openRequestPanel("contact")}>
+              <Settings2 className="size-4" />
+              Request details
+            </Button>
+          </header>
+          <section className="rounded-xl border bg-card p-4 sm:p-5">
+            <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3 text-sm">
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">Requested by</dt>
+                <dd className="mt-1 font-medium break-words">
+                  {customer?.full_name ?? record.requester?.name ?? "Contact not available"}
+                </dd>
+                {customer?.phone && (
+                  <div className="mt-1">
+                    <AdminContactActions
+                      phone={customer.phone}
+                      showNumber={false}
+                      path="/request-service"
+                      message={acknowledgement}
+                    />
+                  </div>
                 )}
               </div>
-              <p className="text-xs text-muted-foreground">
-                WhatsApp opens a message draft for manual review and sending. Verify the customer
-                before sharing a private tracking link. Saved quotations attach a link automatically
-                after verification without revoking previous links. Use Replace all private links
-                only when you intend earlier links to stop working.
-              </p>
-            </section>
-          )}
-          <AdminTermsAudit
-            key={"request-" + revision}
-            recordKind="service_request"
-            recordId={request}
-          />
-          <ServiceQuotationDocument record={record} />
-          <ServiceQuoteShare
-            record={record}
-            {...(customer ? { customer } : {})}
-            privateLink={link}
-            ensurePrivateLink={ensurePrivateLink}
-            disabled={busy}
-          />
-          <section
-            id="service-quotes"
-            className="scroll-mt-24 space-y-3"
-            aria-label="Requested services and quotes"
-          >
-            <h2 className="font-semibold text-primary">Requested services</h2>
-            {record.lines.map((line) => (
-              <article key={line.id} className="space-y-3 rounded-xl border bg-card p-4">
-                <div className="flex flex-wrap items-center justify-between gap-2">
-                  <h2 className="font-semibold text-primary">{line.title}</h2>
-                  <span className="rounded-full bg-secondary px-3 py-1 text-xs font-semibold text-primary">
-                    {serviceProgress(line)}
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">Property</dt>
+                <dd className="mt-1">
+                  {activeProperties.length ? (
+                    activeProperties.map((p) => (
+                      <div key={p.id}>
+                        <Link
+                          className="font-medium text-primary underline"
+                          to="/admin/properties/$propertyId"
+                          params={{ propertyId: p.id }}
+                        >
+                          {p.title}
+                        </Link>
+                        {p.owner_name && (
+                          <p className="text-xs text-muted-foreground">Owner: {p.owner_name}</p>
+                        )}
+                      </div>
+                    ))
+                  ) : (
+                    <p>
+                      {propertyResolution === "loading"
+                        ? "Checking property link..."
+                        : propertyResolution === "unavailable"
+                          ? "Property link unavailable"
+                          : "Property not linked"}
+                    </p>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Submitted location: {record.location}
+                  </p>
+                </dd>
+              </div>
+              <div>
+                <dt className="text-xs font-medium text-muted-foreground">Contact status</dt>
+                <dd className="mt-1 flex flex-wrap items-center gap-2">
+                  <span
+                    className={
+                      customer?.verified_at
+                        ? "rounded-full bg-emerald-50 px-2 py-1 font-medium text-emerald-800"
+                        : "rounded-full bg-amber-50 px-2 py-1 font-medium text-amber-900"
+                    }
+                  >
+                    {customer?.verified_at ? "Verified" : "Verification pending"}
                   </span>
-                </div>
-                <p className="text-sm">{line.request_notes}</p>
-                <InspectionPanel
-                  line={line}
-                  disabled={busy}
-                  onSaved={(action, message) => void mutation(action, message)}
-                />
-                {line.quote && (
-                  <div className="space-y-1 text-sm">
-                    <p className="font-semibold">
-                      {serviceQuoteReference(record, line)} /{" "}
-                      {serviceQuoteCurrency.format(line.quote.amount / 100)}
+                  {!customer?.verified_at && customer && (
+                    <button
+                      className="text-primary underline"
+                      type="button"
+                      onClick={() => openRequestPanel("contact")}
+                    >
+                      Verify contact
+                    </button>
+                  )}
+                </dd>
+                <p className="mt-1 text-xs text-muted-foreground">
+                  {customer
+                    ? customer.source + " · Preferred: " + customer.contact_via
+                    : "Contact details unavailable"}
+                  {record.preferred_date ? " · Preferred date: " + record.preferred_date : ""}
+                </p>
+              </div>
+            </dl>
+          </section>
+          {noticeText}
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <h2 className="text-lg font-semibold text-primary">Services ({record.lines.length})</h2>
+            <Button size="sm" variant="outline" onClick={() => openRequestPanel("quotes")}>
+              <FileText className="size-4" />
+              All quotations
+            </Button>
+          </div>
+          {(["requested", "scheduled", "completed", "closed"] as const).map((group) => {
+            const items = record.lines.filter((line) => serviceGroup(line) === group);
+            return (
+              items.length > 0 && (
+                <section key={group} aria-label={groupLabel[group]} className="space-y-2">
+                  <h3 className="flex items-center gap-2 text-sm font-semibold text-primary">
+                    {groupLabel[group]}{" "}
+                    <span className="rounded-full bg-secondary px-2 py-0.5 text-xs text-muted-foreground">
+                      {items.length}
+                    </span>
+                  </h3>
+                  <div className="grid gap-3 xl:grid-cols-2 items-start">
+                    {items.map((line) => {
+                      const next = nextServiceAction(
+                        line,
+                        cancellation[line.id],
+                        Boolean(recipient),
+                      );
+                      const menu = lineMenu(line, Boolean(customer?.verified_at)).filter(
+                        (item) => item.action !== next.action,
+                      );
+                      return (
+                        <article
+                          className="rounded-xl border bg-card p-4 space-y-3 min-w-0"
+                          key={line.id}
+                        >
+                          <div className="flex items-start justify-between gap-2">
+                            <div className="min-w-0">
+                              <h4 className="font-semibold text-primary break-words">
+                                {line.title}
+                              </h4>
+                              <p className="mt-1 text-sm text-muted-foreground line-clamp-2 break-words">
+                                {line.request_notes}
+                              </p>
+                            </div>
+                            <StatusBadge
+                              status={displayServiceStatus(line, cancellation[line.id])}
+                              className={serviceStatusTone(line, cancellation[line.id])}
+                            />
+                          </div>
+                          <dl className="grid gap-2 sm:grid-cols-2 text-sm">
+                            <div>
+                              <dt className="text-xs text-muted-foreground">Quotation</dt>
+                              <dd className="font-medium">
+                                {line.quote
+                                  ? serviceQuoteCurrency.format(line.quote.amount / 100)
+                                  : "Not prepared"}
+                                {line.quote && (
+                                  <span className="block text-xs font-normal text-muted-foreground">
+                                    {serviceQuoteReference(record, line)}
+                                  </span>
+                                )}
+                              </dd>
+                            </div>
+                            <div>
+                              <dt className="text-xs text-muted-foreground">Appointment</dt>
+                              <dd>
+                                {line.scheduled_at
+                                  ? serviceDate(line.scheduled_at)
+                                  : line.inspection_at && line.inspection_state === "scheduled"
+                                    ? "Inspection: " + serviceDate(line.inspection_at)
+                                    : "Not confirmed"}
+                              </dd>
+                            </div>
+                            {line.quote?.status === "accepted" && (
+                              <div className="sm:col-span-2 min-w-0">
+                                <dt className="text-xs text-muted-foreground">Advance payment</dt>
+                                <dd className="text-sm break-words">
+                                  {line.quote.receipt ? (
+                                    <>
+                                      <span className="font-medium text-emerald-700">
+                                        Verified ·{" "}
+                                        {serviceQuoteCurrency.format(
+                                          line.quote.receipt.amount / 100,
+                                        )}
+                                      </span>
+                                      <span className="block text-xs text-muted-foreground">
+                                        Receipt SR-{line.quote.receipt.id}
+                                      </span>
+                                    </>
+                                  ) : line.quote.amount === 0 ? (
+                                    "Not required"
+                                  ) : line.quote.payment_state === "verified" ? (
+                                    "Verified · receipt unavailable"
+                                  ) : line.quote.payment_state === "pending" ? (
+                                    "Evidence awaiting verification"
+                                  ) : line.quote.payment_state === "rejected" ? (
+                                    "Payment correction needed"
+                                  ) : (
+                                    "Awaiting advance"
+                                  )}
+                                </dd>
+                              </div>
+                            )}
+                          </dl>
+                          <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-3">
+                            <p className="text-sm text-muted-foreground flex-1 min-w-[125px]">
+                              {next.hint}
+                            </p>
+                            <div className="flex flex-wrap items-center gap-2">
+                              <Button
+                                size="sm"
+                                disabled={busy}
+                                onClick={() =>
+                                  next.action === "start"
+                                    ? void mutation(
+                                        () =>
+                                          serviceRpc("admin_start_concierge_service", {
+                                            line: line.id,
+                                          }),
+                                        "Actual service start recorded.",
+                                      )
+                                    : showPanel(line, next.action)
+                                }
+                              >
+                                {next.label}
+                              </Button>
+                              {menu.length > 0 && (
+                                <DropdownMenu>
+                                  <DropdownMenuTrigger asChild>
+                                    <Button
+                                      aria-label={"More actions for " + line.title}
+                                      variant="outline"
+                                      size="icon"
+                                      className="size-9"
+                                    >
+                                      <MoreHorizontal className="size-4" />
+                                    </Button>
+                                  </DropdownMenuTrigger>
+                                  <DropdownMenuContent align="end">
+                                    {menu
+                                      .filter((item) => item.action !== next.action)
+                                      .map((item) => (
+                                        <DropdownMenuItem
+                                          key={item.action}
+                                          onSelect={() => showPanel(line, item.action)}
+                                        >
+                                          {item.label}
+                                        </DropdownMenuItem>
+                                      ))}
+                                  </DropdownMenuContent>
+                                </DropdownMenu>
+                              )}
+                            </div>
+                          </div>
+                        </article>
+                      );
+                    })}
+                  </div>
+                </section>
+              )
+            );
+          })}
+          {record.lines.length === 0 && (
+            <p className="rounded-xl border border-dashed p-5 text-sm text-muted-foreground">
+              No service items are recorded.
+            </p>
+          )}
+        </>
+      )}
+      <Sheet
+        open={Boolean(requestPanel)}
+        onOpenChange={(open) => {
+          if (!open) setRequestPanel(null);
+        }}
+      >
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+          <SheetHeader className="pr-8 text-left">
+            <SheetTitle>Request details</SheetTitle>
+            <SheetDescription>
+              {record?.reference} · Contact, communication and documents
+            </SheetDescription>
+          </SheetHeader>
+          {record && (
+            <div className="mt-5 space-y-4">
+              <nav
+                aria-label="Request details sections"
+                className="flex flex-wrap gap-1 border-b pb-2"
+              >
+                {(
+                  [
+                    ["contact", "Contact & tracking"],
+                    ["quotes", "Quotations"],
+                    ["audit", "Consent & history"],
+                  ] as const
+                ).map(([key, label]) => (
+                  <Button
+                    size="sm"
+                    key={key}
+                    variant={requestPanel === key ? "default" : "outline"}
+                    aria-pressed={requestPanel === key}
+                    onClick={() => setRequestPanel(key)}
+                  >
+                    {label}
+                  </Button>
+                ))}
+              </nav>
+              {noticeText}
+              {requestPanel === "contact" && customer && (
+                <>
+                  <section className="space-y-3 rounded-xl border p-3">
+                    <h3 className="font-semibold text-primary">{customer.full_name}</h3>
+                    <p className="text-sm break-words">
+                      {customer.phone}
+                      {customer.email ? " · " + customer.email : ""}
                     </p>
-                    <p className="whitespace-pre-wrap break-words">{line.quote.scope}</p>
-                    {line.quote.status === "offered" && recipient && customer && (
-                      <QuoteWhatsAppAction
-                        recipient={recipient}
-                        verified={Boolean(customer.verified_at)}
-                        privateLink={link}
-                        ensurePrivateLink={ensurePrivateLink}
-                        disabled={busy}
-                        variant="outline"
-                        label="Share this quote on WhatsApp"
-                        contentForLink={(privateLink) =>
-                          serviceQuoteMessage({
-                            record,
-                            lines: offeredServiceQuotes(record).filter(
-                              (item) => item.id === line.id,
-                            ),
-                            customerName: customer.full_name,
-                            verified: Boolean(customer.verified_at),
-                            privateLink: privateLink ?? "",
-                          })
-                        }
-                      />
-                    )}
                     <p className="text-xs text-muted-foreground">
-                      Issued: {serviceDate(line.quote.created_at)}
+                      Source: {customer.source} · Contact preference: {customer.contact_via}
                     </p>
-                    <ServiceDocumentActions record={record} lines={[line]} kind="quotation" />
-                    {customer?.email && customer.verified_at && line.quote.status === "offered" && (
+                    {!customer.verified_at ? (
+                      <form
+                        className="space-y-3 border-t pt-3"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          if (!new FormData(e.currentTarget).has("verified")) return;
+                          void mutation(
+                            () =>
+                              supabase.rpc("admin_verify_concierge_contact", {
+                                contact: customer.contact_id,
+                                checks:
+                                  "Administrator verified the contact and confirmed permission to share.",
+                              }),
+                            "Contact verified.",
+                          );
+                        }}
+                      >
+                        <p className="text-sm">
+                          Verify the person and permission before sharing private tracking or
+                          enabling quote acceptance.
+                        </p>
+                        <label className="flex gap-2 items-start text-sm">
+                          <input type="checkbox" name="verified" required />
+                          <span>I have verified this contact and permission to share.</span>
+                        </label>
+                        <Button disabled={busy}>Record verification</Button>
+                      </form>
+                    ) : (
+                      <p className="text-sm font-medium text-emerald-800">Contact verified</p>
+                    )}
+                    <div className="flex flex-wrap gap-2">
+                      {recipient && (
+                        <Button asChild variant="outline">
+                          <a
+                            href={whatsappDraft(recipient, acknowledgement) ?? undefined}
+                            target="_blank"
+                            rel="noreferrer"
+                          >
+                            Acknowledge on WhatsApp
+                          </a>
+                        </Button>
+                      )}
+                      {customer.email && customer.verified_at && (
+                        <Button asChild variant="outline">
+                          <a
+                            href={serviceEmailDraft(
+                              customer.email,
+                              "Nimra Properties service request " + record.reference,
+                              acknowledgement +
+                                " Please reply to acknowledge this update or tell us if anything is incorrect.",
+                            )}
+                          >
+                            Open acknowledgement email draft
+                          </a>
+                        </Button>
+                      )}
+                    </div>
+                  </section>
+                  {customer.verified_at && (
+                    <section className="space-y-3 rounded-xl border p-3">
+                      <h3 className="font-semibold text-primary">Private service tracking</h3>
+                      <p className="text-sm text-muted-foreground">
+                        Generate a private link for this verified contact. Previously shared links
+                        remain valid.
+                      </p>
+                      {!link && (
+                        <Button
+                          variant="outline"
+                          disabled={linkBusy || busy}
+                          onClick={() =>
+                            void ensurePrivateLink().catch(() =>
+                              setNotice({
+                                error: true,
+                                text: "Could not prepare private tracking link. Try again.",
+                              }),
+                            )
+                          }
+                        >
+                          {linkBusy ? "Preparing link..." : "Prepare private link"}
+                        </Button>
+                      )}
+                      {link && (
+                        <>
+                          <Input
+                            readOnly
+                            aria-label="Private tracking link"
+                            value={link}
+                            onFocus={(e) => e.currentTarget.select()}
+                          />
+                          <div className="flex flex-wrap gap-2">
+                            <Button
+                              variant="outline"
+                              onClick={() =>
+                                void navigator.clipboard.writeText(link).then(
+                                  () => setNotice({ error: false, text: "Private link copied." }),
+                                  () =>
+                                    setNotice({ error: true, text: "Select and copy the link." }),
+                                )
+                              }
+                            >
+                              Copy private link
+                            </Button>
+                            {draft && (
+                              <Button asChild variant="outline">
+                                <a href={draft} target="_blank" rel="noreferrer">
+                                  Share private status link
+                                </a>
+                              </Button>
+                            )}
+                          </div>
+                        </>
+                      )}
+                      <details className="text-sm">
+                        <summary className="cursor-pointer text-muted-foreground">
+                          Replace all private links
+                        </summary>
+                        <p className="mt-2">Only use when old links must stop working.</p>
+                        <Button
+                          className="mt-2"
+                          variant="outline"
+                          disabled={busy || linkBusy}
+                          onClick={() => {
+                            if (
+                              !window.confirm(
+                                "Replace all private tracking links for this service request? Previously shared links will stop working.",
+                              )
+                            )
+                              return;
+                            void mutation(async () => {
+                              const result = await supabase.rpc("admin_service_share_link", {
+                                request,
+                              });
+                              if (result.data)
+                                rememberTrackingLink(result.data, Date.now() + 30 * 86400000);
+                              return { error: result.error };
+                            }, "Private link prepared. All previous tracking links are revoked.");
+                          }}
+                        >
+                          Replace all private links
+                        </Button>
+                      </details>
+                    </section>
+                  )}
+                  <p className="text-xs text-muted-foreground">
+                    Drafts open for manual review. No email or WhatsApp message is sent
+                    automatically.
+                  </p>
+                </>
+              )}
+              {requestPanel === "contact" && !customer && (
+                <p>Customer details are not available. Reopen the request to try again.</p>
+              )}
+              {requestPanel === "quotes" && (
+                <>
+                  <ServiceQuoteShare
+                    record={record}
+                    {...(customer ? { customer } : {})}
+                    privateLink={link}
+                    ensurePrivateLink={ensurePrivateLink}
+                    disabled={busy}
+                  />
+                  <details className="rounded-xl border p-3">
+                    <summary className="cursor-pointer font-medium">
+                      Full quotation document
+                    </summary>
+                    <div className="mt-3">
+                      <ServiceQuotationDocument record={record} />
+                    </div>
+                  </details>
+                </>
+              )}
+              {requestPanel === "audit" && (
+                <AdminTermsAudit
+                  key={"request-" + revision}
+                  recordKind="service_request"
+                  recordId={request}
+                />
+              )}
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
+      <Sheet
+        open={Boolean(selectedLine && linePanel)}
+        onOpenChange={(open) => {
+          if (!open) setLinePanel(null);
+        }}
+      >
+        <SheetContent side="right" className="w-full overflow-y-auto sm:max-w-2xl">
+          <SheetHeader>
+            <SheetTitle>{selectedLine?.title ?? "Service"}</SheetTitle>
+            <SheetDescription>
+              {linePanel ? panelTitle[linePanel.action] : "Service details"}
+            </SheetDescription>
+          </SheetHeader>
+          {record && selectedLine && linePanel && (
+            <div key={selectedLine.id + "-" + linePanel.action} className="mt-5 space-y-4">
+              {noticeText}
+              <p className="text-sm text-muted-foreground break-words">
+                {selectedLine.request_notes}
+              </p>
+              {linePanel.action === "inspection" && (
+                <InspectionPanel
+                  key={selectedLine.id + "-" + revision}
+                  line={selectedLine}
+                  disabled={busy}
+                  onSaved={(action, message) =>
+                    void mutation(action, message).then((ok) => {
+                      if (ok) setLinePanel(null);
+                    })
+                  }
+                />
+              )}
+              {linePanel.action === "quote-edit" && (
+                <QuoteEditor
+                  line={selectedLine}
+                  busy={busy}
+                  onSaved={(action, message) =>
+                    void mutation(action, message).then((ok) => {
+                      if (ok) setLinePanel(null);
+                    })
+                  }
+                />
+              )}
+              {linePanel.action === "quote" && selectedLine.quote && (
+                <section className="space-y-3 rounded-xl border p-4">
+                  <p className="text-xs text-muted-foreground">
+                    {serviceQuoteReference(record, selectedLine)} ·{" "}
+                    {serviceDate(selectedLine.quote.created_at)}
+                  </p>
+                  <h3 className="text-xl font-semibold text-primary">
+                    {serviceQuoteCurrency.format(selectedLine.quote.amount / 100)}
+                  </h3>
+                  <p className="whitespace-pre-wrap break-words text-sm">
+                    {selectedLine.quote.scope}
+                  </p>
+                  {selectedLine.quote.response && (
+                    <p className="text-sm">Customer response: {selectedLine.quote.response}</p>
+                  )}
+                  {selectedLine.quote.status === "offered" && recipient && customer && (
+                    <QuoteWhatsAppAction
+                      recipient={recipient}
+                      verified={Boolean(customer.verified_at)}
+                      privateLink={link}
+                      ensurePrivateLink={ensurePrivateLink}
+                      disabled={busy}
+                      label="Share quote on WhatsApp"
+                      contentForLink={(privateLink) => sharedMessage(selectedLine, privateLink)}
+                    />
+                  )}
+                  {selectedLine.quote.status === "offered" &&
+                    customer?.email &&
+                    customer.verified_at && (
                       <Button variant="outline" asChild>
                         <a
                           href={serviceEmailDraft(
                             customer.email,
-                            "Nimra Properties quotation " + serviceQuoteReference(record, line),
-                            serviceQuoteMessage({
-                              record,
-                              lines: offeredServiceQuotes(record).filter((x) => x.id === line.id),
-                              customerName: customer.full_name,
-                              verified: true,
-                              ...(link ? { privateLink: link } : {}),
-                            }),
+                            "Nimra Properties quotation " +
+                              serviceQuoteReference(record, selectedLine),
+                            sharedMessage(selectedLine, link || undefined),
                           )}
                         >
                           Open quotation email draft
                         </a>
                       </Button>
                     )}
-
-                    {line.quote.response && <p>Response: {line.quote.response}</p>}
-                  </div>
-                )}
-                {line.quote?.status === "accepted" ? (
-                  <>
-                    <p className="text-sm font-medium">Accepted scope and price</p>
-                    <AdminTermsAudit
-                      key={line.quote.id + "-" + revision}
-                      recordKind="service_quote"
-                      recordId={line.quote.id}
-                    />
-                    {line.scheduled_at && (
-                      <p className="text-sm">Scheduled: {serviceDate(line.scheduled_at)}</p>
-                    )}
-                    {line.appointment_status === "scheduled" &&
-                      serviceProgress(line) !== "In progress" && (
-                        <Button
-                          type="button"
-                          disabled={
-                            busy || !line.scheduled_at || Date.parse(line.scheduled_at) > Date.now()
-                          }
-                          onClick={() =>
-                            void mutation(
-                              () => serviceRpc("admin_start_concierge_service", { line: line.id }),
-                              "Actual service start recorded.",
-                            )
-                          }
-                        >
-                          Mark work in progress
-                        </Button>
-                      )}
-                    <ServiceOutcomeDocuments record={record} line={line} />
-                    {customer?.verified_at &&
-                      (line.appointment_status === "scheduled" ||
-                        line.quote.payment_state === "verified") && (
-                        <div className="flex flex-wrap gap-2">
-                          {recipient && (
-                            <QuoteWhatsAppAction
-                              recipient={recipient}
-                              verified
-                              privateLink={link}
-                              ensurePrivateLink={ensurePrivateLink}
-                              label="Share actual payment / schedule update"
-                              contentForLink={(privateLink) =>
-                                serviceConfirmationMessage(
-                                  record,
-                                  line,
-                                  customer.full_name,
-                                  privateLink,
-                                )
-                              }
-                            />
-                          )}
-                          {customer.email && (
-                            <Button variant="outline" asChild>
-                              <a
-                                href={serviceEmailDraft(
-                                  customer.email,
-                                  "Nimra Properties service update " +
-                                    serviceQuoteReference(record, line),
-                                  serviceConfirmationMessage(
-                                    record,
-                                    line,
-                                    customer.full_name,
-                                    link || undefined,
-                                  ),
-                                )}
-                              >
-                                Open confirmation email draft
-                              </a>
-                            </Button>
-                          )}
-                        </div>
-                      )}
-                    {line.quote.amount > 0 && (
-                      <ConciergeServicePayment
-                        quote={line.quote.id}
-                        admin
-                        onChanged={() => refresh((current) => current + 1)}
-                      />
-                    )}
-                    <ServiceCancellationReview
-                      line={line}
+                  <ServiceDocumentActions record={record} lines={[selectedLine]} kind="quotation" />
+                  {selectedLine.quote.status === "offered" && (
+                    <Button variant="link" onClick={() => openRequestPanel("quotes")}>
+                      Bulk sharing / copy quotation
+                    </Button>
+                  )}
+                </section>
+              )}
+              {linePanel.action === "payment" && selectedLine.quote?.status === "accepted" && (
+                <>
+                  <p className="text-sm">
+                    Advance payment must be received and verified before confirming a service
+                    appointment. This is record keeping only; no payment is made here.
+                  </p>
+                  {selectedLine.quote.amount > 0 ? (
+                    <ConciergeServicePayment
+                      quote={selectedLine.quote.id}
                       admin
                       onChanged={() => refresh((x) => x + 1)}
                     />
-                    <div className="rounded-md border p-3 space-y-2 text-sm">
-                      <h3 className="font-semibold">Next: Schedule the service</h3>
-                      {line.quote.amount === 0 ||
-                      line.quote.payment_state === "verified" ||
-                      ["scheduled", "completed", "cancelled", "no_show"].includes(
-                        line.appointment_status ?? "",
-                      ) ? (
-                        <>
-                          <p>
-                            {line.quote.amount === 0
-                              ? "No advance payment required."
-                              : line.quote.payment_state === "verified"
-                                ? "Advance payment verified. Confirm the agreed date and time with the customer."
-                                : "Historical appointment; no new payment is implied."}
-                          </p>
-                          <details>
-                            <summary className="cursor-pointer text-primary underline">
-                              Service appointment and closeout
-                            </summary>
-                            <Appointments role="admin" kind="assistance" focusId={line.id} />
-                          </details>
-                        </>
-                      ) : (
-                        <>
-                          <p>
-                            Advance payment must be received and verified before scheduling. The
-                            quotation is accepted, but no appointment is confirmed yet.
-                          </p>
-                          <details>
-                            <summary className="cursor-pointer text-primary underline">
-                              View appointment or close an approved cancellation
-                            </summary>
-                            <Appointments role="admin" kind="assistance" focusId={line.id} />
-                          </details>
-                        </>
-                      )}
-                    </div>
-                  </>
-                ) : ["required", "scheduled"].includes(line.inspection_state ?? "") ? (
-                  <p className="rounded-md bg-secondary/60 p-3 text-sm">
-                    Complete the physical inspection before preparing a quote.
+                  ) : (
+                    <p>No advance payment required.</p>
+                  )}
+                </>
+              )}
+              {linePanel.action === "appointment" && selectedLine.quote?.status === "accepted" && (
+                <>
+                  <p className="text-sm">
+                    {cancellation[selectedLine.id]?.review?.state === "approved"
+                      ? "Cancellation approved. Close the appointment using the cancellation action; do not start or reschedule."
+                      : selectedLine.quote.amount > 0 &&
+                          selectedLine.quote.payment_state !== "verified"
+                        ? "Advance payment must be verified before scheduling. You may still review or close an approved cancellation."
+                        : "Manage the agreed date and time and record the actual outcome."}
                   </p>
-                ) : (
-                  <details open={!line.quote || undefined}>
-                    <summary className="cursor-pointer text-primary underline">
-                      {line.quote ? "Revise itemized quote" : "Prepare itemized quote"}
-                    </summary>
-                    <form
-                      className="mt-2 space-y-2"
-                      onSubmit={(event) => {
-                        event.preventDefault();
-                        const values = new FormData(event.currentTarget);
-                        void mutation(
-                          () =>
-                            supabase.rpc("admin_offer_concierge_service", {
-                              line: line.id,
-                              scope: String(values.get("scope")),
-                              fee_paise: Math.round(Number(values.get("fee")) * 100),
-                            }),
-                          "Quote saved. Share the itemized quotation using the WhatsApp action above or on this service card.",
-                        );
-                      }}
-                    >
-                      <label className="block space-y-1 text-sm">
-                        <span>Agreed scope to offer</span>
-                        <Textarea
-                          key={line.quote?.id ?? line.id}
-                          name="scope"
-                          minLength={10}
-                          maxLength={2000}
-                          defaultValue={line.quote?.scope ?? ""}
-                          required
-                        />
-                      </label>
-                      <label className="block space-y-1 text-sm">
-                        <span>Exact quote (₹)</span>
-                        <Input
-                          key={line.quote?.id ?? line.id}
-                          type="number"
-                          name="fee"
-                          min={0}
-                          max={1000000}
-                          step="0.01"
-                          defaultValue={line.quote ? line.quote.amount / 100 : ""}
-                          required
-                        />
-                      </label>
-                      <Button disabled={busy}>Save quote</Button>
-                    </form>
-                  </details>
+                  <Appointments role="admin" kind="assistance" focusId={selectedLine.id} />
+                </>
+              )}
+              {linePanel.action === "cancel" && (
+                <ServiceCancellationReview
+                  line={selectedLine}
+                  admin
+                  onChanged={() => refresh((x) => x + 1)}
+                />
+              )}
+              {linePanel.action === "documents" && (
+                <>
+                  {selectedLine.quote && (
+                    <section className="space-y-2 rounded-lg border p-3">
+                      <h3 className="font-semibold text-primary">Quotation document</h3>
+                      <p className="text-sm">
+                        {serviceQuoteReference(record, selectedLine)} ·{" "}
+                        {serviceQuoteCurrency.format(selectedLine.quote.amount / 100)}
+                      </p>
+                      <ServiceDocumentActions
+                        record={record}
+                        lines={[selectedLine]}
+                        kind="quotation"
+                      />
+                    </section>
+                  )}
+                  {!selectedLine.quote && (
+                    <p className="rounded-lg border p-3 text-sm text-muted-foreground">
+                      No quotation or verified payment receipt is recorded for this service.
+                    </p>
+                  )}
+                  <ServiceOutcomeDocuments record={record} line={selectedLine} />
+                  {selectedLine.quote?.status === "accepted" && (
+                    <details className="rounded-lg border p-3">
+                      <summary className="cursor-pointer font-medium">
+                        Quotation acceptance history
+                      </summary>
+                      <AdminTermsAudit
+                        key={selectedLine.quote.id + "-" + revision}
+                        recordKind="service_quote"
+                        recordId={selectedLine.quote.id}
+                      />
+                    </details>
+                  )}
+                </>
+              )}
+              {linePanel.action === "confirmation" &&
+                customer &&
+                selectedLine.quote?.status === "accepted" && (
+                  <>
+                    <p className="text-sm">
+                      Open a draft for the actual payment or confirmed appointment status. Send
+                      manually after reviewing.
+                    </p>
+                    {recipient && (
+                      <QuoteWhatsAppAction
+                        recipient={recipient}
+                        verified={Boolean(customer.verified_at)}
+                        privateLink={link}
+                        ensurePrivateLink={ensurePrivateLink}
+                        label="Share payment / schedule update"
+                        contentForLink={(privateLink) =>
+                          serviceConfirmationMessage(
+                            record,
+                            selectedLine,
+                            customer.full_name,
+                            privateLink,
+                          )
+                        }
+                      />
+                    )}{" "}
+                    {customer.email && customer.verified_at && (
+                      <Button variant="outline" asChild>
+                        <a
+                          href={serviceEmailDraft(
+                            customer.email,
+                            "Nimra Properties service update " +
+                              serviceQuoteReference(record, selectedLine),
+                            serviceConfirmationMessage(
+                              record,
+                              selectedLine,
+                              customer.full_name,
+                              link || undefined,
+                            ),
+                          )}
+                        >
+                          Open confirmation email draft
+                        </a>
+                      </Button>
+                    )}
+                  </>
                 )}
-              </article>
-            ))}
-          </section>
-        </>
-      )}
+            </div>
+          )}
+        </SheetContent>
+      </Sheet>
     </div>
+  );
+}
+
+function QuoteEditor({
+  line,
+  busy,
+  onSaved,
+}: {
+  line: ServiceQuoteLine;
+  busy: boolean;
+  onSaved: (action: () => PromiseLike<{ error: unknown }>, message: string) => void;
+}) {
+  if (line.quote?.status === "accepted")
+    return <p>Accepted scope and price are locked. No revision is available.</p>;
+  if (["required", "scheduled"].includes(line.inspection_state ?? ""))
+    return <p>Complete the physical inspection before preparing a quote.</p>;
+  return (
+    <form
+      className="space-y-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        const values = new FormData(e.currentTarget);
+        onSaved(
+          () =>
+            supabase.rpc("admin_offer_concierge_service", {
+              line: line.id,
+              scope: String(values.get("scope")),
+              fee_paise: Math.round(Number(values.get("fee")) * 100),
+            }),
+          "Quotation saved. Close this panel and share the saved quotation.",
+        );
+      }}
+    >
+      <label className="block space-y-1 text-sm">
+        <span>Agreed scope to offer</span>
+        <Textarea
+          key={line.quote?.id ?? line.id}
+          name="scope"
+          minLength={10}
+          maxLength={2000}
+          defaultValue={line.quote?.scope ?? ""}
+          required
+        />
+      </label>
+      <label className="block space-y-1 text-sm">
+        <span>Exact quote (INR)</span>
+        <Input
+          key={line.quote?.id ?? line.id}
+          name="fee"
+          type="number"
+          min={0}
+          max={1000000}
+          step="0.01"
+          defaultValue={line.quote ? line.quote.amount / 100 : ""}
+          required
+        />
+      </label>
+      <Button disabled={busy}>Save quote</Button>
+    </form>
   );
 }
 

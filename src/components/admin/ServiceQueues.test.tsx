@@ -136,13 +136,14 @@ describe("Admin service and photography list routes", () => {
   it("opens one service list with grouped multi-service request and legacy direct link", async () => {
     const Page = ServiceRoute.options.component!;
     render(<Page />);
-    expect(await screen.findByRole("heading", { name: "Sample Client" })).toBeTruthy();
-    expect(screen.getAllByRole("heading", { name: "Sample Client" })).toHaveLength(1);
+    expect(await screen.findByRole("heading", { name: "Dhanori" })).toBeTruthy();
+    expect(screen.getByText("Requester:").parentElement?.textContent).toContain("Sample Client");
+    expect(screen.getByText("0 of 2 services completed")).toBeTruthy();
     expect(screen.getByText("Cleaning")).toBeTruthy();
     expect(screen.getByText("Painting")).toBeTruthy();
     expect(screen.getByRole("heading", { name: "Earlier assistance" })).toBeTruthy();
     expect(
-      screen.getAllByRole("link", { name: "Open request" }).map((a) => a.getAttribute("href")),
+      screen.getAllByRole("link", { name: "View request" }).map((a) => a.getAttribute("href")),
     ).toEqual(
       expect.arrayContaining([
         "/admin/service-requests/parent-1",

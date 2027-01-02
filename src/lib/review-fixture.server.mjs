@@ -165,15 +165,15 @@ const service = {
   location: "Dhanori, Pune (synthetic example)",
   preferred_date: null,
   created_at: now,
-  requester: { name: "Demo Service Requester", phone: "+12025550104" },
+  requester: { name: "Demo Owner", phone: "+12025550102" },
   admin_contact: {
     email: "review-service@example.invalid",
     id: reqid,
     reference: "SR-REVIEW-2027-01",
     location: "Dhanori, Pune (synthetic example)",
     source: "website",
-    full_name: "Demo Service Requester",
-    phone: "+12025550104",
+    full_name: "Demo Owner",
+    phone: "+12025550102",
     verified_at: now,
     contact_id: "00000000-0000-4000-8000-000000000601",
     contact_via: "whatsapp",
@@ -268,6 +268,70 @@ service.lines.push({
     },
   },
 });
+// Distinct service lifecycle states for the same fictional property.
+const cancelledLineId = "00000000-0000-4000-8000-000000000616";
+service.lines.push(
+  {
+    ...service.lines[2],
+    id: "00000000-0000-4000-8000-000000000617",
+    title: "Electrical repairs",
+    request_notes: "Replace a faulty switch. Quote accepted; advance payment not verified.",
+    appointment_status: "requested",
+    scheduled_at: null,
+    work_started_at: null,
+    quote: {
+      ...service.lines[2].quote,
+      id: "00000000-0000-4000-8000-000000000627",
+      scope: "Replace and check two wall switches.",
+      amount: 150000,
+      payment_state: null,
+      receipt: null,
+    },
+  },
+  {
+    ...service.lines[2],
+    id: cancelledLineId,
+    title: "Maintenance",
+    request_notes: "The service was cancelled before work; a full refund was approved.",
+    appointment_status: "cancelled",
+    scheduled_at: at(3, "11:00"),
+    work_started_at: null,
+    quote: {
+      ...service.lines[2].quote,
+      id: "00000000-0000-4000-8000-000000000626",
+      scope: "Routine maintenance check and minor repair.",
+      amount: 100000,
+      receipt: {
+        ...service.lines[2].quote.receipt,
+        id: "00000000-0000-4000-8000-000000000636",
+        amount: 100000,
+        reference: "RECEIPT-REVIEW-03",
+      },
+    },
+  },
+);
+const secondServiceId = "00000000-0000-4000-8000-000000000202";
+const secondService = {
+  ...service,
+  reference: "SR-REVIEW-2027-02",
+  admin_contact: {
+    ...service.admin_contact,
+    id: secondServiceId,
+    reference: "SR-REVIEW-2027-02",
+    source: "phone",
+  },
+  lines: [
+    {
+      ...service.lines[1],
+      id: "00000000-0000-4000-8000-000000000618",
+      title: "Property maintenance",
+      request_notes: "A separate request for the same property to demonstrate grouped requests.",
+      inspection_state: "not_required",
+      inspection_instructions: null,
+      quote: null,
+    },
+  ],
+};
 const audit = (id, kind = "appointment", assisted = false) => [
   {
     id: "00000000-0000-4000-8000-000000000701",
@@ -461,21 +525,42 @@ const invited = {
 let capacity = 4;
 // Additional synthetic-only examples for the consolidated service and photoshoot queues.
 // These objects are immutable example projections, not real or writable records.
-const serviceCodes = ["painting", "plumbing", "cleaning", "plumbing"];
+const serviceCodes = ["painting", "plumbing", "cleaning", "plumbing", "electrical", "maintenance"];
+const allServiceLines = [
+  ...service.lines.map((line, index) => ({
+    line,
+    request: service,
+    requestId: reqid,
+    code: serviceCodes[index] ?? "maintenance",
+  })),
+  ...secondService.lines.map((line) => ({
+    line,
+    request: secondService,
+    requestId: secondServiceId,
+    code: "maintenance",
+  })),
+];
 const earlierServiceId = "00000000-0000-4000-8000-000000000615";
 const shootId = "00000000-0000-4000-8000-000000000901";
-const demoServiceRecords = service.lines.map((line, index) => ({
+const demoServiceRecords = allServiceLines.map(({ line, requestId, code }) => ({
   id: line.id,
-  concierge_request_id: reqid,
-  service_code: serviceCodes[index] ?? "maintenance",
-  status: line.appointment_status === "completed" ? "closed" : line.quote ? "quoted" : "new",
+  concierge_request_id: requestId,
+  service_code: code,
+  status:
+    line.appointment_status === "completed"
+      ? "closed"
+      : line.appointment_status === "cancelled"
+        ? "cancelled"
+        : line.quote
+          ? "quoted"
+          : "new",
   request_notes: line.request_notes,
   quoted_fee_paise: line.quote?.amount ?? null,
   response_notes: null,
   created_at: now,
   updated_at: now,
-  owner_id: null,
-  property_id: null,
+  owner_id: owner,
+  property_id: pid,
 }));
 const legacyService = {
   id: earlierServiceId,
@@ -513,6 +598,13 @@ const demoCatalogue = [
     fee_paise: null,
   },
   {
+    code: "electrical",
+    title: "Electrical repairs",
+    description: "Sample electrical repairs",
+    available: true,
+    fee_paise: null,
+  },
+  {
     code: "maintenance",
     title: "Maintenance",
     description: "Sample property assistance",
@@ -528,22 +620,22 @@ const demoCatalogue = [
   },
 ];
 const demoAdditionalAppointments = [
-  ...service.lines.map((line, index) => ({
+  ...allServiceLines.map(({ line, request }, index) => ({
     id: line.id,
     kind: "assistance",
-    title: line.title,
-    reference: service.reference + "-S" + (index + 1),
+    title: listings[0].title,
+    reference: request.reference + "-S" + (index + 1),
     status: line.appointment_status,
     service_status: demoServiceRecords[index].status,
     start: line.scheduled_at,
     finish: line.scheduled_at
       ? new Date(Date.parse(line.scheduled_at) + 1800000).toISOString()
       : null,
-    owner: service.requester.name,
+    owner: request.requester.name,
     buyer: null,
-    locality: service.location,
+    locality: listings[0].locality,
     stops: null,
-    property_id: null,
+    property_id: pid,
     payment: line.quote?.payment_state === "verified" ? "paid" : "unpaid",
     created_at: now,
     updated_at: now,
@@ -864,18 +956,39 @@ export async function reviewFixtureFetch(request) {
       );
 
     case "service_cancellation_status":
-      return actor?.role === "admin" || knownTokens.has(body.token)
+      return actor?.role === "admin" ||
+        actor?.role === "seller" ||
+        (knownTokens.has(body.token) && service.lines.some((line) => line.id === body.line))
         ? json({
-            applies: service.lines.some(
-              (l) => l.id === body.line && l.quote?.status === "accepted",
+            applies: allServiceLines.some(
+              ({ line }) => line.id === body.line && line.quote?.status === "accepted",
             ),
-            review: null,
+            review:
+              body.line === cancelledLineId
+                ? {
+                    state: "approved",
+                    eligible_full_refund: true,
+                    refund_due_paise: 100000,
+                    decision_note:
+                      "Synthetic example: Nimra approved full refund; transfer not recorded.",
+                    reason: "Service cancelled before work started.",
+                    initiator: "nimra",
+                    refund: null,
+                  }
+                : null,
           })
         : json(null);
-    case "open_concierge_service":
-      return body.request === reqid && (knownTokens.has(body.token) || actor?.role === "admin")
-        ? json(actor?.role === "admin" ? service : { ...service, admin_contact: null })
+    case "open_concierge_service": {
+      const selected =
+        body.request === reqid ? service : body.request === secondServiceId ? secondService : null;
+      const authorized =
+        actor?.role === "admin" ||
+        actor?.role === "seller" ||
+        (body.request === reqid && knownTokens.has(body.token));
+      return selected && authorized
+        ? json(actor?.role === "admin" ? selected : { ...selected, admin_contact: null })
         : json(null);
+    }
 
     case "public_service_catalogue":
       return json([
@@ -908,7 +1021,7 @@ export async function reviewFixtureFetch(request) {
         actor?.role === "admin"
           ? [...demoServiceRecords, legacyService]
           : actor?.role === "seller"
-            ? [legacyService]
+            ? [...demoServiceRecords, legacyService]
             : [];
       return json(body.appointment ? records.filter((r) => r.id === body.appointment) : records);
     }
@@ -984,7 +1097,7 @@ export async function reviewFixtureFetch(request) {
     case "admin_concierge_queue":
       return json([reqDemo]);
     case "admin_concierge_service_queue":
-      return json([service.admin_contact]);
+      return json([service.admin_contact, secondService.admin_contact]);
     case "property_visit_quote":
       return json({ status: "priced", fee_paise: 0 });
     case "property_visit_quotes":

@@ -1,7 +1,7 @@
 import { AdminContactActions } from "@/components/admin/AdminContactActions";
 import { createFileRoute, Outlet, useChildMatches, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { Plus, Share2, Settings2 } from "lucide-react";
+import { Plus, Share2, Settings2, Building2, Eye } from "lucide-react";
 import { AdminShell } from "@/components/admin/AdminShell";
 import { OwnerServices } from "@/components/OwnerServices";
 import { supabase } from "@/integrations/supabase/client";
@@ -26,7 +26,10 @@ import { useAdminRefreshTick } from "@/lib/use-admin-refresh";
 import {
   buildServiceRequestIndex,
   filterServiceRequests,
+  groupServiceRequests,
+  serviceProgress,
   serviceIndexDefaults,
+  type ServiceRequestGroup,
   type ServiceIndexEntry,
   type ServiceIndexFilter,
 } from "@/components/admin/service-request-index";
@@ -76,21 +79,47 @@ function ServiceRequests() {
       supabase.rpc("owner_service_catalogue"),
       supabase.rpc("admin_appointment_register"),
     ]).then(
-      (results) => {
+      async (results) => {
         if (!active) return;
         try {
           if (results.some((r) => r.error)) throw Error();
-          setData(
-            buildServiceRequestIndex(
-              results[0].data,
-              results[1].data,
-              results[2].data,
-              results[3].data,
-            ),
+          const index = buildServiceRequestIndex(
+            results[0].data,
+            results[1].data,
+            results[2].data,
+            results[3].data,
           );
-          setFailed(false);
+          // Only look up missing contact numbers for actual Owner accounts already on these authorized records.
+          const ownerIds = [
+            ...new Set(index.entries.filter((e) => !e.phone && e.ownerId).map((e) => e.ownerId!)),
+          ];
+          if (ownerIds.length) {
+            const profiles = await supabase
+              .from("seller_profiles")
+              .select("user_id,full_name,phone")
+              .in("user_id", ownerIds);
+            if (!profiles.error) {
+              const people = new Map(
+                (profiles.data ?? []).map((profile) => [profile.user_id, profile]),
+              );
+              index.entries = index.entries.map((entry) => {
+                const profile = entry.ownerId && people.get(entry.ownerId);
+                return profile
+                  ? {
+                      ...entry,
+                      ownerName: profile.full_name || entry.ownerName,
+                      phone: entry.phone || profile.phone,
+                    }
+                  : entry;
+              });
+            }
+          }
+          if (active) {
+            setData(index);
+            setFailed(false);
+          }
         } catch {
-          setFailed(true);
+          if (active) setFailed(true);
         }
       },
       () => {
@@ -103,7 +132,8 @@ function ServiceRequests() {
   }, [tick]);
   const entries = data?.entries ?? [],
     visible = filterServiceRequests(entries, filter),
-    page = useRecordPage(visible, 30, "service-requests");
+    groups = groupServiceRequests(entries, visible),
+    page = useRecordPage(groups, 30, "service-requests");
   const filterCount =
     Number(filter.status !== "all") +
     Number(filter.kind !== "all") +
@@ -279,7 +309,9 @@ function ServiceRequests() {
         data && (
           <>
             <p className="text-sm text-muted-foreground">
-              {visible.length} {visible.length === 1 ? "request" : "requests"}
+              {groups.length}{" "}
+              {groups.length === 1 ? "property / request group" : "property / request groups"} ·{" "}
+              {visible.length} matching {visible.length === 1 ? "request" : "requests"}
             </p>
             {!visible.length ? (
               <div className="rounded-xl border border-dashed p-8 text-center">
@@ -305,10 +337,10 @@ function ServiceRequests() {
                 )}
               </div>
             ) : (
-              <ul className="grid gap-3 lg:grid-cols-2">
-                {page.items.map((entry) => (
-                  <li key={entry.kind + entry.id}>
-                    <RequestCard entry={entry} />
+              <ul className="grid items-start gap-4 lg:grid-cols-2">
+                {page.items.map((group) => (
+                  <li key={group.key}>
+                    <ServiceGroupCard group={group} />
                   </li>
                 ))}
               </ul>
@@ -356,101 +388,160 @@ function ServiceRequests() {
           <SheetHeader>
             <SheetTitle>Service settings</SheetTitle>
             <SheetDescription>
-              Manage catalogue availability, indicative prices and Owner agreement configuration.
+              Manage catalogue availability and indicative prices.
             </SheetDescription>
           </SheetHeader>
-          <OwnerServices admin />
+          <OwnerServices admin settingsSection="catalogue" />
         </SheetContent>
       </Sheet>
     </div>
   );
 }
-function RequestCard({ entry }: { entry: ServiceIndexEntry }) {
+function ServiceGroupCard({ group }: { group: ServiceRequestGroup }) {
+  const progress = serviceProgress(group.entries.flatMap((entry) => entry.lines));
+  const first = group.entries[0]!;
+  const heading =
+    group.propertyTitle ||
+    (group.propertyId
+      ? group.location
+      : first.kind === "earlier"
+        ? first.title
+        : group.location || "Property not linked");
+  const name = group.ownerName || group.contact;
   return (
-    <article className="h-full rounded-xl border bg-card p-4 space-y-3">
-      <div className="flex items-start justify-between gap-2">
-        <div className="min-w-0">
-          <p className="text-xs font-medium text-muted-foreground break-words">
-            {entry.reference}
-            {entry.kind === "current" && entry.source ? " · " + entry.source : ""}
-          </p>
-          <h2 className="font-semibold text-primary break-words">{entry.title}</h2>
-          <p className="text-sm text-muted-foreground break-words">
-            {[entry.kind === "earlier" ? entry.contact : "", entry.location]
-              .filter(Boolean)
-              .join(" · ")}
-          </p>
+    <article className="min-w-0 space-y-3 rounded-xl border bg-card p-4">
+      <header className="flex items-start gap-3">
+        <div className="grid size-10 shrink-0 place-items-center rounded-lg bg-secondary text-primary">
+          <Building2 className="size-5" aria-hidden="true" />
         </div>
-        {entry.kind === "earlier" ? (
-          <span className="shrink-0 rounded-md bg-secondary px-2 py-1 text-xs">
-            Earlier request
-          </span>
-        ) : (
-          <span className="shrink-0 rounded-md bg-secondary px-2 py-1 text-xs">
-            {entry.lines.length} {entry.lines.length === 1 ? "service" : "services"}
-          </span>
-        )}
-      </div>
-      {entry.lines.length > 0 && (
-        <ul className="divide-y rounded-lg border bg-background px-3">
-          {entry.lines.map((line) => (
-            <li
-              key={line.id}
-              className="flex flex-wrap items-center justify-between gap-2 py-2.5 text-sm"
-            >
-              <span className="min-w-0 flex-1 break-words">
-                {line.title}
-                {line.start && (
-                  <span className="block text-xs text-muted-foreground">
-                    {new Date(line.start).toLocaleString("en-IN", {
-                      timeZone: "Asia/Kolkata",
-                      dateStyle: "medium",
-                      timeStyle: "short",
-                    })}{" "}
-                    IST
-                  </span>
-                )}
-              </span>
-              <StatusBadge
-                status={
-                  line.appointmentStatus === "scheduled" ||
-                  line.appointmentStatus === "completed" ||
-                  line.appointmentStatus === "cancelled"
-                    ? line.appointmentStatus
-                    : line.status
-                }
-              />
-            </li>
-          ))}
-        </ul>
-      )}
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        {entry.phone && (
-          <AdminContactActions
-            phone={entry.phone}
-            path="/request-service"
-            message={
-              "Hello! Nimra Properties has received your service request (" +
-              entry.reference +
-              "). We will review it and share your quotation shortly."
-            }
-          />
-        )}
-        <Button asChild size="sm" className="ml-auto">
-          {entry.kind === "current" ? (
-            <Link to="/admin/service-requests/$requestId" params={{ requestId: entry.id }}>
-              Open request
-            </Link>
-          ) : (
-            <Link
-              to="/admin/service-appointments/$appointmentId"
-              params={{ appointmentId: entry.id }}
-            >
-              Open request
-            </Link>
+        <div className="min-w-0 flex-1">
+          <h2 className="break-words text-base font-semibold text-primary">
+            {group.propertyId ? (
+              <Link
+                className="underline-offset-4 hover:underline"
+                to="/admin/properties/$propertyId"
+                params={{ propertyId: group.propertyId }}
+              >
+                {heading}
+              </Link>
+            ) : (
+              heading
+            )}
+          </h2>
+          {group.propertyTitle && group.location && (
+            <p className="text-xs text-muted-foreground">{group.location}</p>
           )}
-        </Button>
+          {!group.propertyId && (
+            <p className="text-xs text-muted-foreground">Property not linked</p>
+          )}
+          {name && (
+            <p className="mt-1 text-sm">
+              <span className="text-muted-foreground">
+                {group.ownerName ? "Owner" : "Requester"}:{" "}
+              </span>
+              {name}
+            </p>
+          )}
+        </div>
+      </header>
+      <div className="space-y-2 rounded-lg bg-secondary/45 p-3">
+        <div className="flex items-center justify-between gap-3 text-sm">
+          <strong className="text-primary">
+            {progress.completed} of {progress.total} services completed
+          </strong>
+          <span className="text-xs text-muted-foreground">
+            {group.entries.length === 1 ? "1 request" : group.entries.length + " requests"}
+          </span>
+        </div>
+        <div
+          role="progressbar"
+          aria-label="Services completed"
+          aria-valuemin={0}
+          aria-valuemax={Math.max(1, progress.total)}
+          aria-valuenow={progress.completed}
+          className="h-1.5 overflow-hidden rounded-full bg-border"
+        >
+          <div
+            className="h-full rounded-full bg-primary"
+            style={{
+              width: progress.total ? (progress.completed / progress.total) * 100 + "%" : "0%",
+            }}
+          />
+        </div>
+        <p className="text-xs text-muted-foreground">
+          {progress.pending} pending · {progress.scheduled} scheduled
+          {progress.closed > 0 ? " · " + progress.closed + " closed/cancelled" : ""}
+        </p>
+      </div>
+      {group.phone && (
+        <AdminContactActions
+          showNumber={false}
+          phone={group.phone}
+          path="/request-service"
+          message={
+            "Hello! Nimra Properties is following up on your property service request" +
+            (group.entries.length === 1 ? " (" + first.reference + ")." : "s.") +
+            " How can we help?"
+          }
+        />
+      )}
+      {!group.phone && name && (
+        <p className="text-xs text-muted-foreground">No contact number available.</p>
+      )}
+      <div className="space-y-2">
+        {group.entries.map((entry) => (
+          <RequestItem key={entry.kind + entry.id} entry={entry} />
+        ))}
       </div>
     </article>
+  );
+}
+
+function RequestItem({ entry }: { entry: ServiceIndexEntry }) {
+  return (
+    <section className="space-y-2 rounded-lg border bg-background p-3">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-sm font-semibold text-primary">{entry.reference}</h3>
+          <p className="text-xs text-muted-foreground">
+            {entry.kind === "earlier" ? "Earlier request" : entry.source || "Service request"}
+          </p>
+        </div>
+        <span className="text-xs text-muted-foreground">
+          {entry.lines.length} {entry.lines.length === 1 ? "service" : "services"}
+        </span>
+      </div>
+      <ul className="divide-y">
+        {entry.lines.map((line) => (
+          <li
+            key={line.id}
+            className="flex min-w-0 items-center justify-between gap-2 py-1.5 text-sm"
+          >
+            <span className="min-w-0 flex-1 break-words">{line.title}</span>
+            <StatusBadge
+              status={
+                ["scheduled", "completed", "cancelled", "no_show"].includes(line.appointmentStatus)
+                  ? line.appointmentStatus
+                  : line.status
+              }
+            />
+          </li>
+        ))}
+      </ul>
+      <Button asChild size="sm" variant="outline" className="min-h-10 w-full">
+        {entry.kind === "current" ? (
+          <Link to="/admin/service-requests/$requestId" params={{ requestId: entry.id }}>
+            <Eye className="size-4" aria-hidden="true" /> View request
+          </Link>
+        ) : (
+          <Link
+            to="/admin/service-appointments/$appointmentId"
+            params={{ appointmentId: entry.id }}
+          >
+            <Eye className="size-4" aria-hidden="true" /> View request
+          </Link>
+        )}
+      </Button>
+    </section>
   );
 }
