@@ -1,3 +1,4 @@
+import { customerRoleFor,rememberCustomerPortal } from "@/lib/customer-access";
 import { beginCustomerAuthentication, rememberCustomerActivity } from "@/lib/customer-inactivity";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState, type FormEvent } from "react";
@@ -62,7 +63,7 @@ function OwnerAccount() {
         if (!recoveryVerified) {
           const verified = await supabase.auth.verifyOtp({ type: "recovery", token_hash: token });
           if (verified.error) throw verified.error;
-          const kind = await supabase.rpc("customer_kind");
+          const kind = await customerRoleFor("seller");
           if (kind.error || kind.data !== "seller") {
             await supabase.auth.signOut({ scope: "local" });
             throw new Error("Owner account required");
@@ -95,7 +96,13 @@ function OwnerAccount() {
         }
         const claim = await supabase.rpc("claim_owner_account_invite", { invite: inviteId, token });
         if (claim.error) throw claim.error;
+        const role = await customerRoleFor("seller");
+        if(role.error || role.data!=="seller") throw new Error("Owner profile activation could not be verified");
+        const linkedUser=await supabase.auth.getSession();
+        const ownerId=linkedUser.data.session?.user.id;
+        if(!ownerId) throw new Error("Owner sign-in required");
         if (freshOwnerId) rememberCustomerActivity(freshOwnerId, "seller");
+        rememberCustomerPortal(ownerId,"seller");
         const listings = await supabase.rpc("my_listings");
         if (!listings.error && Array.isArray(listings.data)) {
           const drafts = listings.data.filter(
@@ -187,7 +194,7 @@ function OwnerAccount() {
                 : recovery
                   ? "Save new password"
                   : existing
-                    ? "Sign in and connect listings"
+                    ? "Sign in and connect Owner listings"
                     : "Create Owner account"}
             </Button>
             {!recovery && (
@@ -200,7 +207,7 @@ function OwnerAccount() {
                   setError("");
                 }}
               >
-                {existing ? "Set up a new Owner account" : "Use my existing Owner account"}
+                {existing ? "Set up a new Owner account" : "Use my existing Nimra account"}
               </button>
             )}
           </form>

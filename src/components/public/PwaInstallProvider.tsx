@@ -1,3 +1,4 @@
+import { getCustomerAccess,portalKind,lastCustomerPortal } from "@/lib/customer-access";
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useLocation } from "@tanstack/react-router";
 import { Download, Share2 } from "lucide-react";
@@ -67,10 +68,11 @@ export function PwaInstallProvider({ children }: { children: ReactNode }) {
         if (!session || !active) return;
         const { data: { user }, error } = await supabase.auth.getUser();
         if (!user || error || !active) return;
-        const result = await supabase.rpc("customer_kind");
+        const result = await getCustomerAccess();
         if (!active || result.error) return;
-        if (result.data === "seller") window.location.replace("/owner/dashboard");
-        if (result.data === "buyer") window.location.replace("/seeker/dashboard");
+        const role=result.data ? portalKind(result.data,lastCustomerPortal(user.id)) : null;
+        if (role === "seller") window.location.replace("/owner/dashboard");
+        if (role === "buyer") window.location.replace("/seeker/dashboard");
       } catch {
         // The public homepage is still available when the session cannot be verified.
       }

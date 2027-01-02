@@ -1,3 +1,4 @@
+import { calendarItemsForPortal,calendarActionForPortal,managedVisitItineraryForPortal } from "@/lib/customer-access";
 import { useEffect, useState } from "react";
 import { Phone } from "lucide-react";
 import { normalizeWhatsAppRecipient } from "@/lib/concierge";
@@ -245,8 +246,7 @@ export function Appointments({
     if (kind && kind !== "visit") return;
     if (!focusId && role !== "seller") return;
     let active = true;
-    void supabase
-      .rpc("managed_visit_itinerary", focusId ? { appointment: focusId } : {})
+    void managedVisitItineraryForPortal(role,focusId ?? undefined)
       .then(({ data }) => {
         if (active) setStops(parseManagedStops(data));
       });
@@ -256,7 +256,7 @@ export function Appointments({
   }, [focusId, kind, revision, role]);
   useEffect(() => {
     let active = true;
-    void supabase.rpc("calendar_items").then(({ data, error }) => {
+    void calendarItemsForPortal(role).then(({ data, error }) => {
       if (active) {
         fail(!!error);
         if (!error) set(data as unknown as Item[]);
@@ -265,7 +265,7 @@ export function Appointments({
     return () => {
       active = false;
     };
-  }, [revision]);
+  }, [revision, role]);
   async function send(action: string, item?: Item, form?: HTMLFormElement) {
     if (busy) return;
     wait(true);
@@ -281,15 +281,13 @@ export function Appointments({
               minutes: Number(fields["minutes"]),
               reason: exception,
             })
-          : await supabase.rpc("calendar_action", {
-              payload: {
+          : await calendarActionForPortal(role, {
                 ...fields,
                 property: fields["property"] || null,
                 action,
                 id: item?.id,
                 version: item?.version,
-              } as Record<string, string | null>,
-            });
+              } as Record<string, string | null>);
       if (error) {
         toast.error(
           error.code === "23P01" || error.message === "Schedule conflict"

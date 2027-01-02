@@ -34,7 +34,7 @@ export function VisitAccountForm({ onAuthenticated }: { onAuthenticated: () => v
       onAuthenticated();
     } catch (err) {
       const message = authMessage(err, "Could not continue. Check your details and try again.");
-      setError(message.includes("account type") ? "This account is not a Seeker account. Use a separate Seeker email or contact Nimra for help. Your existing account has not been changed." : message);
+      setError(message.includes("account type") ? "This account is not a Seeker account. Sign in with your existing Seeker email or contact Nimra for help. Your existing account has not been changed." : message);
       if (step === "signup" && message.includes("already uses this email")) {
         setPassword("");
         setStep("signin");

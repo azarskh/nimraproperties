@@ -1,3 +1,5 @@
+import { CustomerPortalSwitch } from "@/components/auth/CustomerPortalSwitch";
+import { customerRoleFor, rememberCustomerPortal } from "@/lib/customer-access";
 import { PwaCustomerMenuItems } from "@/components/public/PwaInstallProvider";
 import { OwnerNavigation } from "@/components/seller/OwnerNavigation";
 import type { ReactNode } from "react";
@@ -28,7 +30,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
         data: { user },
       } = await supabase.auth.getUser();
       if (!user) return void navigate({ to: "/seller/login" });
-      const kind = await supabase.rpc("customer_kind");
+      const kind = await customerRoleFor("seller");
       if (!active) return;
       if (kind.data === "locked") return void navigate({ to: "/seller/dashboard" });
       if (kind.data !== "seller") return void navigate({ to: "/seller/login" });
@@ -39,7 +41,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
         .maybeSingle();
       if (!active) return;
       if (result.error || !result.data) setFailed(true);
-      else setProfile(result.data);
+      else { setProfile(result.data); rememberCustomerPortal(user.id,"seller"); }
     })();
     return () => {
       active = false;
@@ -69,7 +71,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
           </Link>
           <OwnerNavigation />
           <div className="flex min-w-0 items-center gap-1">
-            <CustomerNotifications />
+            <CustomerNotifications role="seller" />
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="outline" size="sm" aria-label="Open Owner account menu">
@@ -93,6 +95,7 @@ export function SellerAccountShell({ children }: { children: ReactNode }) {
                   <Link to="/seller/change-password">Change Password</Link>
                 </DropdownMenuItem>
                 <DropdownMenuSeparator />
+                <CustomerPortalSwitch target="buyer" menu />
                 <PwaCustomerMenuItems />
                 <DropdownMenuItem onSelect={() => void signOut()}>
                   <LogOut className="mr-2 h-4 w-4" />

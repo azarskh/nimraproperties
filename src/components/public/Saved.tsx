@@ -1,3 +1,4 @@
+import { customerRoleFor } from "@/lib/customer-access";
 import { key, guestIds } from "@/lib/guest-saves";
 import { useContext, useEffect, useState, type ReactNode } from "react";
 import { Heart } from "lucide-react";
@@ -33,7 +34,7 @@ export function SavedProvider({ children }: { children: ReactNode }) {
           setIds(guest);
           return;
         }
-        const kind = await supabase.rpc("customer_kind");
+        const kind = await customerRoleFor("buyer");
         if (current !== revision) return;
         if (kind.error) throw kind.error;
         if (kind.data !== "buyer") {
@@ -102,10 +103,13 @@ export function SavedProvider({ children }: { children: ReactNode }) {
       wait(true);
       timer = setTimeout(() => void refresh(session?.user.id), 0);
     });
+    const portalChanged = () => { clearTimeout(timer); timer=setTimeout(()=>void refresh(activeId),0); };
+    window.addEventListener("nimra-customer-portal-changed",portalChanged);
     return () => {
       clearTimeout(timer);
       revision++;
       data.subscription.unsubscribe();
+      window.removeEventListener("nimra-customer-portal-changed",portalChanged);
     };
   }, []);
   async function toggle(id: string) {

@@ -1,3 +1,4 @@
+import { customerRoleFor } from "@/lib/customer-access";
 import { TermsConsent } from "@/components/TermsConsent";
 import { NIMRA_TERMS_VERSION } from "@/lib/nimra-terms";
 import { recordSharedFormOpen } from "@/lib/shared-form-tracking";
@@ -98,7 +99,7 @@ function ListingReview() {
       supabase.auth.getSession().then(async ({ data, error }) => {
         if (error) return { data: null, error };
         if (!data.session) return { data: "guest", error: null };
-        return supabase.rpc("customer_kind");
+        return customerRoleFor("seller");
       }),
     ]).then(
       ([result, role]) => {

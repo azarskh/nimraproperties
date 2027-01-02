@@ -1,3 +1,4 @@
+import { getCustomerAccess, portalKind, canActivatePortal, rememberCustomerPortal } from "./customer-access";
 import { beginCustomerAuthentication, rememberCustomerActivity } from "./customer-inactivity";
 import { z } from "zod";
 import { supabase } from "@/integrations/supabase/client";
@@ -84,16 +85,19 @@ export async function sellerAccess(
         password,
       });
       if (error) throw error;
-      const access = await supabase.rpc("customer_kind");
-      if (access.error) {
+      const access = await getCustomerAccess();
+      if (access.error || !access.data) {
         await supabase.auth.signOut({ scope: "local" });
         throw new FormError("The account service couldn’t verify your access. Please try again.");
       }
-      if (access.data !== kind && access.data !== "locked") {
+      const actualRole = portalKind(access.data,kind);
+      if (actualRole !== kind && actualRole !== "locked" && !canActivatePortal(access.data,kind)) {
         await supabase.auth.signOut({ scope: "local" });
         throw new FormError("Use the sign-in page for your account type.");
       }
-      rememberCustomerActivity(data.user.id, kind);
+      const sessionRole = actualRole === "seller" || actualRole === "buyer" ? actualRole : kind;
+      rememberCustomerActivity(data.user.id, sessionRole);
+      rememberCustomerPortal(data.user.id,sessionRole);
       return data.user.id;
     }
     if (isolatedReview)
@@ -130,6 +134,7 @@ export async function sellerAccess(
         "We couldn't start your session. Try signing in or contact Nimra Properties.",
       );
     rememberCustomerActivity(data.user.id, kind);
+    rememberCustomerPortal(data.user.id,kind);
     return data.user.id;
   } finally {
     finishAuthentication();

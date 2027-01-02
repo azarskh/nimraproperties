@@ -1,3 +1,4 @@
+import { customerRoleFor, rememberCustomerPortal, calendarItemsForPortal } from "@/lib/customer-access";
 import { AccountConciergeRequests } from "@/components/concierge/AccountConciergeRequests";
 import { SeekerBrokerage } from "@/components/SeekerBrokerage";
 import { SeekerDock } from "@/components/ui/customer-dock";
@@ -74,7 +75,7 @@ function Dashboard() {
         await navigate({ to: "/buyer/login" });
         return;
       }
-      const kind = await supabase.rpc("customer_kind");
+      const kind = await customerRoleFor("buyer");
       if (!active) return;
       if (kind.error) {
         fail(true);
@@ -89,13 +90,14 @@ function Dashboard() {
         return;
       }
       if (kind.data !== "buyer") {
-        await navigate({ to: kind.data === "admin" ? "/admin/dashboard" : "/seller/dashboard" });
+        await navigate({ to: kind.data === "admin" ? "/admin/dashboard" : "/buyer/login" });
         return;
       }
+      rememberCustomerPortal(user.id,"buyer");
       const [p, l, appointments] = await Promise.all([
         supabase.from("buyer_profiles").select("*").eq("user_id", user.id).single(),
         loadEnquiryHistory(),
-        supabase.rpc("calendar_items"),
+        calendarItemsForPortal("buyer"),
       ]);
       if (!active) return;
       if (p.error || l.error || !l.data) {
@@ -159,7 +161,7 @@ function Dashboard() {
                   : section === "enquiries"
                     ? enquiry
                       ? "Enquiry details"
-                      : "My Enquiries"
+                      : "Past enquiries"
                     : section === "brokerage"
                       ? "My Brokerage"
                       : section === "profile"
@@ -240,13 +242,13 @@ function Dashboard() {
                 <div className="mb-7 grid gap-4 sm:grid-cols-3">
                   {[
                     ["Saved properties", ids.length],
-                    ["Enquiries", leads.length],
+                    ...(leads.length ? [["Past enquiries", leads.length] as const] : []),
                     ["Site visits", visits.length],
                   ].map(([title, n], i) => (
                     <Link
                       key={title}
                       to={i ? "/buyer/dashboard" : "/saved"}
-                      search={i ? { section: i === 1 ? "enquiries" : "visits" } : {}}
+                      search={i ? { section: title === "Past enquiries" ? "enquiries" : "visits" } : {}}
                       className="rounded-xl border bg-card p-5 text-primary"
                     >
                       {title}
@@ -259,20 +261,20 @@ function Dashboard() {
               </section>
             )}
             <section>
-              {home && <h2 className="mb-4 text-xl font-semibold">Recent enquiries</h2>}
+              {home && leads.length>0 && <h2 className="mb-4 text-xl font-semibold">Past enquiries</h2>}
               {enquiry && (
                 <Link
                   to="/buyer/dashboard"
                   search={{ section: "enquiries" }}
                   className="mb-4 inline-flex text-sm font-medium text-primary underline"
                 >
-                  Back to My Enquiries
+                  Back to past enquiries
                 </Link>
               )}
               {enquiry && !leads.some((lead) => lead.id === enquiry) && (
                 <p>We couldn’t find this enquiry in your account.</p>
               )}
-              {!leads.length && (
+              {!home && !leads.length && (
                 <p>
                   No enquiries yet.{" "}
                   <Link className="underline" to="/properties">

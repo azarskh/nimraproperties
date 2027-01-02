@@ -196,6 +196,7 @@ it("Owner can explicitly enter private unlisted property without creating a list
     }),
   );
   expect(rpc.mock.calls.map((c) => c[0])).toEqual([
+    "customer_access",
     "customer_kind",
     "my_listings",
     "submit_concierge_services_with_terms",
